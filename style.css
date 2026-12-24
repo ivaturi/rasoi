@@ -10,7 +10,7 @@ html[data-theme=simple][data-mode=dark] { --soft: #a5a39d; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
 [hidden] { display: none !important; }
-body { color: var(--ink); font: 400 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body { position: relative; isolation: isolate; color: var(--ink); font: 400 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 button, input, textarea { font: inherit; color: inherit; border: 0; background: none; }
 button { cursor: pointer; touch-action: manipulation; }
 a { color: inherit; text-decoration: none; }
@@ -107,3 +107,6 @@ textarea { line-height: 1.6; resize: vertical; }
 #toast { position: fixed; inset: auto 0 calc(1rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
 #toast div { display: flex; align-items: center; gap: 1.2rem; padding: .1rem 1.2rem; border-radius: 14px; background: var(--ink); color: var(--paper); pointer-events: auto; }
 #toast button { min-height: 46px; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; }
+
+/* The paper's grain. */
+body::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--grain, 0); pointer-events: none; background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E"); }

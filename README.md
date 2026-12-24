@@ -10,14 +10,14 @@ Static site: plain JS, no build step. Recipes are kept in the browser and, if yo
 - [Ideas parking lot](docs/ideas.md)
 - [Changelog](CHANGELOG.md)
 
-Run locally: `python3 -m http.server` and open it in a browser. The themes come from `/themes.css` on the launchpad's site (repo `ivaturi.github.io`); without it, Rasoi shows its built-in simple look. Test after any change: `node tools/test.mjs`.
+Run locally: `python3 -m http.server` and open it in a browser. The themes and the page where you choose one come from `/themes.css` and `/looks.js` on the launchpad's site (repo `ivaturi.github.io`); without them, Rasoi shows its built-in simple look. Test after any change: `node tools/test.mjs`.
 
 ## How it's put together
 
 - `js/format.js`: reads what is typed, does the baker's math, and turns a recipe into its file and back.
 - `js/store.js`: recipes in this browser and the sync with the private repository. The top of the file explains the record.
 - `js/photos.js`: the pictures, in IndexedDB, since they are too big for localStorage.
-- `js/app.js`: the screens. `js/theme.js`: the theme, the typeface and light or dark.
+- `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.
 - For a new version, change the number in `js/app.js`, `index.html` and `CHANGELOG.md`; the test checks that they agree.
 
 A push to `main` runs the test and deploys.

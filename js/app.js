@@ -1,4 +1,4 @@
-// The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, sync, versions and sources.
+// The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
   const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.3.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
@@ -246,29 +246,17 @@
 
   // ---- Settings, laid out as in every app. The look is /settings.css, on the launchpad's site. ----
   const row = (to, text, note = "") => `<a class="s-row" href="${to}"><span>${text}</span><span class="s-note">${note} &nbsp;→</span></a>`;
-  const THEME_NOTES = { autumn: "maple in light, bonfire in dark", ocean: "shore in light, deep in dark", slate: "pebble in light, blackboard in dark", simple: "plain paper, in light or dark" };
-  const FACE_NOTES = { lora: "a soft serif", space: "a crisp sans" };
-  function themeRows() {
-    if (!RasoiTheme.available) return "";
-    const choice = (id, name, note) => `<button class="s-row s-${id}" role="radio" aria-checked="${(id || null) === RasoiTheme.own()}" data-theme-pick="${id}"><span><b>${name}</b> <em>in use</em><small>${note}</small></span>${id ? `<i aria-hidden="true"></i>` : ""}</button>`;
-    const face = (id, name, note) => `<button class="s-row s-${id}" role="radio" aria-checked="${(id || null) === RasoiTheme.ownFont()}" data-font-pick="${id}"><span><b>${name}</b> <em>in use</em><small>${note}</small></span></button>`;
-    return `<p class="s-label">theme</p>
-      <div role="radiogroup" aria-label="theme">${choice("", "same as launchpad", "follows the theme you pick there")}${RasoiTheme.THEMES.map(x => choice(x, x, THEME_NOTES[x])).join("")}</div>
-      <p class="s-label">typeface</p>
-      <div role="radiogroup" aria-label="typeface">${face("", "same as launchpad", "follows the typeface you pick there")}${RasoiTheme.FONTS.map(x => face(x, x, FACE_NOTES[x])).join("")}</div>`;
+  // The theme, the texture and the typeface have a page of their own, filled by /looks.js. The row is hidden where the themes can't be loaded.
+  function customize() {
+    if (!RasoiTheme.available) return settings();
+    app.innerHTML = `<div class="settings">${top("customize", "#settings")}<div id="looks"></div></div>`;
+    Looks.show($("#looks"), RasoiTheme);
   }
   function settings() {
     app.innerHTML = `<div class="settings">${top("settings")}
-      ${themeRows()}
+      ${RasoiTheme.available ? `<div class="s-group">${row("#customize", "customize", Looks.name(RasoiTheme))}</div>` : ""}
       <div class="s-group">${row("#sync", "github sync", Store.hasToken() ? "connected" : "not connected")}${row("/", "launchpad", "your other apps")}</div>
       <div class="s-group">${row("#versions", `rasoi ${VERSION}`, "release notes")}${row("#sources", "sources")}</div></div>`;
-    $$("[data-theme-pick], [data-font-pick]").forEach(b => b.onclick = () => {
-      const y = scrollY, kind = "themePick" in b.dataset ? "theme" : "font", id = b.dataset[kind + "Pick"];
-      if (kind === "theme") RasoiTheme.pick(id || null); else RasoiTheme.pickFont(id || null);
-      settings();
-      scrollTo(0, y);
-      $(`[data-${kind}-pick="${id}"]`).focus({ preventScroll: true });
-    });
   }
   function sources() {
     app.innerHTML = `<div class="settings">${top("sources", "#settings")}
@@ -336,7 +324,7 @@
     const [, screen, id] = name.match(/^(recipe|edit)-(.+)$/) || [];
     scrollTo(0, 0);
     if (screen) return screen === "recipe" ? recipe(id) : edit(id);
-    ({ recipes, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, sync: () => sync(), versions, sources }[name] || home)();
+    ({ recipes, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   addEventListener("hashchange", route);
   route();
