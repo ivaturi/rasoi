@@ -50,6 +50,14 @@ const Format = (() => {
     return { n: n || 1, what: what || (n ? "servings" : "batch") };
   }
 
+  // "45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15" → minutes, or 0 when it can't be read.
+  function minutes(text) {
+    const t = String(text || "").trim().toLowerCase().replace(",", ".");
+    const m = t.match(/^(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?|tim|timme|timmar)\b\.?)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?|minuter)?\.?)?$/) || t.match(/^(\d+)h(\d+)$/);
+    return m ? Math.round((m[1] || 0) * 60 + Number(m[2] || 0)) : 0;
+  }
+  const duration = n => [n >= 60 && Math.floor(n / 60) + " h", n % 60 && n % 60 + " min"].filter(Boolean).join(" ");
+
   // Counts and spoons, with fractions where they fit: 1.5 → 1½
   function count(q) {
     if (q >= 20) return String(Math.round(q));
@@ -132,7 +140,8 @@ const Format = (() => {
     }).join("\n");
   }
   // Recipes from before 0.1.1 didn't say what their amounts were in, and a number on its own was a count.
-  function upgrade(r) {
+  function upgrade(recipe) {
+    const r = { ...recipe, meals: recipe.meals || [], time: recipe.time || "", style: recipe.style || "" };   // since 0.2.0
     if (r.kind !== "baking" || RATIOS.includes(r.ratio)) return { ...r, ratio: RATIOS.includes(r.ratio) ? r.ratio : "percent", flourUsed: Number(r.flourUsed) || 0 };
     const list = lines(r.ingredients), ratio = list.some(l => l.unit === "%") ? "percent" : "weight";
     return { ...r, ratio, flourUsed: 0, ingredients: ratio === "weight" ? r.ingredients : list.map(l => tidy(l.q != null && !l.unit ? { ...l, unit: "pcs" } : l)).join("\n") };
@@ -143,7 +152,7 @@ const Format = (() => {
   // ---- The file ----
   const one = text => String(text || "").replace(/\s+/g, " ").trim();
   function toFile(r) {
-    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
+    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["meal", (r.meals || []).join(", ")], ["time", one(r.time)], ["style", one(r.style)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
     return `---\n${head.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n# ${one(r.name)}\n\n## ingredients\n\n${lines(r.ingredients).map(l => "- " + tidy(l)).join("\n")}\n\n## steps\n\n${steps(r.steps).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`;
   }
   // Forgiving, since a file may have been edited by hand on GitHub.
@@ -153,7 +162,7 @@ const Format = (() => {
     const part = name => (body.match(new RegExp(`^##\\s*${name}\\s*\\n([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "im")) || [])[1] || "";
     const list = v => (v || "").split(",").map(x => x.trim()).filter(Boolean);
     return upgrade({
-      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", from: at.from || "",
+      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", meals: list(at.meal).map(m => m.toLowerCase()), time: duration(minutes(at.time)), style: list(at.style).join(", ").toLowerCase(), from: at.from || "",
       flours: list(at.flour), photos: list(at.photos).filter(p => /^[^/\\]+$/.test(p)), ingredients: lines(part("ingredients")).map(tidy).join("\n"), steps: steps(part("steps")).join("\n"), updatedAt: at.updated || ""
     });
   }
@@ -170,6 +179,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, count, percent, amount, tidy, work, weigh, toFile, fromFile, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

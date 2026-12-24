@@ -36,6 +36,9 @@ updated: 2026-12-24T07:00:00.000Z
 | ratio | In baking, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
 | flour_used | In baking, the flour that `makes` goes with. Optional. |
 | makes | A number and a word, such as `4 servings`. Scaling counts from it. |
+| meal | Any of `breakfast`, `lunch`, `dinner`, `snack`, `dessert`, or your own. Optional. |
+| time | From start to table, such as `1 h 30 min`. Optional. |
+| style | One or more words, such as `french`. Optional. |
 | from | A web address, or the name of a book or magazine. Optional. |
 | flour | Ingredients to count as flour when their name doesn't say so, such as `rye, spelt`. Optional. |
 | photos | File names in `photos/`. Optional. |
