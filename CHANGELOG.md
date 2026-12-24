@@ -10,6 +10,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - If you don't have the recipe yet, type its title and tap cook or bake. It's logged and added in one go, and waits under "to fill in".
 - Forgot to log it? While you type, choose yesterday or another day.
 - The log is a diary by month, like Fairbairn's activity: the day, and what you cooked. It shows the latest month or two, and "earlier" brings up the ones before.
+- Tabs show one type at a time: breakfasts only, for example.
 - Typing a dish also tells you how often you've cooked it, and when you last did.
 - The log is saved in your private repository with your recipes.
 
@@ -20,6 +21,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 **Known gaps**
 
 - A recipe can be logged once a day.
+- A recipe you add by its title has no type until you fill it in, so it only shows under "all".
 - To take something off later, type the dish and choose its day. That doesn't work for a recipe you have deleted.
 - There's no place yet for notes, such as how it turned out.
 - Checked in a simulated phone only.
