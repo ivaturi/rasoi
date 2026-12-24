@@ -140,8 +140,10 @@ const Format = (() => {
     }).join("\n");
   }
   // Recipes from before 0.1.1 didn't say what their amounts were in, and a number on its own was a count.
+  // Lunch and dinner are one since 0.4.1: "meal".
+  const oneMeal = meals => [...new Set((meals || []).map(m => m === "lunch" || m === "dinner" ? "meal" : m))];
   function upgrade(recipe) {
-    const r = { ...recipe, meals: recipe.meals || [], time: recipe.time || "", style: recipe.style || "" };   // since 0.4.0
+    const r = { ...recipe, meals: oneMeal(recipe.meals), time: recipe.time || "", style: recipe.style || "" };   // since 0.4.0
     if (r.kind !== "baking" || RATIOS.includes(r.ratio)) return { ...r, ratio: RATIOS.includes(r.ratio) ? r.ratio : "percent", flourUsed: Number(r.flourUsed) || 0 };
     const list = lines(r.ingredients), ratio = list.some(l => l.unit === "%") ? "percent" : "weight";
     return { ...r, ratio, flourUsed: 0, ingredients: ratio === "weight" ? r.ingredients : list.map(l => tidy(l.q != null && !l.unit ? { ...l, unit: "pcs" } : l)).join("\n") };

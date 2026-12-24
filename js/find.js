@@ -1,6 +1,6 @@
 // Searching and filtering recipes. Within meal and style any of the chosen will do; every chosen ingredient has to be in it; time is at most.
 const Find = (() => {
-  const MEALS = ["breakfast", "lunch", "dinner", "snack", "dessert"], TIMES = [15, 30, 60, 120];
+  const MEALS = ["breakfast", "meal", "snack", "dessert"], TIMES = [15, 30, 60, 120];
   const plain = text => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
   // One name for one thing: "2 eggs" and "1 egg", "tomatoes" and "tomato".
   const same = name => plain(name).replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^su])s$/, "$1");
@@ -23,7 +23,7 @@ const Find = (() => {
     };
   }
 
-  // { found, unsaid }. unsaid: recipes that fit as far as they go, but don't say their meal, time or style.
+  // { found, unsaid }. unsaid: recipes that fit as far as they go, but don't say their type, time or style.
   function search(recipes, { text = "", ingredients: need = [], meals = [], time = 0, styles = [] }) {
     const words = plain(text).split(/\s+/).filter(Boolean), found = [], unsaid = [];
     for (const r of recipes) {

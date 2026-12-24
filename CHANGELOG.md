@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.4.1 · One meal (2026-12-24)
+
+**What's new for you**
+
+- A recipe is a breakfast, a meal, a snack or a dessert. Lunch and dinner are now both "meal", also in recipes you already saved.
+- The field and the filter are called "type", so it doesn't say meal twice.
+
+**What we're testing**
+
+- Do these four types cover what you cook?
+
+**Known gaps**
+
+- Checked in a simulated phone only.
+
 ## 0.4.0 · Search and filters (2026-12-24)
 
 **What's new for you**

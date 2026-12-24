@@ -1,6 +1,6 @@
 // The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.4.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.4.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -25,7 +25,7 @@
   // ---- Finding a recipe: a search and four filters. What was chosen stays until the app is closed. ----
   const wanted = { text: "", ingredients: [], meals: [], time: 0, styles: [] };
   let open = "", everything = false;   // the filter whose choices show, and whether all ingredients do
-  const FILTERS = [["ingredients", "ingredients"], ["meals", "meal"], ["time", "time"], ["styles", "style"]];
+  const FILTERS = [["ingredients", "ingredients"], ["meals", "type"], ["time", "time"], ["styles", "style"]];
   const about = r => [makes(r, 1), ...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
 
   // ---- The recipes. A title and "cook" or "bake" is enough to add one; it is empty until it's filled in. ----
@@ -77,7 +77,7 @@
     const choices = {
       ingredients: () => { const shown = options.ingredients.filter((o, i) => everything || i < 12 || wanted.ingredients.includes(o.key));
         return shown.map(o => chip(o.key, o.name, wanted.ingredients.includes(o.key))).join("") + (shown.length < options.ingredients.length ? `<button type="button" class="more" id="more">all ${options.ingredients.length}</button>` : ""); },
-      meals: () => options.meals.map(m => chip(m, m, wanted.meals.includes(m))).join("") || none("meal"),
+      meals: () => options.meals.map(m => chip(m, m, wanted.meals.includes(m))).join("") || none("type"),
       time: () => all.some(r => r.time) ? Find.TIMES.map(t => chip(t, "up to " + Format.duration(t), wanted.time === t)).join("") : none("time"),
       styles: () => options.styles.map(s => chip(s, s, wanted.styles.includes(s))).join("") || none("style")
     };
@@ -90,7 +90,7 @@
       if (focus) $(focus)?.focus({ preventScroll: true });
     }
     function found() {
-      const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r)), asked = [["meals", "meal"], ["time", "time"], ["styles", "style"]].filter(([f]) => chosen(f).length).map(x => x[1]).join(" or ");
+      const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r)), asked = [["meals", "type"], ["time", "time"], ["styles", "style"]].filter(([f]) => chosen(f).length).map(x => x[1]).join(" or ");
       $("#found").innerHTML = (found.length ? `<ul class="stack">${found.map(r => card(r, to("recipe", r.id))).join("")}</ul>` : `<p class="lead">No recipe fits.</p>`)
         + (unsaid.length ? `<p class="hint unsaid">Left out, because they don't say their ${asked}: ${unsaid.map(r => `<a href="${to("edit", r.id)}">${esc(r.name)}</a>`).join(", ")}</p>` : "");
     }
@@ -209,7 +209,7 @@
         ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
         ${bake ? makesField : ""}
         <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
-        <p class="label" id="meal">meal</p><div class="chips" role="group" aria-labelledby="meal">${[...new Set([...Find.MEALS, ...d.meals])].map(m => `<button type="button" data-meal="${esc(m)}" aria-pressed="${d.meals.includes(m)}">${esc(m)}</button>`).join("")}</div>
+        <p class="label" id="type">type</p><div class="chips" role="group" aria-labelledby="type">${[...new Set([...Find.MEALS, ...d.meals])].map(m => `<button type="button" data-meal="${esc(m)}" aria-pressed="${d.meals.includes(m)}">${esc(m)}</button>`).join("")}</div>
         <label for="time">cooking time <small>from start to table</small></label><input id="time" placeholder="45 min" value="${esc(d.time)}">
         <label for="style">style</label><input id="style" autocapitalize="off" placeholder="type one, or tap below" value="${esc(d.style)}"><div class="chips under" id="styles"></div>
         <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">

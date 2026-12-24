@@ -53,6 +53,7 @@ assert.deepEqual([Format.upgrade({ kind: "baking", ingredients: "100% flour\n2 e
 // ---- The file ----
 const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "1 h 30 min", style: "french, sweet", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
 assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
+assert.deepEqual(Format.fromFile(Format.toFile({ ...loaf, meals: ["breakfast", "lunch", "dinner"] })).meals, ["breakfast", "meal"], "lunch and dinner are one");
 const bare = { ...loaf, meals: [], time: "", style: "", ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
 assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
 // Added by title alone: empty until it has ingredients or a photo
@@ -72,17 +73,17 @@ assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "1 h", "1 h 30
 globalThis.Find = require("../js/find.js");
 const box = [
   { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", meals: ["breakfast", "dessert"], time: "20 min", style: "french" },
-  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", meals: ["lunch", "dinner"], time: "40 min", style: "italian" },
+  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", meals: ["meal"], time: "40 min", style: "italian" },
   { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", meals: ["breakfast"], time: "", style: "" }
 ].map(r => ({ from: "", steps: "", ...r }));
 const find = asked => { const { found, unsaid } = Find.search(box, asked); return [found, unsaid].map(l => l.map(r => r.name).join()); };
 assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""]);
 assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), find({ text: "FRENCH" }), find({ text: "zebra" })], [["crêpes", ""], ["tomato soup", ""], ["crêpes", ""], ["", ""]]);
 assert.deepEqual([find({ ingredients: ["egg"] }), find({ ingredients: ["egg", "milk"] }), find({ ingredients: ["tomato"] })], [["crêpes,omelette", ""], ["crêpes,omelette", ""], ["tomato soup,omelette", ""]], "one name for egg and eggs");
-assert.deepEqual([find({ meals: ["breakfast"] }), find({ meals: ["dessert", "lunch"] })], [["crêpes,omelette", ""], ["crêpes,tomato soup", ""]]);
+assert.deepEqual([find({ meals: ["breakfast"] }), find({ meals: ["dessert", "meal"] })], [["crêpes,omelette", ""], ["crêpes,tomato soup", ""]]);
 assert.deepEqual([find({ time: 30 }), find({ time: 60, meals: ["breakfast"] }), find({ styles: ["italian"] }), find({ styles: ["italian"], meals: ["breakfast"] })], [["crêpes", "omelette"], ["crêpes", "omelette"], ["tomato soup", "omelette"], ["", "omelette"]], "what a recipe doesn't say is pointed out");
 const options = Find.options(box);
-assert.deepEqual([options.ingredients[0].n, options.ingredients.some(o => o.key === "water"), options.meals, options.styles], [2, false, ["breakfast", "lunch", "dinner", "dessert"], ["french", "italian"]]);
+assert.deepEqual([options.ingredients[0].n, options.ingredients.some(o => o.key === "water"), options.meals, options.styles], [2, false, ["breakfast", "meal", "dessert"], ["french", "italian"]]);
 
 // ---- Sync: devices that share one pretend repository ----
 const files = {}, shaOf = bytes => createHash("sha1").update(bytes).digest("hex");
