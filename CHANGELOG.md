@@ -7,6 +7,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 **What's new for you**
 
 - Home is laid out like your other apps, with its four parts in the same size and settings at the bottom.
+- Rasoi has a new tagline: what to cook, what to buy, what you made.
 
 **What we're testing**
 
