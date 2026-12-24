@@ -27,10 +27,10 @@
   // A part that has its place in the menu before what it does is decided.
   const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
-  // ---- The recipes, laid out like Fairbairn's library: the types as tabs, one box to search or add, and plain rows. ----
-  // What was chosen stays until the app is closed.
-  const wanted = { text: "", ingredients: [], meals: [], time: 0, styles: [] };
-  let filtering = false, everything = false, cameFrom = "#recipes";   // whether the filters show, whether all ingredients do, and the list a recipe was opened from
+  // ---- The recipes: one box to search everything or add a title, and plain rows. ----
+  // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
+  const wanted = { text: "", chosen: [] };
+  let cameFrom = "#recipes";   // the list a recipe was opened from
   const about = r => [...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || about(r);
   const entry = (r, to) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : [r.kind === "baking" && "baking", about(r)].filter(Boolean).join(", ") || makes(r, 1))}</small></a></li>`;
@@ -38,76 +38,54 @@
 
   // Adding a recipe by its title alone, here and in the cooking log.
   const addTitle = (name, kind) => Store.save("new", { name, kind, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] });
-  const offer = name => `<div class="new"><p>add “${esc(name)}”</p><div class="two"><button type="button" class="add" data-add="cooking">cook</button><button type="button" class="add" data-add="baking">bake</button></div></div>`;
+  const offer = name => `<div class="new"><p>add “${esc(name)}”</p><button type="button" data-add="cooking">cook</button><button type="button" data-add="baking">bake</button></div>`;
 
   function recipes() {
     cameFrom = "#recipes";
     app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
-      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search, or add a recipe" aria-label="search, or add a recipe" autocapitalize="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
-      <p class="message" id="said" role="alert"></p>
-      <div class="count"><span id="count" role="status"></span><span id="tools"></span></div><div id="filters"></div><div id="list"></div>`;
+      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients, types and styles, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
+      <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
+      <p class="count" id="count" role="status"></p><div id="list"></div>`;
     const field = $("#search"), say = html => { $("#said").innerHTML = html; };
     field.oninput = () => { wanted.text = field.value; say(""); list(); };
     $("#box").onsubmit = e => { e.preventDefault(); field.blur(); };
-    const add = kind => {
-      const name = Format.title(wanted.text);
+    // A tapped match takes the place of what was typed, and the box keeps the cursor for the next word.
+    $("#tags").onclick = e => {
+      const { tag, chosen } = e.target.closest("button")?.dataset || {};
+      if (tag === undefined) return;
+      if (chosen) wanted.chosen = wanted.chosen.filter(k => k !== tag);
+      else { wanted.chosen.push(tag); wanted.text = field.value = ""; field.focus({ preventScroll: true }); }
+      list();
+    };
+    $("#list").onclick = e => {
+      const kind = e.target.closest("button")?.dataset.add, name = Format.title(wanted.text);
+      if (!kind) return;
       // The box keeps the cursor, so that several can be added in a row.
       field.focus({ preventScroll: true });
       let id;
       try { id = addTitle(name, kind); }
       catch (e) { return say("This browser is out of room, so it couldn't be added."); }
-      wanted.text = field.value = "";
+      Object.assign(wanted, { text: field.value = "", chosen: [] });
       say(`<a href="${to("edit", id)}">fill in ${esc(name)} now</a>`);
       list();
       quietly();
       toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
     };
-    const toggle = (f, v) => { wanted[f] = wanted[f].includes(v) ? wanted[f].filter(x => x !== v) : [...wanted[f], v]; };
-    for (const q of ["#above", "#tools", "#filters", "#list"]) $(q).onclick = e => {
-      const b = e.target.closest("button"), { type, add: kind, ingredients, time, styles } = b?.dataset || {};
-      if (!b) return;
-      if (kind) return add(kind);
-      if (type !== undefined) wanted.meals = type ? [type] : [];
-      else if (b.id === "filter") filtering = !filtering;
-      else if (b.id === "more") everything = true;
-      else if (b.id === "clear") { Object.assign(wanted, { ingredients: [], time: 0, styles: [] }); filtering = false; }
-      else if (time) wanted.time = wanted.time === Number(time) ? 0 : Number(time);
-      else if (ingredients) toggle("ingredients", ingredients);
-      else if (styles) toggle("styles", styles);
-      list();
-      const same = b.id ? "#" + b.id : Object.entries(b.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)[0];
-      ($(same) || $("#filter"))?.focus({ preventScroll: true });
-    };
     list();
   }
   // Everything around the box is drawn on its own, so that neither typing nor a sync disturbs what is being typed.
   function list() {
-    const all = Store.all(), empty = all.filter(Format.empty).length, options = Find.options(all), draft = Store.draft("new");
-    // A choice that no recipe has any more would hide everything.
-    wanted.ingredients = wanted.ingredients.filter(k => options.ingredients.some(o => o.key === k));
-    for (const f of ["meals", "styles"]) wanted[f] = wanted[f].filter(x => options[f].includes(x));
-    const [type = ""] = wanted.meals, tab = (value, name) => `<button type="button" data-type="${esc(value)}" aria-pressed="${type === value}">${esc(name)}</button>`;
-    $("#above").innerHTML = `${draft ? goTo("#new", draft.name.trim() || "your recipe", "carry on") : ""}${empty ? goTo("#empty", `${empty} to fill in`, "show") : ""}
-      ${options.meals.length ? `<div class="tabs" role="group" aria-label="type">${tab("", "all")}${options.meals.map(m => tab(m, m)).join("")}</div>` : ""}`;
-
-    const chosen = wanted.ingredients.length + wanted.styles.length + (wanted.time ? 1 : 0), chip = (f, value, name, on) => `<button type="button" data-${f}="${esc(value)}" aria-pressed="${on}">${esc(name)}</button>`;
-    const group = (name, chips) => chips ? `<p class="label">${name}</p><div class="chips" role="group" aria-label="${name}">${chips}</div>` : "";
-    const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r));
-    const canFilter = options.ingredients.length || options.styles.length || all.some(r => r.time);
-    $("#count").textContent = !all.length ? "" : found.length < all.length ? `${found.length} of ${all.length}` : all.length === 1 ? "1 recipe" : `${all.length} recipes`;
-    $("#tools").innerHTML = canFilter ? `${chosen ? `<button type="button" id="clear">clear</button>` : ""}<button type="button" id="filter" aria-expanded="${filtering}">${chosen ? `filter (${chosen})` : "filter"}</button>` : "";
-    const shown = options.ingredients.filter((o, i) => everything || i < 8 || wanted.ingredients.includes(o.key));
-    $("#filters").innerHTML = filtering && canFilter ? group("ingredients", shown.map(o => chip("ingredients", o.key, o.name, wanted.ingredients.includes(o.key))).join("") + (shown.length < options.ingredients.length ? `<button type="button" class="more" id="more">all ${options.ingredients.length}</button>` : ""))
-      + group("time", all.some(r => r.time) ? Find.TIMES.map(t => chip("time", t, "up to " + Format.duration(t), wanted.time === t)).join("") : "")
-      + group("style", options.styles.map(s => chip("styles", s, s, wanted.styles.includes(s))).join("")) : "";
-
-    const name = Format.title(wanted.text), twin = name && all.find(r => r.name.toLowerCase() === name);
-    const asked = [type && "type", wanted.time && "time", wanted.styles.length && "style"].filter(Boolean).join(" or ");
+    const all = Store.all(), empty = all.filter(Format.empty).length, draft = Store.draft("new");
+    $("#above").innerHTML = `${draft ? goTo("#new", draft.name.trim() || "your recipe", "carry on") : ""}${empty ? goTo("#empty", `${empty} to fill in`, "show") : ""}`;
+    // A tag that no recipe has any more would hide everything.
+    wanted.chosen = wanted.chosen.filter(k => Find.nameOf(all, k));
+    const { found, tags } = Find.search(all, wanted), name = Format.title(wanted.text), twin = name && all.find(r => r.name.toLowerCase() === name);
+    $("#tags").innerHTML = wanted.chosen.map(k => { const n = esc(Find.nameOf(all, k)); return `<button type="button" class="on" data-tag="${esc(k)}" data-chosen="1" aria-label="remove ${n}">${n} <span aria-hidden="true">×</span></button>`; }).join("")
+      + tags.map(t => `<button type="button" data-tag="${esc(t.key)}">${esc(t.name)}</button>`).join("");
+    $("#count").textContent = !all.length ? "" : name || wanted.chosen.length ? `${found.length} of ${all.length}` : all.length === 1 ? "1 recipe" : `${all.length} recipes`;
     $("#list").innerHTML = (found.length ? `<ul class="rows">${found.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : "")
-      + (!name ? "" : twin ? (found.includes(twin) ? "" : `<p class="hint unsaid">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
-        : offer(name))
-      + (unsaid.length ? `<p class="hint unsaid">Left out, because they don't say their ${asked}: ${unsaid.map(r => `<a href="${to("edit", r.id)}">${esc(r.name)}</a>`).join(", ")}</p>` : "")
-      + (all.length ? (found.length || name || unsaid.length ? "" : `<p class="lead">No recipe fits.</p>`) : name ? "" : `<p class="lead">Your recipes gather here. Type the title of one you know by heart, and fill it in later.</p>`);
+      + (!name ? "" : !twin ? offer(name) : found.includes(twin) ? "" : `<p class="hint">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
+      + (all.length || name ? "" : `<p class="lead">Your recipes gather here. Type the title of one you know by heart, and fill it in later.</p>`);
   }
   function toFill() {
     const all = Store.all().filter(Format.empty);
@@ -182,7 +160,7 @@
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
     if (name) {
       // Those with the words in their name come before those that only have them among the ingredients.
-      const { found } = Find.search(all, { text: name }), named = Find.search(all.map(r => ({ ...r, ingredients: "", meals: [], style: "", from: "" })), { text: name }).found.map(r => r.id);
+      const { found } = Find.search(all, { text: name }), named = Find.search(all.map(r => ({ ...r, ingredients: "", meals: [], style: "", from: "", time: "", kind: "" })), { text: name }).found.map(r => r.id);
       const fits = [...found.filter(r => named.includes(r.id)), ...found.filter(r => !named.includes(r.id))];
       $("#log").innerHTML = (fits.length ? `<ul class="rows">${fits.map(r => `<li><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(about(r) || (Format.empty(r) ? "to fill in" : r.kind))}</small></button></li>`).join("")}</ul>` : "")
         + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name));
@@ -306,7 +284,7 @@
       </form>`;
     fillShots();
     const again = () => { const y = scrollY; keep(); edit(key, d); scrollTo(0, y); };
-    const styles = [...new Set([...Find.options(Store.all()).styles, ...STYLES])].slice(0, 8);
+    const styles = [...new Set([...Find.styles(Store.all()), ...STYLES])].slice(0, 8);
     const restyle = () => { const on = Find.list(d.style); $("#styles").innerHTML = styles.map(s => `<button type="button" data-style="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join(""); };
     restyle();
     const reread = () => { $("#reading").innerHTML = reading(d); };

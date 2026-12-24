@@ -22,23 +22,24 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - There's no place yet for notes, such as how it turned out.
 - Checked in a simulated phone only.
 
-## 0.5.0 · Calmer recipes (2026-12-24)
+## 0.5.0 · One search bar (2026-12-24)
 
 **What's new for you**
 
-- The recipes page is laid out like Fairbairn's library: plain rows instead of boxes, and only the names stand out.
-- One box searches and adds. Type a title; if it isn't there yet, tap cook or bake below to add it.
-- The types are tabs at the top: one tap shows only the breakfasts, for example.
-- Ingredients, time and style wait behind "filter".
+- One bar searches everything: names, ingredients, type, style, time and where a recipe is from.
+- Every match for the word you're typing shows as a small tag under the bar. Tap one to keep it, then type another to narrow further.
+- A title you don't have yet can be added from the same bar, with cook or bake.
+- The recipes are plain rows, like Fairbairn's library, and the filters are gone.
 
 **What we're testing**
 
-- Do you find and add a recipe without having to think about where to tap?
+- Do you find a recipe with a few letters and a tap?
 
 **Known gaps**
 
+- With nothing typed there are no tags to browse.
+- Steps aren't searched.
 - To write a whole recipe at once, add its title first, then tap "fill in now".
-- You can choose one type at a time.
 - Checked in a simulated phone only.
 
 ## 0.4.1 · One meal (2026-12-24)
