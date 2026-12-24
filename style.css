@@ -52,32 +52,26 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .goto { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; font-size: .9rem; }
 .goto span { overflow-wrap: anywhere; }
 .goto span:last-child { flex: none; color: var(--soft); }
-.tabs { display: flex; flex-wrap: wrap; gap: 0 1.15rem; margin-bottom: .3rem; }
-.tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
-.tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
 #box { margin: .2rem 0 0; }
 #said { margin: 0; }
 #said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
-.count { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: .3rem; font-size: .9rem; color: var(--soft); }
-.count button { min-height: 44px; margin-left: 1.2rem; }
-#filter { color: var(--ink); }
-#filter::after { content: ""; display: inline-block; width: .4em; height: .4em; margin: 0 .1em .2em .5em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-#filter[aria-expanded=true]::after { margin-bottom: -.05em; transform: rotate(225deg); }
-#filters:not(:empty) { margin-bottom: 1.4rem; }
-#filters .label { margin-top: .7rem; font-size: .9rem; }
-.chips .more { background: none; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
+#tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+#tags:not(:empty) { margin-top: .7rem; }
+#tags button { position: relative; min-height: 34px; padding: .2rem .7rem; border-radius: 10px; background: var(--card); font-size: .9rem; overflow-wrap: anywhere; }
+#tags button::after { content: ""; position: absolute; inset: -.2rem; }   /* easier to hit than it looks */
+#tags .on { background: var(--ink); color: var(--paper); font-weight: 500; }
+.count { margin: 1rem 0 .4rem; font-size: .9rem; color: var(--soft); }
 .rows { margin-top: .2rem; }
 .row { display: block; padding: .55rem 0; }
 .row b { display: block; font: 600 1.15rem/1.3 var(--title); overflow-wrap: anywhere; }
 .row small { display: block; margin-top: .1rem; }
 .unfilled b { color: var(--soft); font-weight: 500; }
-.new { margin-top: 1rem; }
-.new p { overflow-wrap: anywhere; }
-.new .two { margin-top: .5rem; }
+.new { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; color: var(--soft); }
+.new p { flex: 1; overflow-wrap: anywhere; }
+.new button { flex: none; min-height: 44px; padding: 0 1rem; border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 500; }
 .under { margin-top: .5rem; }
 p.under { margin-bottom: .8rem; }
-.unsaid { margin-top: 1.2rem; }
-.unsaid a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+#list .hint a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .about { margin-top: .3rem; color: var(--soft); }
 
 /* A recipe */

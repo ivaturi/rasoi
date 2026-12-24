@@ -76,14 +76,13 @@ const box = [
   { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", meals: ["meal"], time: "40 min", style: "italian" },
   { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", meals: ["breakfast"], time: "", style: "" }
 ].map(r => ({ from: "", steps: "", ...r }));
-const find = asked => { const { found, unsaid } = Find.search(box, asked); return [found, unsaid].map(l => l.map(r => r.name).join()); };
-assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""]);
-assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), find({ text: "FRENCH" }), find({ text: "zebra" })], [["crêpes", ""], ["tomato soup", ""], ["crêpes", ""], ["", ""]]);
-assert.deepEqual([find({ ingredients: ["egg"] }), find({ ingredients: ["egg", "milk"] }), find({ ingredients: ["tomato"] })], [["crêpes,omelette", ""], ["crêpes,omelette", ""], ["tomato soup,omelette", ""]], "one name for egg and eggs");
-assert.deepEqual([find({ meals: ["breakfast"] }), find({ meals: ["dessert", "meal"] })], [["crêpes,omelette", ""], ["crêpes,tomato soup", ""]]);
-assert.deepEqual([find({ time: 30 }), find({ time: 60, meals: ["breakfast"] }), find({ styles: ["italian"] }), find({ styles: ["italian"], meals: ["breakfast"] })], [["crêpes", "omelette"], ["crêpes", "omelette"], ["tomato soup", "omelette"], ["", "omelette"]], "what a recipe doesn't say is pointed out");
-const options = Find.options(box);
-assert.deepEqual([options.ingredients[0].n, options.ingredients.some(o => o.key === "water"), options.meals, options.styles], [2, false, ["breakfast", "meal", "dessert"], ["french", "italian"]]);
+const find = asked => { const { found, tags } = Find.search(box, asked); return [found.map(r => r.name).join(), tags.map(t => t.name).join()]; };
+assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""], "no tags until something is typed");
+assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), find({ text: "FRENCH" }), find({ text: "zebra" })], [["crêpes", ""], ["tomato soup", "onion"], ["crêpes", "french"], ["", ""]]);
+assert.deepEqual([find({ text: "egg" }), find({ text: "m" }), find({ text: "an" })], [["crêpes,omelette", "eggs"], ["crêpes,tomato soup,omelette", "milk,meal"], ["tomato soup", "italian"]], "one letter only finds beginnings, and eggs are one tag");
+assert.deepEqual([find({ text: "30" }), find({ text: "bak" }), find({ text: "water" })], [["crêpes", "30 min or less"], ["crêpes", "baking"], ["tomato soup", ""]]);
+assert.deepEqual([find({ chosen: ["egg"] }), find({ chosen: ["egg", "breakfast"], text: "fr" }), find({ chosen: ["meal", "dessert"] })], [["crêpes,omelette", ""], ["crêpes", "french"], ["", ""]], "every chosen tag has to fit");
+assert.deepEqual([Find.styles(box), Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], [["french", "italian"], "tomatoes", undefined]);
 
 // ---- Sync: devices that share one pretend repository ----
 const files = {}, shaOf = bytes => createHash("sha1").update(bytes).digest("hex");

@@ -46,6 +46,6 @@ Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to
 | 0.2 | Customize: seasonal themes and a texture | A short list of looks is easier to choose from. |
 | 0.3 | Home as a menu of the three parts; add a recipe by its title, and see which are still empty | If a title is enough, a dish gets added when it comes to mind and filled in later. |
 | 0.4 | Search, and filters for ingredients, meal, time and style *(Abhi, 2026-12-24)* | If a recipe can be found by what you feel like and what you have, it gets cooked again. |
-| 0.5 | The recipes page laid out like Fairbairn's library *(Abhi, 2026-12-24)*: types as tabs, one box to search or add, plain rows | If only the names stand out, finding and adding a recipe takes no thought. |
+| 0.5 | One search bar for everything, with each match as a tag, and plain rows like Fairbairn's library *(Abhi, 2026-12-24)* | If a few letters and a tap find it, no filters are needed. |
 
 What comes next is agreed with Abhi, one release at a time.
