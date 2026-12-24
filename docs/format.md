@@ -5,6 +5,8 @@ One recipe is one Markdown file, `recipes/<name>.md`. Its photos are in `photos/
 ```
 ---
 kind: baking
+ratio: percent
+flour_used: 500 g
 makes: 1 loaf
 from: https://youtu.be/…
 photos: mjk3x2a1b2.jpg
@@ -15,7 +17,7 @@ updated: 2026-12-24T07:00:00.000Z
 
 ## ingredients
 
-- 400 g bread flour
+- 80% bread flour
 - 20% wholemeal flour
 - 70% water, lukewarm
 - 2% salt
@@ -31,6 +33,8 @@ updated: 2026-12-24T07:00:00.000Z
 | Line | What it says |
 | --- | --- |
 | kind | `cooking` or `baking`. Only baking uses baker's math. |
+| ratio | In baking, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
+| flour_used | In baking, the flour that `makes` goes with. Optional. |
 | makes | A number and a word, such as `4 servings`. Scaling counts from it. |
 | from | A web address, or the name of a book or magazine. Optional. |
 | flour | Ingredients to count as flour when their name doesn't say so, such as `rye, spelt`. Optional. |
@@ -47,9 +51,12 @@ updated: 2026-12-24T07:00:00.000Z
 
 ## Baker's math
 
-All the flour together is 100%. An amount written with `%` is a share of it.
+All the flour together is the baseline, 100%. Everything else is a share of it: `200% milk`, or `2 parts milk` to `1 part flour`.
 
-- With some flour in grams, that sets the size: 400 g and 20% means 400 g is the other 80%, so the flour is 500 g.
-- With all the flour in percent, a recipe starts at 500 g of flour.
-- Grams of anything, and millilitres of water, get their percentage worked out.
-- Eggs, spoons and milk in ml have no known weight, so they scale but have no percentage. A sourdough starter counts as one ingredient; the flour and water inside it aren't split out.
+- With `ratio: percent` or `parts`, a number on its own is a percentage or a part. The app writes the sign out when it saves. Things you count are written `3 pcs eggs`.
+- With `ratio: weight`, a number on its own is a count, and the percentages are worked out from the grams.
+- A single flour without an amount is the rest of the 100%, or one part.
+- The ratios have no size of their own. `flour_used` gives it, or some flour in grams: `400 g bread flour` with `20% wholemeal flour` means 500 g of flour. Without either, the app shows no grams until you say how much flour you're using.
+- Eggs, spoons and milk in ml have no known weight, so they scale but have no share. A sourdough starter counts as one ingredient; the flour and water inside it aren't split out.
+
+Recipes from before 0.1.1 have no `ratio`. They are read as `percent` if any amount has a `%`, otherwise as `weight`, and there a number on its own is a count.

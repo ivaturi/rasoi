@@ -2,6 +2,12 @@
 
 Tried, learned, next. Newest first.
 
+## 2026-12-24 · The first crepes
+
+- **Tried:** 0.1.0, where percentages needed their sign and a recipe in percentages alone got 500 g of flour.
+- **Learned:** Abhi found baking clunky. The order in the head is ratios first, in % or in parts, then how much flour that was, then what it makes. A size nobody asked for gets in the way. Bars that stop at 100% hide that crepes have twice as much milk as flour.
+- **Next:** 0.1.1. Watch whether "3 pcs eggs" feels natural.
+
 ## 2026-12-24 · Mock-up
 
 - **Tried:** a tappable mock-up of logging, shopping and lookup.

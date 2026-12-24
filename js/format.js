@@ -1,7 +1,7 @@
 // The standard recipe format: reading what was typed, baker's math, and the text file each recipe is saved as.
 //
 // Ingredients are one per line: "amount unit name, note", such as "2 cloves garlic, sliced".
-// In baking an amount can also be a share of the flour, such as "70% water". All the flour together is 100%.
+// In baking an amount can also be a share of the flour, "70% water", or a part, "2 parts milk". All the flour together is 100%.
 // Steps are one per line. docs/format.md describes the file.
 const Format = (() => {
   // What may be typed, and the unit it is kept as: one spelling each, and metric for weight and volume.
@@ -11,7 +11,8 @@ const Format = (() => {
     tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", tsk: "tsp", tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", msk: "tbsp", cup: "cup", cups: "cup",
     clove: "clove", cloves: "clove", klyfta: "clove", klyftor: "clove", tin: "tin", tins: "tin", can: "tin", cans: "tin", burk: "tin", burkar: "tin",
     bunch: "bunch", bunches: "bunch", knippe: "bunch", slice: "slice", slices: "slice", skiva: "slice", skivor: "slice",
-    pinch: "pinch", pinches: "pinch", nypa: "pinch", nypor: "pinch", handful: "handful", handfuls: "handful", näve: "handful", st: "", "%": "%"
+    pinch: "pinch", pinches: "pinch", nypa: "pinch", nypor: "pinch", handful: "handful", handfuls: "handful", näve: "handful",
+    pcs: "pcs", pc: "pcs", piece: "pcs", pieces: "pcs", st: "pcs", part: "part", parts: "part", del: "part", delar: "part", "%": "%"
   };
   const FRACTIONS = { "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8 };
   const NUM = "(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|(?:\\d+\\s*)?[½¼¾⅓⅔⅛]|\\d+(?:[.,]\\d+)?)", RANGE = `${NUM}(?:\\s*[-–]\\s*${NUM})?`;
@@ -58,13 +59,13 @@ const Format = (() => {
     return String(Number(q.toFixed(q < 1 ? 2 : 1)));
   }
   const percent = p => Number(p.toFixed(p < 1 ? 2 : 1)) + "%";
-  const plural = (q, unit) => q <= 1 || ["g", "ml", "tsp", "tbsp"].includes(unit) ? unit : unit + (unit.endsWith("ch") ? "es" : "s");
+  const plural = (q, unit) => q <= 1 || ["g", "ml", "tsp", "tbsp", "pcs"].includes(unit) ? unit : unit + (unit.endsWith("ch") ? "es" : "s");
   // An amount to read in the kitchen, rounded to what a scale can show.
   function amount(q, unit) {
     if (q == null) return "";
     if (unit === "%") return percent(q);
     if (unit === "g" || unit === "ml") return q >= 1000 ? `${Number((q / 1000).toFixed(2))} ${unit === "g" ? "kg" : "l"}` : `${q >= 10 ? Math.round(q) : Number(q.toFixed(1))} ${unit}`;
-    return count(q) + (unit ? " " + plural(q, unit) : "");
+    return count(q) + (unit && unit !== "pcs" ? " " + plural(q, unit) : "");
   }
   // The line in the standard format, with the amount as exact as it was typed.
   function tidy(l) {
@@ -75,38 +76,74 @@ const Format = (() => {
   }
 
   // ---- Baker's math ----
+  // A baking recipe's amounts are in "percent" (of the flour), "parts" or "weight", which is the recipe's `ratio`.
+  // There a number on its own is a percentage or a part. Things you count are written "2 pcs eggs". Elsewhere a number on its own is a count.
+  const RATIOS = ["percent", "parts", "weight"];
+  function read(recipe) {
+    const bare = recipe.kind === "baking" ? { percent: "%", parts: "part" }[recipe.ratio] : undefined;
+    return lines(recipe.ingredients).map(l => l.q == null ? l : bare && !l.unit ? { ...l, unit: bare } : !bare && l.unit === "pcs" ? { ...l, unit: "" } : l);
+  }
   const looksLikeFlour = name => /\b(flour|semolina|wholemeal)\b|mjöl$/.test(name) && !/\bcorn ?flour|flour tortilla|majsmjöl|potatismjöl/.test(name);
   const isFlour = (l, chosen) => looksLikeFlour(l.name) || (chosen || []).includes(l.name);
   // Water is the only volume that is safely a weight.
   const weight = l => l.unit === "g" ? l.q : l.unit === "ml" && /\bwater$|vatten$/.test(l.name) ? l.q : null;
+  const sum = (list, fn) => list.reduce((s, l) => s + (fn(l) || 0), 0);
 
-  // The ingredients at k times the recipe. In baking also the flour and the dough in grams, and each share of the flour (pct).
-  // problem: "" or what stops the math: "no flour", "volume" (flour not by weight), "no weight", "too much" (no room for the flour in grams), "not 100" (shares of flour).
-  function work(recipe, k = 1) {
-    const list = lines(recipe.ingredients);
+  // The ingredients of a recipe. Cooking: at k times the recipe. Baking: with `flour` grams of flour, or what the recipe was made with.
+  // Each share of the flour is pct, and in parts also part. Without any flour weight there are shares but no grams (q is null).
+  // base: the flour the recipe was made with, in grams, or 0. perFlour: grams of everything for each gram of flour.
+  // problem: "" or what stops the math: "no flour", "volume" (flour not by weight), "no weight", "too much" (no room for the flour in grams), "not 100" (shares of flour), "mixed" (flour in parts and in grams).
+  function work(recipe, { k = 1, flour } = {}) {
+    let list = read(recipe);
     if (recipe.kind !== "baking") return { list: list.map(l => ({ ...l, q: l.q == null ? null : l.q * k })) };
-    const flours = list.filter(l => isFlour(l, recipe.flours)), grams = flours.reduce((s, l) => s + (weight(l) || 0), 0), shares = flours.reduce((s, l) => s + (l.unit === "%" ? l.q : 0), 0);
-    let problem = "", flour = 0;
+    const inParts = recipe.ratio === "parts", unit = inParts ? "part" : "%", is = l => isFlour(l, recipe.flours);
+    // A flour without an amount is the rest of the 100%, or one part.
+    const open = list.filter(l => is(l) && l.q == null);
+    if (recipe.ratio !== "weight" && open.length === 1) {
+      const rest = inParts ? 1 : 100 - sum(list.filter(is), l => l.unit === "%" ? l.q : 0);
+      if (rest > 0 && !list.some(l => is(l) && weight(l))) list = list.map(l => l === open[0] ? { ...l, q: rest, unit } : l);
+    }
+    const flours = list.filter(is), grams = sum(flours, weight), shares = sum(flours, l => l.unit === unit ? l.q : 0);
+    let problem = "", given = 0;   // given: flour in grams that follows from the lines
     if (!flours.length) problem = "no flour";
-    else if (grams && shares < 100) flour = grams / (1 - shares / 100);
+    else if (inParts) { if (grams) problem = "mixed"; else if (!shares) problem = "no weight"; }
+    else if (grams && shares < 100) given = grams / (1 - shares / 100);
     else if (grams) problem = "too much";
-    else if (shares) { flour = 500; if (Math.abs(shares - 100) > .5) problem = "not 100"; }
+    else if (shares) { if (Math.abs(shares - 100) > .5) problem = "not 100"; }
     else problem = flours.some(l => l.unit === "ml" || l.unit === "cup") ? "volume" : "no weight";
+    const works = !problem || problem === "not 100", base = works ? recipe.flourUsed || given : 0, now = works ? flour || base : 0;
     const out = list.map(l => {
-      const g = weight(l), base = { ...l, flour: flours.includes(l) };
-      if (l.unit === "%") return flour ? { ...base, pct: l.q, q: l.q / 100 * flour * k, unit: "g" } : base;
-      if (g != null && flour) return { ...base, pct: g / flour * 100, q: g * k, unit: "g" };
-      return { ...base, q: l.q == null ? null : l.q * k };
+      const g = weight(l), row = { ...l, flour: flours.includes(l) };
+      const pct = l.unit === "part" ? (inParts && shares ? l.q / shares * 100 : undefined) : l.unit === "%" ? l.q : g != null && (given || base) ? g / (given || base) * 100 : undefined;
+      if (!works || pct === undefined) return { ...row, q: l.q == null ? null : l.q * (base && now ? now / base : 1) };
+      return { ...row, pct, ...(inParts && { part: pct / 100 * shares }), q: now ? pct / 100 * now : null, unit: "g" };
     });
-    return { list: out, flour: flour * k, dough: out.reduce((s, l) => s + (l.pct != null ? l.q : 0), 0), shares, problem };
+    const perFlour = sum(out, l => l.pct) / 100;
+    return { list: out, base, flour: now, dough: now * perFlour, perFlour, shares, problem };
+  }
+  // Going from % to parts or back: what is written with its unit keeps its meaning, and a number on its own is read the new way.
+  function reratio(recipe, ratio) {
+    const { list, shares } = work(recipe), typed = lines(recipe.ingredients);
+    if (ratio === "weight" || !typed.some(l => l.unit === "%" || l.unit === "part")) return recipe.ingredients;
+    return typed.map((l, i) => {
+      if (l.unit === "%" && ratio === "parts") return tidy({ ...l, q: l.q / 100, unit: "part" });
+      if (l.unit === "part" && ratio === "percent" && list[i].pct !== undefined && shares) return tidy({ ...l, q: list[i].pct, unit: "%" });
+      return tidy(l);
+    }).join("\n");
+  }
+  // Recipes from before 0.1.1 didn't say what their amounts were in, and a number on its own was a count.
+  function upgrade(r) {
+    if (r.kind !== "baking" || RATIOS.includes(r.ratio)) return { ...r, ratio: RATIOS.includes(r.ratio) ? r.ratio : "percent", flourUsed: Number(r.flourUsed) || 0 };
+    const list = lines(r.ingredients), ratio = list.some(l => l.unit === "%") ? "percent" : "weight";
+    return { ...r, ratio, flourUsed: 0, ingredients: ratio === "weight" ? r.ingredients : list.map(l => tidy(l.q != null && !l.unit ? { ...l, unit: "pcs" } : l)).join("\n") };
   }
   // Flour given by volume, at 60 g per dl, the usual Swedish figure for wheat flour. A US cup is 2.4 dl.
-  const weigh = recipe => lines(recipe.ingredients).map(l => tidy(isFlour(l, recipe.flours) && ["ml", "cup"].includes(l.unit) ? { ...l, q: Math.round(l.q * (l.unit === "cup" ? 240 : 1) * .6), unit: "g" } : l)).join("\n");
+  const weigh = recipe => read(recipe).map(l => tidy(isFlour(l, recipe.flours) && ["ml", "cup"].includes(l.unit) ? { ...l, q: Math.round(l.q * (l.unit === "cup" ? 240 : 1) * .6), unit: "g" } : l)).join("\n");
 
   // ---- The file ----
   const one = text => String(text || "").replace(/\s+/g, " ").trim();
   function toFile(r) {
-    const head = [["kind", r.kind], ["makes", one(r.makes)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
+    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
     return `---\n${head.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n# ${one(r.name)}\n\n## ingredients\n\n${lines(r.ingredients).map(l => "- " + tidy(l)).join("\n")}\n\n## steps\n\n${steps(r.steps).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`;
   }
   // Forgiving, since a file may have been edited by hand on GitHub.
@@ -115,10 +152,10 @@ const Format = (() => {
     const at = Object.fromEntries(head.split("\n").map(l => l.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map(m => [m[1].toLowerCase(), m[2].trim()]));
     const part = name => (body.match(new RegExp(`^##\\s*${name}\\s*\\n([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "im")) || [])[1] || "";
     const list = v => (v || "").split(",").map(x => x.trim()).filter(Boolean);
-    return {
-      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", makes: at.makes || "", from: at.from || "",
+    return upgrade({
+      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", from: at.from || "",
       flours: list(at.flour), photos: list(at.photos).filter(p => /^[^/\\]+$/.test(p)), ingredients: lines(part("ingredients")).map(tidy).join("\n"), steps: steps(part("steps")).join("\n"), updatedAt: at.updated || ""
-    };
+    });
   }
   // The file's name: "Mormors kanelbullar" → "mormors-kanelbullar"
   const slug = name => one(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "recipe";
@@ -133,6 +170,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, steps, makes, count, percent, amount, tidy, work, weigh, toFile, fromFile, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, count, percent, amount, tidy, work, weigh, toFile, fromFile, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

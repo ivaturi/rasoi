@@ -12,7 +12,7 @@ const Store = (() => {
   const LAG = 60000;   // GitHub's list can be a little behind what was just saved
 
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
-  const load = () => { const d = read(KEY, {}); return { recipes: d.recipes || {}, gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, changedAt: d.changedAt || "" }; };
+  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, changedAt: d.changedAt || "" }; };
   // Throws when the browser is out of room, so that nothing seems saved when it isn't.
   const write = d => localStorage.setItem(KEY, JSON.stringify(d));
   const change = fn => { const d = load(), result = fn(d); write(d); return result; };

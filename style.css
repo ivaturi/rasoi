@@ -53,7 +53,7 @@ a.source { color: var(--ink); font-weight: 500; text-decoration: underline; text
 .item { padding: .5rem 0; }
 :is(.item, .share) small { display: block; }
 :is(.item, .share) b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-.share { position: relative; grid-template-columns: minmax(0, 1fr) auto 4.4rem; margin-bottom: 4px; padding: .55rem .75rem; border-radius: 10px; background: var(--card); overflow: hidden; }
+.share { position: relative; grid-template-columns: minmax(0, 1fr) auto minmax(0, 4.4rem); margin-bottom: 4px; padding: .55rem .75rem; border-radius: 10px; background: var(--card); overflow: hidden; }
 .share i { position: absolute; inset: 0 auto 0 0; background: var(--turmeric); }
 .share :is(span, b) { position: relative; }
 .share small { color: inherit; }
@@ -73,6 +73,7 @@ a.source { color: var(--ink); font-weight: 500; text-decoration: underline; text
 #viewer button { display: block; min-height: 48px; margin: env(safe-area-inset-top) 0 0 auto; padding: 0 1.25rem; color: var(--soft); }
 
 /* Logging */
+.hint { margin-top: .5rem; font-size: .9rem; color: var(--soft); }
 form { margin-top: .4rem; }
 label, .label { display: block; margin: 1.3rem 0 .4rem; font-weight: 500; }
 .label { font-weight: 400; color: var(--soft); }

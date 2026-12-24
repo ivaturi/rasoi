@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url), Format = globalThis.Format = req
 const LINES = {
   "2 cloves garlic, sliced": "2 cloves garlic, sliced", "400g tomatoes": "400 g tomatoes", "bread flour 500 g": "500 g bread flour", "1 1/2 cups milk": "1½ cups milk", "1 ½ cups milk": "1½ cups milk", "½ tsp salt": "½ tsp salt",
   "2,5% salt": "2.5% salt", "0.25% yeast": "0.25% yeast", "a pinch of salt": "1 pinch salt", "1.5 kg potatoes": "1500 g potatoes", "2-3 carrots": "3 carrots", "salt": "salt", "- eggs 2": "2 eggs", "200 g glass noodles": "200 g glass noodles",
-  "5 dl vetemjöl": "500 ml vetemjöl", "2 msk olja": "2 tbsp olja", "3 st ägg": "3 ägg", "00 flour 500 g": "500 g 00 flour", "500 g 00 flour": "500 g 00 flour", "flour type 550": "flour type 550", "100 g 70% chocolate": "100 g 70% chocolate",
+  "5 dl vetemjöl": "500 ml vetemjöl", "2 msk olja": "2 tbsp olja", "3 st ägg": "3 pcs ägg", "2 delar mjölk": "2 parts mjölk", "½ part milk": "½ part milk", "00 flour 500 g": "500 g 00 flour", "500 g 00 flour": "500 g 00 flour", "flour type 550": "flour type 550", "100 g 70% chocolate": "100 g 70% chocolate",
   "1/3 cup oil": "⅓ cup oil", "4 cloves": "4 cloves", "2 l stock": "2000 ml stock", "0.4 g saffron": "0.4 g saffron", "1.7 onions": "1.7 onions"
 };
 for (const [typed, kept] of Object.entries(LINES)) {
@@ -20,22 +20,40 @@ assert.deepEqual(["2 loaves", "serves 4", "4", "", "a big pot"].map(t => { const
 assert.deepEqual([Format.amount(1250, "g"), Format.amount(3, "tin"), Format.amount(2, "bunch"), Format.amount(.75, "tsp"), Format.amount(4.4, "g")], ["1.25 kg", "3 tins", "2 bunches", "¾ tsp", "4.4 g"]);
 
 // ---- Baker's math ----
-const bake = (ingredients, more, k) => Format.work({ kind: "baking", ingredients, ...more }, k);
-const grams = w => w.list.map(l => Math.round(l.q * 10) / 10);
-let w = bake("400 g bread flour\n20% wholemeal flour\n70% water\n2% salt");
+const bake = (ingredients, more, at) => Format.work({ kind: "baking", ratio: "percent", ingredients, ...more }, at);
+const grams = w => w.list.map(l => l.q == null ? null : Math.round(l.q * 10) / 10), pcts = w => w.list.map(l => l.pct);
+// Abhi's crepes: ratios first, then the flour used
+let w = bake("100 flour\n200 milk\n3 pcs eggs");
+assert.deepEqual([pcts(w), grams(w), w.base, w.problem], [[100, 200, undefined], [null, null, 3], 0, ""], "no flour weight: no grams, and no 500 g");
+w = bake("100 flour\n200 milk\n3 pcs eggs", { flourUsed: 250 });
+assert.deepEqual([grams(w), w.flour, w.dough], [[250, 500, 3], 250, 750]);
+w = bake("100 flour\n200 milk\n3 pcs eggs", { flourUsed: 250 }, { flour: 500 });
+assert.deepEqual([grams(w), w.dough], [[500, 1000, 6], 1500]);
+assert.deepEqual(grams(bake("100 flour\n200 milk", {}, { flour: 300 })), [300, 600]);
+w = bake("1 flour\n2 milk\n½ sugar\n3 pcs eggs", { ratio: "parts", flourUsed: 200 });
+assert.deepEqual([pcts(w), w.list.map(l => l.part), grams(w)], [[100, 200, 50, undefined], [1, 2, .5, undefined], [200, 400, 100, 3]]);
+w = bake("3 bread flour\n1 rye flour\n2 water", { ratio: "parts", flourUsed: 400 });
+assert.deepEqual([pcts(w), grams(w)], [[75, 25, 50], [300, 100, 200]]);
+assert.deepEqual([pcts(bake("flour\n200 milk")), pcts(bake("flour\n2 milk", { ratio: "parts" })), pcts(bake("bread flour\n20 rye flour"))], [[100, 200], [100, 200], [80, 20]], "a flour without an amount is the rest");
+w = bake("250 g flour\n500 g milk\n3 eggs", { ratio: "weight" }, { flour: 500 });
+assert.deepEqual([w.base, pcts(w), grams(w)], [250, [100, 200, undefined], [500, 1000, 6]]);
+w = bake("400 g bread flour\n20% wholemeal flour\n70% water\n2% salt");
 assert.deepEqual([w.flour, w.dough, grams(w), w.problem], [500, 860, [400, 100, 350, 10], ""]);
-w = bake("500 g flour\n350 ml water\n10 g salt\n2 eggs", {}, 2);
-assert.deepEqual([w.flour, w.dough, w.list.map(l => l.pct), w.list[3].q], [1000, 1720, [100, 70, 2, undefined], 4]);
-assert.deepEqual([bake("80% bread flour\n20% rye flour\n70% water").flour, bake("80% bread flour\n70% water").problem], [500, "not 100"]);
-assert.deepEqual(["300 g rye\n60% water", "5 dl vetemjöl\n2 dl vatten", "100 g flour\n100% rye flour", "flour"].map(t => bake(t).problem), ["no flour", "volume", "too much", "no weight"]);
+assert.equal(bake("80% bread flour\n70% water").problem, "not 100");
+assert.deepEqual(["300 g rye\n60% water", "5 dl vetemjöl\n2 dl vatten", "100 g flour\n100% rye flour", "50 g cornflour\n10 g salt"].map(t => bake(t).problem), ["no flour", "volume", "too much", "no flour"]);
+assert.deepEqual([bake("flour", { ratio: "weight" }).problem, bake("100 g flour\n2 milk", { ratio: "parts" }).problem], ["no weight", "mixed"]);
 assert.equal(bake("300 g rye\n200 g spelt\n60% water", { flours: ["rye", "spelt"] }).flour, 500);
-assert.equal(Format.weigh({ ingredients: "5 dl vetemjöl\n2 dl vatten", flours: [] }), "300 g vetemjöl\n200 ml vatten");
-assert.equal(bake("50 g cornflour\n10 g salt").problem, "no flour");
+assert.equal(Format.weigh({ kind: "baking", ratio: "weight", ingredients: "5 dl vetemjöl\n2 dl vatten", flours: [] }), "300 g vetemjöl\n200 ml vatten");
+const as = (ratio, ingredients, next) => Format.reratio({ kind: "baking", ratio, ingredients }, next);
+assert.deepEqual([as("percent", "1 flour\n2 milk", "parts"), as("percent", "100% flour\n200% milk", "parts"), as("parts", "2 parts flour\n4 parts milk", "percent")], ["1 flour\n2 milk", "1 part flour\n2 parts milk", "100% flour\n200% milk"]);
+assert.deepEqual(Format.read({ kind: "cooking", ingredients: "3 st ägg\n2 pcs onions" }).map(Format.tidy), ["3 ägg", "2 onions"]);
+// Recipes saved by 0.1.0
+assert.deepEqual([Format.upgrade({ kind: "baking", ingredients: "100% flour\n2 eggs" }), Format.upgrade({ kind: "baking", ingredients: "200 g flour\n2 eggs" })].map(r => [r.ratio, r.ingredients]), [["percent", "100% flour\n2 pcs eggs"], ["weight", "200 g flour\n2 eggs"]]);
 
 // ---- The file ----
-const loaf = { name: "everyday loaf", kind: "baking", makes: "1 loaf", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "500 g rye\n70% water, warm", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
+const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
 assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
-const bare = { ...loaf, from: "", flours: [], photos: [], steps: "" };
+const bare = { ...loaf, ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
 assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
 assert.equal(Format.fromFile("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\n## Steps\r\nfry", "x").ingredients, "2 eggs");
 assert.deepEqual(["Mormors kanelbullar", "Crème brûlée!", "दाल", "???"].map(Format.slug), ["mormors-kanelbullar", "creme-brulee", "दाल", "recipe"]);

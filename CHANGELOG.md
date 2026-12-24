@@ -2,6 +2,26 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.1.1 · Baking by ratio (2026-12-24)
+
+**What's new for you**
+
+- In baking you choose what the amounts are in: % of the flour, parts or grams. A number on its own is then read that way, so "200 milk" or "2 milk" is enough.
+- No more 500 g of flour that you didn't ask for. After the ratios you say how much flour you used and how much that makes.
+- The bars compare with the largest ingredient, so 200% milk is twice as long as the flour.
+- For things you count, write "3 pcs eggs".
+- Tapping "baking" on an empty form works. Before, it jumped back to cooking.
+
+**What we're testing**
+
+- Can you log your crepes without stopping to think about the form?
+
+**Known gaps**
+
+- Recipes you saved with only percentages no longer show grams until you add how much flour you used.
+- Update every device: an older version doesn't understand recipes in parts.
+- Checked in a simulated phone only.
+
 ## 0.1.0 · Log a recipe (2026-12-24)
 
 **What's new for you**

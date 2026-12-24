@@ -1,6 +1,6 @@
 // The screens: home, a recipe, logging or editing one, settings, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.1.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.1.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -24,10 +24,12 @@
 
   // ---- A recipe ----
   const makes = (r, k) => { const m = Format.makes(r.makes); return `${Format.count(m.n * k)} ${m.what}`; };
-  const shares = list => list.map(l => `<li class="share"><i style="width:${Math.min(100, l.pct || 0)}%"></i><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><b>${l.pct != null ? Format.percent(l.pct) : ""}</b><b class="amount">${esc(Format.amount(l.q, l.unit))}</b></li>`).join("");
+  // The longest bar is the largest share, so 200% milk is twice as long as the flour.
+  const share = l => l.part !== undefined ? Format.amount(l.part, "part") : l.pct !== undefined ? Format.percent(l.pct) : "";
+  const shares = (list, most = Math.max(...list.map(l => l.pct || 0))) => list.map(l => `<li class="share"><i style="width:${l.pct ? l.pct / most * 100 : 0}%"></i><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><b>${share(l)}</b><b class="amount">${esc(Format.amount(l.q, l.unit))}</b></li>`).join("");
   const plain = list => list.map(l => `<li class="item"><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><b>${esc(Format.amount(l.q, l.unit))}</b></li>`).join("");
   const amounts = (kind, list) => `<ul>${kind === "baking" ? shares(list) : plain(list)}</ul>`;
-  const scales = {};   // how much of each recipe you're making, until the app is closed
+  const scales = {}, using = {};   // how many times each recipe, or how much flour, until the app is closed
 
   // One more or one less of what it makes; below one, by halves.
   function stepped(n, more) {
@@ -38,25 +40,29 @@
   function recipe(id) {
     const r = Store.get(id);
     if (!r) return location.replace("#home");
-    const w = Format.work(r, scales[id] || 1), source = Format.link(r.from), steps = Format.steps(r.steps);
+    const now = () => Format.work(r, { k: scales[id], flour: using[id] }), w = now(), ratios = r.kind === "baking" && w.perFlour > 0, source = Format.link(r.from), steps = Format.steps(r.steps);
     app.innerHTML = `${top("", "#home")}<h1 class="title">${esc(r.name)}</h1>
-      <div class="makes"><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
+      <div class="makes" ${ratios && !w.base ? "hidden" : ""}><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
       ${source ? `<a class="source" href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)}</a>` : r.from ? `<p class="source">from ${esc(r.from)}</p>` : ""}
-      ${w.flour ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>all the dough, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>` : ""}
+      ${ratios ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : ""}
       <h2>ingredients</h2><div id="amounts"></div>
       ${steps.length ? `<h2>steps</h2><ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
       ${r.photos.length ? `<h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}` : ""}
       <nav class="bottom"><a href="${to("edit", id)}">edit recipe</a></nav>`;
     const show = typing => {
-      const k = scales[id] || 1, w = Format.work(r, k);
+      const w = now(), k = ratios && w.base ? w.flour / w.base : scales[id] || 1;
       $("#makes").textContent = "makes " + makes(r, k);
       $("#amounts").innerHTML = amounts(r.kind, w.list);
-      for (const key of ["flour", "dough"]) { const field = $("#" + key); if (field && field !== typing) field.value = Math.round(w[key]); }
+      for (const key of ["flour", "dough"]) { const field = $("#" + key); if (field && field !== typing) field.value = w[key] ? Math.round(w[key]) : ""; }
     };
-    $$("[data-more]").forEach(b => b.onclick = () => { const n = Format.makes(r.makes).n; scales[id] = stepped(n * (scales[id] || 1), b.dataset.more) / n; show(); });
+    $$("[data-more]").forEach(b => b.onclick = () => { 
+      const n = Format.makes(r.makes).n, w = now(), k = ratios ? w.flour / w.base : scales[id] || 1, next = stepped(n * k, b.dataset.more) / n;
+      if (ratios) using[id] = w.base * next; else scales[id] = next;
+      show();
+    });
     $$(".two input").forEach(field => field.oninput = () => {
       const grams = parseFloat(field.value.replace(",", "."));
-      if (grams > 0) { scales[id] = grams / Format.work(r)[field.id]; show(field); }
+      if (grams > 0) { using[id] = field.id === "flour" ? grams : grams / w.perFlour; show(field); }
     });
     show();
     fillShots();
@@ -74,32 +80,39 @@
   }
 
   // ---- Logging and editing. Everything typed is kept as a draft at once, so nothing is lost by leaving. ----
-  const FIELDS = ["name", "kind", "makes", "ingredients", "steps", "from"];
-  const PROBLEMS = { "too much": "The flour percentages leave no room for the flour in grams.", "no weight": "Give the flour in grams, or as a percentage." };
+  const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "from"], TYPED = ["name", "makes", "ingredients", "steps", "from"];
+  const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };
+  const EXAMPLES = { cooking: "2 onions, sliced&#10;400 g tomatoes&#10;salt", percent: "100 flour&#10;200 milk&#10;1 salt&#10;3 pcs eggs", parts: "1 flour&#10;2 milk&#10;3 pcs eggs", weight: "250 g flour&#10;500 g milk&#10;3 eggs" };
+  const HINTS = { percent: "A number on its own is a percentage. For things you count, write 3 pcs eggs.", parts: "A number on its own is a part. For things you count, write 3 pcs eggs." };
+  const PROBLEMS = { "too much": "The flour percentages leave no room for the flour in grams.", "no weight": "Give the flour an amount.", mixed: "Give all the flour in parts. How many grams you used goes below." };
   function reading(d) {
     if (!d.ingredients.trim()) return "";
-    const w = Format.work(d), weighed = w.list.filter(l => l.unit === "g" || l.unit === "%");
+    const w = Format.work(d), weighed = w.list.filter(l => ["g", "%", "part"].includes(l.unit));
     const ask = w.problem === "no flour" || d.flours.length ? `<p class="label">which of these is flour?</p><div class="chips">${weighed.map(l => `<button type="button" data-flour="${esc(l.name)}" aria-pressed="${!!l.flour}">${esc(l.name)}</button>`).join("")}</div>`
       : w.problem === "volume" ? `<p class="label">baker's math needs the flour by weight</p><div class="chips"><button type="button" data-weigh>count 1 dl as 60 g</button></div>`
       : w.problem === "not 100" ? `<p class="message">The flours add up to ${Format.percent(w.shares)}. Together they should be 100%.</p>` : w.problem ? `<p class="message">${PROBLEMS[w.problem]}</p>` : "";
     return `<p class="label">reads as</p>${amounts(d.kind, w.list)}${ask}`;
   }
-  function edit(key) {
+  function edit(key, current) {
     const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#home" : to("recipe", key);
     if (!isNew && !r) return location.replace("#home");
-    const d = Store.draft(key) || { name: "", kind: "cooking", makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [], ...r, added: [] };
-    const empty = () => isNew && !d.photos.length && !["name", "makes", "ingredients", "steps", "from"].some(f => d[f].trim());
+    const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [], ...r, added: [] });
+    const empty = () => isNew && !d.photos.length && !TYPED.some(f => d[f].trim());
     const unchanged = () => r && FIELDS.every(f => d[f] === r[f]) && String(d.photos) === String(r.photos) && String(d.flours) === String(r.flours);
     const keep = () => { try { Store.keepDraft(key, empty() || unchanged() ? null : d); } catch (e) { say("This browser is out of room, so this isn't kept if you leave."); } };
     const say = text => { const m = $("#message"); if (m) m.textContent = text; };
-    const bake = d.kind === "baking";
+    const bake = d.kind === "baking", ratios = bake && d.ratio !== "weight";
+    // In baking the ratios come first, then how much flour that was and what it makes.
+    const makesField = `<label for="makes">${ratios ? "how much does that make?" : "makes"}</label><input id="makes" placeholder="${bake ? "8 crepes" : "4 servings"}" value="${esc(d.makes)}">`;
     app.innerHTML = `${top(isNew ? "log a recipe" : "edit recipe", back)}
       <form id="form" autocomplete="off">
         <div class="chips" role="group" aria-label="kind of recipe">${["cooking", "baking"].map(k => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${k}</button>`).join("")}</div>
         <label for="name">name</label><input id="name" value="${esc(d.name)}">
-        <label for="makes">makes</label><input id="makes" placeholder="${bake ? "1 loaf" : "4 servings"}" value="${esc(d.makes)}">
-        <label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="6" autocapitalize="off" placeholder="${bake ? "500 g bread flour&#10;70% water&#10;2% salt" : "2 onions, sliced&#10;400 g tomatoes&#10;salt"}">${esc(d.ingredients)}</textarea>
+        ${bake ? `<p class="label" id="in">amounts are in</p><div class="chips" role="group" aria-labelledby="in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${d.ratio === k}">${text}</button>`).join("")}</div>` : makesField}
+        <label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="6" autocapitalize="off" placeholder="${EXAMPLES[bake ? d.ratio : "cooking"]}">${esc(d.ingredients)}</textarea>${ratios ? `<p class="hint">${HINTS[d.ratio]}</p>` : ""}
         <div id="reading">${reading(d)}</div>
+        ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
+        ${bake ? makesField : ""}
         <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
         <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">
         <p class="label">photos</p>${d.photos.length ? shots(d.photos, true) : ""}
@@ -109,15 +122,17 @@
         <button type="button" class="quiet" id="away">${isNew ? "throw this away" : "delete recipe"}</button>
       </form>`;
     fillShots();
-    const again = () => { const y = scrollY; keep(); edit(key); scrollTo(0, y); };
+    const again = () => { const y = scrollY; keep(); edit(key, d); scrollTo(0, y); };
     const reread = () => { $("#reading").innerHTML = reading(d); };
     const dropped = names => names.filter(n => d.added.includes(n)).forEach(Photos.drop);
 
-    FIELDS.filter(f => f !== "kind").forEach(f => $("#" + f).oninput = e => {
+    if (ratios) $("#flourUsed").oninput = e => { d.flourUsed = Math.max(0, parseFloat(e.target.value.replace(",", ".")) || 0); reread(); keep(); };
+    TYPED.forEach(f => $("#" + f).oninput = e => {
       d[f] = e.target.value;
       if (f === "ingredients") {
-        // A percentage means baker's math.
-        if (d.kind === "cooking" && Format.lines(d.ingredients).some(l => l.unit === "%")) { d.kind = "baking"; $$("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === "baking")); }
+        // A sign that says otherwise wins over the choice above. The cursor stays where it was.
+        const has = unit => Format.lines(d.ingredients).some(l => l.unit === unit), ratio = has("%") ? "percent" : has("part") ? "parts" : null;
+        if (ratio && !(d.kind === "baking" && d.ratio === ratio)) { const at = e.target.selectionStart; Object.assign(d, { kind: "baking", ratio }); again(); $("#ingredients").focus({ preventScroll: true }); $("#ingredients").setSelectionRange(at, at); return; }
         reread();
       }
       keep();
@@ -126,6 +141,7 @@
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.kind) { d.kind = b.dataset.kind; again(); $(`[data-kind="${d.kind}"]`).focus({ preventScroll: true }); }
+      if (b.dataset.ratio && b.dataset.ratio !== d.ratio) { d.ingredients = Format.reratio(d, b.dataset.ratio); d.ratio = b.dataset.ratio; again(); $(`[data-ratio="${d.ratio}"]`).focus({ preventScroll: true }); }
       if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); reread(); }
       if ("weigh" in b.dataset) { d.ingredients = Format.weigh(d); again(); }
       if (b.dataset.drop) { dropped([b.dataset.drop]); d.photos = d.photos.filter(n => n !== b.dataset.drop); d.added = d.added.filter(n => n !== b.dataset.drop); again(); }
@@ -143,16 +159,16 @@
     };
     $("#form").onsubmit = e => {
       e.preventDefault();
-      const list = Format.lines(d.ingredients), missing = !d.name.trim() ? ["name", "Give it a name first."] : !list.length && !d.photos.length ? ["ingredients", "Add an ingredient, or a photo of the recipe."] : null;
+      const list = Format.read(d), missing = !d.name.trim() ? ["name", "Give it a name first."] : !list.length && !d.photos.length ? ["ingredients", "Add an ingredient, or a photo of the recipe."] : null;
       if (missing) { say(missing[1]); return $("#" + missing[0]).focus(); }
       const m = Format.makes(d.makes);
       let id;
       try {
-        id = Store.save(key, { name: d.name.replace(/\s+/g, " ").trim().toLowerCase(), kind: d.kind, makes: `${Format.count(m.n)} ${m.what}`, ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
+        id = Store.save(key, { name: d.name.replace(/\s+/g, " ").trim().toLowerCase(), kind: d.kind, ratio: d.ratio, flourUsed: bake && ratios ? d.flourUsed : 0, makes: `${Format.count(m.n)} ${m.what}`, ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
           from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
       } catch (err) { return say("This browser is out of room, so the recipe couldn't be saved."); }
       Store.keepDraft(key, null);
-      delete scales[id];
+      delete scales[id]; delete using[id];
       location.replace(to("recipe", id));
       quietly();
     };

@@ -11,7 +11,7 @@ Rasoi keeps one person's recipes, wherever they came from, in one simple format,
 ## Principles
 
 1. One format for every recipe. *(Abhi, 2026-12-24)*
-2. Baking recipes are proportions: baker's math. *(Abhi, 2026-12-24)*
+2. Baking recipes are proportions: baker's math, in % or parts, with flour always the baseline. The size comes after the ratios, and is never made up. *(Abhi, 2026-12-24)*
 3. Forgiving in, tidy out: type it as it's written on the card, and it is saved in the standard form.
 4. Nothing typed is lost: drafts are kept, deleting can be undone, and two versions of a recipe both stay.
 5. A recipe remembers where it came from: a link, a book, or a photo of the card. *(Abhi, 2026-12-24)*
