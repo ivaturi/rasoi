@@ -149,7 +149,7 @@ assert.deepEqual(Format.fromLog(Format.toLog(kept)), kept);
 assert.deepEqual(Format.fromLog("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
 const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
 await phone.connect("t"); await pad.sync(); await phone.sync();
-assert.ok(phone.cook("2026-12-24", "crepes", "crêpes") && !phone.cook("2026-12-24", "crepes", "crêpes"), "once a day");
+assert.ok(phone.cook("2026-12-24", "crepes", "crêpes"));
 pad.cook("2026-12-23", "dal", "dal"); pad.cook("2026-12-22", "rice", "rice");
 await phone.sync(); await pad.sync(); await phone.sync();
 assert.deepEqual([dishes(phone), dishes(pad)], ["24 crepes,23 dal,22 rice", "24 crepes,23 dal,22 rice"], "both devices' entries are kept");
@@ -187,6 +187,25 @@ assert.ok(!String(files["recipes/porridge.md"]).includes("meal:") && String(file
 phone.shelve("breakfast", "porridge", "porridge", false); await both(); assert.equal(pad.get("porridge").books.join(), "meal", "and stay out once taken out");
 disks.old = { "rasoi.data.v1": JSON.stringify({ recipes: { soup: fields("soup", { meals: ["dinner"] }) } }) };
 assert.deepEqual(device("old").get("soup").books, ["meal"], "without GitHub too");
+
+// Twice a day, also from two devices that didn't know of each other
+const jan = s => s.cooked().filter(c => c.day.startsWith("2027")).map(c => c.day.slice(8) + c.id).join();
+phone.cook("2027-01-01", "dal", "dal"); phone.cook("2027-01-01", "dal", "dal"); pad.cook("2027-01-01", "dal", "dal"); await both();
+assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("01dal,01dal,01dal"));
+assert.equal(String(files["cooked.md"]).match(/2027-01-01 \[dal\]/g).length, 3);
+phone.cook("2027-01-01", "dal", "dal", false); await phone.sync(); agedLog("pad"); await pad.sync(); pad.cook("2027-01-01", "dal", "dal", false); await both(); agedLog("phone"); await both();
+assert.deepEqual([jan(phone), jan(pad)], ["01dal", "01dal"], "taken off one at a time");
+assert.equal(phone.cook("2027-01-02", "dal", "dal", false), false, "nothing to take off");
+// Undone before it was sent: the other device's stays, and it isn't logged twice
+pad.cook("2027-01-02", "dal", "dal"); phone.cook("2027-01-02", "dal", "dal"); phone.cook("2027-01-02", "dal", "dal", false); await both(); await both();
+assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("02dal,01dal"));
+phone.cook("2027-01-02", "dal", "dal", false); phone.cook("2027-01-02", "dal", "dal"); pad.cook("2027-01-02", "soup", "soup"); await pad.sync(); await both();
+assert.equal(jan(phone).match(/02dal/g).length, 1);
+phone.cook("2027-01-02", "dal", "dal", false); phone.cook("2027-01-02", "soup", "soup", false); await both();
+// The answer is lost after GitHub has saved it: not logged twice
+const real = globalThis.fetch; globalThis.fetch = async (u, o) => { const res = await real(u, o); if (o.method === "PUT") throw new Error("offline"); return res; };
+phone.cook("2027-01-03", "rice", "rice"); await assert.rejects(phone.sync()); globalThis.fetch = real; phone.cook("2027-01-04", "rice", "rice"); await both();
+assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("04rice,03rice,01dal"));
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

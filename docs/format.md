@@ -68,7 +68,7 @@ Recipes from before 0.1.1 have no `ratio`. They are read as `percent` if any amo
 
 ## The cooking log
 
-What was cooked is in one file, `cooked.md`, with a line for each dish and day, newest first:
+What was cooked is in one file, `cooked.md`, with a line for each time a dish was cooked, newest first:
 
 ```
 # cooked

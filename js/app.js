@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.8.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.8.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -210,7 +210,7 @@
     const redone = () => { if (location.hash === "#log") { say(""); logged(); } else route(); quietly(); };
     const note = (id, name, isNew) => {
       const day = cookedOn(), full = () => say("This browser is out of room, so it couldn't be logged.");
-      try { if (!Store.cook(day, id, name)) return say(`${esc(name)} is already logged for ${dayName(day)}.`); }
+      try { Store.cook(day, id, name); }
       catch (e) { if (isNew) Store.remove(id); return full(); }
       plainly();
       field.blur();
@@ -266,7 +266,7 @@
       const fits = [...found.filter(r => named.includes(r.id)), ...found.filter(r => !named.includes(r.id))], on = cookedOn();
       const past = id => { const mine = log.filter(c => c.id === id); return mine.length ? `${mine.length > 1 ? `cooked ${mine.length} times, last` : "cooked"} ${dayName(mine[0].day)}` : ""; };
       const line = r => {
-        const done = log.some(c => c.day === on && c.id === r.id), text = done ? `logged for ${dayName(on)}` : past(r.id) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
+        const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged ${done > 1 ? `${done} times ` : ""}for ${dayName(on)}` : past(r.id) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
         return `<li class="cooked"><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(text)}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
       };
       html = (fits.length ? `<ul class="rows">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}` : "")

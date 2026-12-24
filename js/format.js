@@ -176,7 +176,8 @@ const Format = (() => {
   const slug = name => one(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "recipe";
 
   // ---- The cooking log ----
-  // One file, a line for each dish and day: "- 2026-12-24 [risotto](recipes/risotto.md)". In the app it is { "2026-12-24 risotto": "risotto" }, by day and the recipe's id.
+  // One file, a line for each dish and day: "- 2026-12-24 [risotto](recipes/risotto.md)". In the app it is { "2026-12-24 risotto": "risotto" }, by day and the recipe's id. The second time that day is "2026-12-24 risotto\t2", and so on.
+  const nth = (items, key) => { let n = 1; while ((n > 1 ? `${key}\t${n}` : key) in items) n++; return n > 1 ? `${key}\t${n}` : key; };   // the first one that is free
   const linkTo = (id, name) => `[${one(name)}](recipes/${encodeURIComponent(id)}.md)`;
   // A line written by hand can do without the link.
   function linked(text) {
@@ -185,12 +186,12 @@ const Format = (() => {
     try { id = decodeURIComponent(id); } catch (e) {}
     return { id, name: one(name) };
   }
-  const toLog = items => `# cooked\n\n${Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).sort((a, b) => b.day.localeCompare(a.day)).map(c => `- ${c.day} ${linkTo(c.id, c.name)}\n`).join("")}`;
+  const toLog = items => `# cooked\n\n${Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11).split("\t")[0], name })).sort((a, b) => b.day.localeCompare(a.day)).map(c => `- ${c.day} ${linkTo(c.id, c.name)}\n`).join("")}`;
   function fromLog(text) {
     const items = {};
     for (const l of String(text).split(/\r?\n/)) {
       const [, day, rest] = l.match(/^\s*[-*]\s+(\d{4}-\d\d-\d\d)[\s:,]+(.+?)\s*$/) || [];
-      if (day) { const { id, name } = linked(rest); items[`${day} ${id}`] = name; }
+      if (day) { const { id, name } = linked(rest); items[nth(items, `${day} ${id}`)] = name; }
     }
     return items;
   }
@@ -227,6 +228,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

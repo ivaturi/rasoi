@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.8.1 · Twice a day (2026-12-24)
+
+**What's new for you**
+
+- Cook the same dish twice in a day and log it twice: each time is its own line in the cooking log.
+
+**What we're testing**
+
+- Does the log now match what you really cooked?
+
+**Known gaps**
+
+- Checked in a simulated phone only.
+
 ## 0.8.0 · Fewer fields (2026-12-24)
 
 **What's new for you**

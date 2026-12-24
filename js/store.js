@@ -6,7 +6,7 @@
 //   gone: id → sha of recipes deleted here. Kept, so that an old answer from GitHub can't bring one back.
 //   photos: { up, del }, the names still to be sent or deleted. The pictures themselves are in photos.js.
 //   cooked: the cooking log. items is what Format.fromLog gives, todo the entries added or removed here since the last sync,
-//     sha the version on GitHub it matches, was the one before that, and pushedAt.
+//     sha the version on GitHub it matches, was the one before that, pushedAt, and sent: what is on its way, until GitHub answers.
 //   books: the cookbooks, kept the same way. items is what Format.fromBooks gives.
 // Nothing is lost when two devices change the same recipe: both versions are kept, the one from here under a new name.
 // The log is one file, cooked.md, and so are the cookbooks, cookbooks.md: what was added or removed here is done again on top of what GitHub has.
@@ -61,13 +61,19 @@ const Store = (() => {
       const at = now();
       for (const { key, name, on } of news) {
         if (on) d[list].items[key] = name; else delete d[list].items[key];
-        d[list].todo[key] = { on, at };
+        // Undone before it was sent: nothing to tell GitHub, and nothing of another device's to touch.
+        const { todo, sent } = d[list];
+        if (todo[key] && todo[key].on !== on && !sent?.todo[key]) delete todo[key]; else todo[key] = { on, at };
       }
       d.changedAt = at;
     });
     return true;
   }
-  const cook = (day, id, name, on = true) => mark("cooked", [{ key: `${day} ${id}`, name, on }]);
+  // A dish can be cooked more than once a day. Taking one off takes the last, so that the numbers stay 1, 2, 3.
+  function cook(day, id, name, on = true) {
+    const { items } = load().cooked, key = `${day} ${id}`, free = Format.nth(items, key), last = Object.keys(items).filter(k => k.split("\t")[0] === key).at(-1);
+    return on ? mark("cooked", [{ key: free, name, on }]) : !!last && mark("cooked", [{ key: last, name, on }]);
+  }
   // A cookbook goes by its name. Without an id, it's the cookbook itself.
   const shelve = (book, id, name, on = true) => mark("books", [{ key: id ? `${book}\t${id}` : book, name: id ? name : book, on }]);
   const inBook = book => Object.entries(load().books.items).filter(([key]) => key === book || key.startsWith(book + "\t"));
@@ -154,26 +160,36 @@ const Store = (() => {
     cooked: { path: "cooked.md", write: Format.toLog, read: Format.fromLog, message: "log what was cooked" },
     books: { path: "cookbooks.md", write: Format.toBooks, read: Format.fromBooks, message: "change cookbooks" }
   };
-  async function syncList(list, tree) {
+  async function syncList(list, tree, again) {
     const { path, write, read, message } = LISTS[list];
     let remote = tree.find(f => f.path === path)?.sha;
     const { sha, was, pushedAt } = load()[list];
-    // GitHub may still show the version from before what was just sent.
-    if (sha && remote === was && Date.now() - pushedAt < LAG) remote = sha;
+    // GitHub may still show the version from before what was just sent. If it then refuses, another device really did put that version back.
+    if (again && sha && remote === was && Date.now() - pushedAt < LAG) remote = sha;
     if (remote && remote !== sha) {
-      const items = read(await (await gh(`/git/blobs/${remote}`, { raw: true })).text());
+      const text = await (await gh(`/git/blobs/${remote}`, { raw: true })).text(), items = read(text);
       change(({ [list]: c }) => {
-        for (const [key, { on }] of Object.entries(c.todo)) if (on) items[key] = c.items[key]; else delete items[key];
-        Object.assign(c, { items, sha: remote });
+        // What was sent before the connection broke may have arrived after all.
+        const arrived = c.sent && c.sent.text === text ? c.sent.todo : {}, todo = {};
+        for (const [key, t] of Object.entries(c.todo)) {
+          if (arrived[key]?.at === t.at) continue;
+          // The same dish logged on another device too is one more time, not the same one.
+          const at = t.on && list === "cooked" ? Format.nth(items, key.split("\t")[0]) : key;
+          if (t.on) items[at] = c.items[key]; else delete items[key];
+          todo[at] = t;
+        }
+        Object.assign(c, { items, todo, sha: remote, sent: null });
       });
     }
     const { items, todo } = load()[list];
     // If the file is gone from GitHub, it is written again.
     if (!Object.keys(todo).length && (remote || !Object.keys(items).length)) return;
-    const res = await gh(`/contents/${path}`, { method: "PUT", body: { message, content: base64(new TextEncoder().encode(write(items))), ...(remote && { sha: remote }) } });
+    const text = write(items);
+    change(({ [list]: c }) => { c.sent = { text, todo }; });
+    const res = await gh(`/contents/${path}`, { method: "PUT", body: { message, content: base64(new TextEncoder().encode(text)), ...(remote && { sha: remote }) } });
     change(({ [list]: c }) => {
-      for (const key of Object.keys(todo)) if (c.todo[key].at === todo[key].at) delete c.todo[key];
-      Object.assign(c, { sha: res.content.sha, was: remote, pushedAt: Date.now() });
+      for (const key of Object.keys(todo)) if (c.todo[key]?.at === todo[key].at) delete c.todo[key];
+      Object.assign(c, { sha: res.content.sha, was: remote, pushedAt: Date.now(), sent: null });
     });
   }
 
@@ -184,7 +200,7 @@ const Store = (() => {
       if (id) remote[id] = sha;
       if (shot) shots[shot] = sha;
     }
-    try { await pull(remote); typesToBooks(); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree); }
+    try { await pull(remote); typesToBooks(); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree, again); }
     catch (e) { if (again && (e.status === 409 || e.status === 422)) return run(false); throw e; }   // it changed on GitHub meanwhile
     localStorage.setItem(SYNCED, now());
   }
@@ -206,7 +222,7 @@ const Store = (() => {
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
-    cooked: () => Object.entries(load().cooked.items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).reverse().sort((a, b) => b.day.localeCompare(a.day)),
+    cooked: () => Object.entries(load().cooked.items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11).split("\t")[0], name })).reverse().sort((a, b) => b.day.localeCompare(a.day)),
     // The cookbooks by name, each with the ids of its recipes. A recipe that was deleted no longer counts.
     books() {
       const d = load(), books = {};
