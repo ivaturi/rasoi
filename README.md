@@ -1,6 +1,6 @@
 # Rasoi
 
-What to cook, what to buy, what you made. Recipes are kept in one simple format, with baker's math for baking. *Rasoi* (रसोई) is Hindi for kitchen.
+What's cooking at home? Recipes are kept in one simple format, with baker's math for baking. *Rasoi* (रसोई) is Hindi for kitchen.
 
 Static site: plain JS, no build step. Recipes are kept in the browser and, if you connect a token, as text files in a private GitHub repository.
 
