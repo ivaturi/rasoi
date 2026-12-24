@@ -32,13 +32,13 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .home h1 { font-size: 1.9rem; letter-spacing: -.03em; color: var(--name); }
 .home h1 small { margin-left: .3rem; font: 300 1.05rem var(--text); letter-spacing: 0; }
 .home h1 + p { margin-top: .4rem; }
-.start { display: block; margin-top: 3.2rem; }
-.start small { font-size: .95rem; font-weight: 300; overflow-wrap: anywhere; }
-.start b { display: block; margin: .1rem 0 .3rem; font: 600 clamp(2.6rem, 13.5vw, 3.2rem)/1.15 var(--title); letter-spacing: -.03em; color: var(--ink); }
-.start span { font-size: 1rem; }
-.also { display: flex; align-items: center; min-height: 44px; margin-top: .8rem; }
-.foot { display: flex; justify-content: space-between; font-size: .95rem; color: var(--soft); }
-.foot span { display: flex; gap: 1.75rem; }
+.home nav { margin-top: 2.6rem; }
+.part { display: block; padding: .6rem 0; }
+.part b { display: block; font: 600 1.6rem/1.25 var(--title); letter-spacing: -.02em; color: var(--ink); }
+.part small { display: block; margin-top: .1rem; font-size: .95rem; font-weight: 300; overflow-wrap: anywhere; }
+.later b { color: var(--soft); }
+@media (max-height: 600px) { .home nav { margin-top: 1.4rem; } .part { padding: .35rem 0; } }
+.foot { display: flex; justify-content: flex-end; font-size: .95rem; color: var(--soft); }
 .foot a { display: flex; align-items: center; min-height: 44px; }
 [data-mode=dark] #mode circle { fill: currentColor; }
 .title { margin: .2rem 0 .8rem; font-size: 2rem; }

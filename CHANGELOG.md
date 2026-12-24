@@ -6,7 +6,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **What's new for you**
 
-- Home is laid out like your other apps: the cooking log in large, your recipes under it, and planner, shopping and settings in small words at the bottom.
+- Home is laid out like your other apps, with its four parts in the same size and settings at the bottom.
 
 **What we're testing**
 
