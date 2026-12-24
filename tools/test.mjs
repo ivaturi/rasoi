@@ -51,7 +51,7 @@ assert.deepEqual(Format.read({ kind: "cooking", ingredients: "3 st ägg\n2 pcs o
 assert.deepEqual([Format.upgrade({ kind: "baking", ingredients: "100% flour\n2 eggs" }), Format.upgrade({ kind: "baking", ingredients: "200 g flour\n2 eggs" })].map(r => [r.ratio, r.ingredients]), [["percent", "100% flour\n2 pcs eggs"], ["weight", "200 g flour\n2 eggs"]]);
 
 // ---- The file ----
-const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "1 h 30 min", style: "french, sweet", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
+const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "90 min", style: "french, sweet", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
 assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
 assert.deepEqual(Format.fromFile(Format.toFile({ ...loaf, meals: ["breakfast", "lunch", "dinner"] })).meals, ["breakfast", "meal"], "lunch and dinner are one");
 const bare = { ...loaf, meals: [], time: "", style: "", ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
@@ -69,7 +69,8 @@ assert.deepEqual([Format.link("https://youtu.be/abc").video, Format.link("www.ic
 
 // ---- Time, search and filters ----
 assert.deepEqual(["45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15", "1h30", "2 timmar", "20 minuter", "a while", ""].map(Format.minutes), [45, 45, 90, 90, 75, 90, 120, 20, 0, 0]);
-assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "1 h", "1 h 30 min", ""]);
+assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "60 min", "90 min", ""]);
+assert.equal(Format.fromFile("---\ntime: 1 h 30 min\n---\n\n# rye\n").time, "90 min", "hours from before 0.8.2");
 globalThis.Find = require("../js/find.js");
 const box = [
   { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert"], time: "20 min", style: "french" },

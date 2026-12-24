@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.8.2 · Time in minutes (2026-12-24)
+
+**What's new for you**
+
+- Cooking time is a number in minutes: type 45, and your phone shows the number keys.
+- Times you wrote in hours are shown in minutes too, so 1 h 30 min is now 90 min.
+
+**What we're testing**
+
+- Is the cooking time quicker to fill in?
+
+**Known gaps**
+
+- Checked in a simulated phone only.
+
 ## 0.8.1 · Twice a day (2026-12-24)
 
 **What's new for you**

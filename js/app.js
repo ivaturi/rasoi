@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.8.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.8.2";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -31,7 +31,7 @@
   // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
   const wanted = { text: "", chosen: [] };
   let cameFrom = "#recipes";   // the list a recipe was opened from
-  const about = (r, but) => [...r.books.filter(b => b !== but), r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
+  const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time)), ...Find.list(r.style)].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || r.time || r.style;
   const entry = (r, to, but) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : about(r, but) || makes(r, 1))}</small></a></li>`;
   const goTo = (href, text, action) => `<a class="goto" href="${href}"><span>${esc(text)}</span><span>${action} ›</span></a>`;
@@ -384,7 +384,7 @@
         ${bake ? makesField : ""}
         <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
         ${shelves.length ? `<p class="label" id="in-books">cookbooks</p><div class="chips" role="group" aria-labelledby="in-books">${shelves.map(b => `<button type="button" data-book="${esc(b)}" aria-pressed="${d.books.includes(b)}">${esc(b)}</button>`).join("")}</div>` : ""}
-        <label for="time">cooking time <small>from start to table</small></label><input id="time" placeholder="45 min" value="${esc(d.time)}">
+        <label for="time">cooking time <small>in minutes, from start to table</small></label><input id="time" inputmode="numeric" placeholder="45" value="${esc(Format.minutes(d.time) || d.time)}">
         <label for="style">style</label><input id="style" autocapitalize="off" placeholder="type one, or tap below" value="${esc(d.style)}"><div class="chips under" id="styles"></div>
         <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">
         <p class="label">photos</p>${d.photos.length ? shots(d.photos, true) : ""}
@@ -446,7 +446,7 @@
       e.preventDefault();
       const list = Format.read(d);
       if (!d.name.trim()) { say("Give it a name first."); return $("#name").focus(); }
-      if (d.time.trim() && !Format.minutes(d.time)) { say("Write the cooking time like 45 min, or 1 h 30 min."); return $("#time").focus(); }
+      if (d.time.trim() && !Format.minutes(d.time)) { say("Write the cooking time as a number of minutes, like 45."); return $("#time").focus(); }
       const m = Format.makes(d.makes);
       let id;
       try {

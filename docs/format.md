@@ -37,7 +37,7 @@ updated: 2026-12-24T07:00:00.000Z
 | flour_used | With baker's math, the flour that `makes` goes with. Optional. |
 | makes | A number and a word, such as `4 servings`. Scaling counts from it. |
 | meal | The type a recipe had before 0.8.0. Rasoi turns each into a cookbook of that name, and takes the line out. |
-| time | From start to table, such as `1 h 30 min`. Optional. |
+| time | Minutes from start to table, such as `90 min`. Optional. Hours, as in `1 h 30 min`, are read too. |
 | style | One or more words, such as `french`. Optional. |
 | from | A web address, or the name of a book or magazine. Optional. |
 | flour | Ingredients to count as flour when their name doesn't say so, such as `rye, spelt`. Optional. |

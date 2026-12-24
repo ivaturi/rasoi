@@ -50,13 +50,13 @@ const Format = (() => {
     return { n: n || 1, what: what || (n ? "servings" : "batch") };
   }
 
-  // "45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15" → minutes, or 0 when it can't be read.
+  // "45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15" → minutes, or 0 when it can't be read. Only minutes are written since 0.8.2.
   function minutes(text) {
     const t = String(text || "").trim().toLowerCase().replace(",", ".");
     const m = t.match(/^(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?|tim|timme|timmar)\b\.?)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?|minuter)?\.?)?$/) || t.match(/^(\d+)h(\d+)$/);
     return m ? Math.round((m[1] || 0) * 60 + Number(m[2] || 0)) : 0;
   }
-  const duration = n => [n >= 60 && Math.floor(n / 60) + " h", n % 60 && n % 60 + " min"].filter(Boolean).join(" ");
+  const duration = n => n ? n + " min" : "";
 
   // Counts and spoons, with fractions where they fit: 1.5 → 1½
   function count(q) {
