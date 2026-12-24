@@ -65,3 +65,15 @@ All the flour together is the baseline, 100%. Everything else is a share of it: 
 - Eggs, spoons and milk in ml have no known weight, so they scale but have no share. A sourdough starter counts as one ingredient; the flour and water inside it aren't split out.
 
 Recipes from before 0.1.1 have no `ratio`. They are read as `percent` if any amount has a `%`, otherwise as `weight`, and there a number on its own is a count.
+
+## The cooking log
+
+What was cooked is in one file, `cooked.md`, with a line for each dish and day, newest first:
+
+```
+# cooked
+
+- 2026-12-24 [risotto](recipes/risotto.md)
+```
+
+A line you write by hand can do without the link: `- 2026-12-24 risotto`. If a recipe is deleted, its lines stay.

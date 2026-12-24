@@ -32,11 +32,12 @@ Rasoi keeps one person's recipes, wherever they came from, in one simple format,
 
 ## Parts
 
-Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to be decided.
+Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the shopping list do is still to be decided.
 
 1. **Recipes:** log them, keep them, cook from them.
 2. **Meal planner**
 3. **Shopping list**
+4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)*
 
 ## Releases
 
@@ -47,5 +48,6 @@ Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to
 | 0.3 | Home as a menu of the three parts; add a recipe by its title, and see which are still empty | If a title is enough, a dish gets added when it comes to mind and filled in later. |
 | 0.4 | Search, and filters for ingredients, meal, time and style *(Abhi, 2026-12-24)* | If a recipe can be found by what you feel like and what you have, it gets cooked again. |
 | 0.5 | The recipes page laid out like Fairbairn's library *(Abhi, 2026-12-24)*: types as tabs, one box to search or add, plain rows | If only the names stand out, finding and adding a recipe takes no thought. |
+| 0.6 | The cooking log *(Abhi, 2026-12-24)*: tap a recipe, or type a title that becomes a new one | If logging takes a tap or a title, it gets done on the day. |
 
 What comes next is agreed with Abhi, one release at a time.

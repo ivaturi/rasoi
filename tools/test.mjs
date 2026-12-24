@@ -144,6 +144,26 @@ files["recipes/by-hand.md"] = Buffer.from("# From GitHub\n\n## ingredients\n- 1 
 assert.equal(pad.get("by-hand").ingredients, "1 onion", "a file written on GitHub shows up");
 phone.disconnect(); assert.equal(namesOn(phone), "crêpes", "disconnecting keeps the recipes");
 
+// ---- The cooking log ----
+const kept = { "2026-12-24 risotto": "risotto", "2026-12-23 दाल": "दाल [tadka] (hot)", "2026-12-23 risotto": "risotto" };
+assert.deepEqual(Format.fromLog(Format.toLog(kept)), kept);
+assert.deepEqual(Format.fromLog("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
+const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
+await phone.connect("t"); await pad.sync(); await phone.sync();
+assert.ok(phone.cook("2026-12-24", "crepes", "crêpes") && !phone.cook("2026-12-24", "crepes", "crêpes"), "once a day");
+pad.cook("2026-12-23", "dal", "dal"); pad.cook("2026-12-22", "rice", "rice");
+await phone.sync(); await pad.sync(); await phone.sync();
+assert.deepEqual([dishes(phone), dishes(pad)], ["24 crepes,23 dal,22 rice", "24 crepes,23 dal,22 rice"], "both devices' entries are kept");
+phone.cook("2026-12-23", "dal", "dal", false); pad.cook("2026-12-24", "soup", "soup"); await phone.sync(); await pad.sync(); await phone.sync();
+assert.deepEqual([dishes(phone), dishes(pad)], ["24 crepes,24 soup,22 rice", "24 crepes,24 soup,22 rice"], "taken off on both");
+calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
+// GitHub's list a little behind: what was just sent isn't undone
+const before = files["cooked.md"]; phone.cook("2026-12-25", "crepes", "crêpes"); await phone.sync();
+const after = files["cooked.md"]; files["cooked.md"] = before; await phone.sync(); assert.equal(dishes(phone).slice(0, 9), "25 crepes"); files["cooked.md"] = after;
+phone.cook("2026-12-26", "rice", "rice"); broken = 500; await assert.rejects(phone.sync()); broken = 0; await phone.sync(); await pad.sync();
+assert.equal(dishes(pad).slice(0, 7), "26 rice", "sent once GitHub answers again");
+delete files["cooked.md"]; agedLog("phone"); await phone.sync(); assert.equal(Object.keys(Format.fromLog(files["cooked.md"])).length, 5, "written again if it is gone");
+
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) ·/m)[1], version);

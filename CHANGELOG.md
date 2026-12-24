@@ -2,6 +2,26 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.6.0 · Cooking log (2026-12-24)
+
+**What's new for you**
+
+- Home has a cooking log. Open it and tap what you cooked, and it's logged for today.
+- If you don't have the recipe yet, type its title and tap cook or bake. It's logged and added in one go, and waits under "to fill in".
+- Forgot to log it? Choose yesterday or another day first.
+- What you cooked is listed day by day, and a tap opens the recipe.
+- The log is saved in your private repository with your recipes.
+
+**What we're testing**
+
+- Is logging quick enough that you do it on the day you cook?
+
+**Known gaps**
+
+- A recipe can be logged once a day.
+- There's no place yet for notes, such as how it turned out.
+- Checked in a simulated phone only.
+
 ## 0.5.0 · Calmer recipes (2026-12-24)
 
 **What's new for you**

@@ -80,6 +80,15 @@ p.under { margin-bottom: .8rem; }
 .unsaid a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .about { margin-top: .3rem; color: var(--soft); }
 
+/* The cooking log */
+#day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
+#log > .chips { margin-top: .9rem; }
+#log h2 { margin: 1.8rem 0 .2rem; }
+button.row { width: 100%; text-align: left; }
+.cooked { display: flex; align-items: center; }
+.cooked .row { flex: 1; }
+.cooked button { flex: none; width: 44px; height: 44px; margin-right: -.8rem; font-size: 1.3rem; color: var(--soft); }
+
 /* A recipe */
 .makes { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; }
 .makes span:last-child { display: flex; gap: .5rem; }
