@@ -6,7 +6,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **What's new for you**
 
-- Home has a cooking log. Open it and tap what you cooked, and it's logged for today.
+- Home has a cooking log. Type the first letters of what you cooked, tap the recipe, and it's logged for today.
 - If you don't have the recipe yet, type its title and tap cook or bake. It's logged and added in one go, and waits under "to fill in".
 - Forgot to log it? Choose yesterday or another day first.
 - What you cooked is listed day by day, and a tap opens the recipe.

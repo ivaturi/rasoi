@@ -48,6 +48,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the sho
 | 0.3 | Home as a menu of the three parts; add a recipe by its title, and see which are still empty | If a title is enough, a dish gets added when it comes to mind and filled in later. |
 | 0.4 | Search, and filters for ingredients, meal, time and style *(Abhi, 2026-12-24)* | If a recipe can be found by what you feel like and what you have, it gets cooked again. |
 | 0.5 | One search bar for everything, with each match as a tag, and plain rows like Fairbairn's library *(Abhi, 2026-12-24)* | If a few letters and a tap find it, no filters are needed. |
-| 0.6 | The cooking log *(Abhi, 2026-12-24)*: tap a recipe, or type a title that becomes a new one | If logging takes a tap or a title, it gets done on the day. |
+| 0.6 | The cooking log *(Abhi, 2026-12-24)*: type a few letters and tap the recipe, or let the title become a new one | If logging takes a few letters and a tap, it gets done on the day. |
 
 What comes next is agreed with Abhi, one release at a time.

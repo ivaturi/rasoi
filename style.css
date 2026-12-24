@@ -78,9 +78,7 @@ p.under { margin-bottom: .8rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0 1.15rem; margin-bottom: .3rem; }
 .tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
 .tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
-.chips .more { background: none; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
 #day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
-#log > .chips { margin-top: .9rem; }
 #log h2 { margin: 1.8rem 0 .2rem; }
 button.row { width: 100%; text-align: left; }
 .cooked { display: flex; align-items: center; }

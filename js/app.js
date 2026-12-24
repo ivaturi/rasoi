@@ -95,18 +95,18 @@
         : `<p class="lead">Nothing to fill in. A recipe you add by its title waits here.</p>`}`;
   }
 
-  // ---- The cooking log: say what you cooked by tapping a recipe, or by a title that becomes a new one. ----
+  // ---- The cooking log: type what you cooked, and tap the recipe or let the title become a new one. ----
   // The day in this place, not in Greenwich.
   const dayOf = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-"); };
   const dayName = day => day === dayOf() ? "today" : day === dayOf(1) ? "yesterday" : when(day);
   // A recipe's name now, or the name it had if it has been deleted.
   const called = c => Store.get(c.id)?.name || c.name;
-  const cooking = { text: "", back: 0, other: "", all: false };   // back: days ago, or null for the day in `other`
+  const cooking = { text: "", back: 0, other: "" };   // back: days ago, or null for the day in `other`
   const cookedOn = () => cooking.back === null ? cooking.other : dayOf(cooking.back);
 
   function log() {
     cameFrom = "#log";
-    Object.assign(cooking, { text: "", back: 0, other: dayOf(2), all: false });
+    Object.assign(cooking, { text: "", back: 0, other: dayOf(2) });
     app.innerHTML = `${top("")}<h1 class="title">cooking log</h1>
       <div class="tabs" id="days" role="group" aria-label="day">${[[0, "today"], [1, "yesterday"], ["", "another day"]].map(([back, name]) => `<button type="button" data-back="${back}" aria-pressed="${back === 0}">${name}</button>`).join("")}</div>
       <input id="day" type="date" aria-label="day" max="${dayOf()}" value="${cooking.other}" hidden>
@@ -140,7 +140,6 @@
     $("#log").onclick = e => {
       const b = e.target.closest("button"), { cook, add, drop } = b?.dataset || {};
       if (!b) return;
-      if (b.id === "more") { cooking.all = true; return logged(); }
       if (cook) return note(cook, Store.get(cook).name);
       if (add) {
         const name = Format.title(cooking.text);
@@ -155,7 +154,7 @@
     };
     logged();
   }
-  // Everything below the box: the recipes that fit while you type, otherwise a few to tap and what was cooked, day by day.
+  // Everything below the box: the recipes that fit while you type, otherwise what was cooked, day by day.
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
     if (name) {
@@ -166,16 +165,11 @@
         + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name));
       return;
     }
-    // To tap: what you cooked last, then what you added or changed last.
-    const last = {}, on = cookedOn();
-    for (const c of log) last[c.id] ||= c.day;
-    const again = all.filter(r => !log.some(c => c.day === on && c.id === r.id)).sort((a, b) => (last[b.id] || "").localeCompare(last[a.id] || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-    const shown = cooking.all ? again : again.slice(0, 6), days = [...new Set(log.map(c => c.day))];
-    $("#log").innerHTML = (again.length ? `<div class="chips" role="group" aria-label="your recipes">${shown.map(r => `<button type="button" data-cook="${esc(r.id)}">${esc(r.name)}</button>`).join("")}${shown.length < again.length ? `<button type="button" class="more" id="more">all ${again.length}</button>` : ""}</div>` : "")
-      + (log.length ? days.map(day => `<h2>${dayName(day)}</h2><ul class="rows">${log.filter(c => c.day === day).map(c => {
+    const days = [...new Set(log.map(c => c.day))];
+    $("#log").innerHTML = log.length ? days.map(day => `<h2>${dayName(day)}</h2><ul class="rows">${log.filter(c => c.day === day).map(c => {
         const r = Store.get(c.id), text = `<b>${esc(called(c))}</b>${r && Format.empty(r) ? "<small>to fill in</small>" : ""}`;
         return `<li class="cooked">${r ? `<a class="row" href="${to("recipe", c.id)}">${text}</a>` : `<div class="row">${text}</div>`}<button type="button" data-drop="${esc(`${c.day} ${c.id}`)}" aria-label="take ${esc(called(c))} off ${dayName(day)}">×</button></li>`;
-      }).join("")}</ul>`).join("") : `<p class="lead">What you cook gathers here. A title is enough.</p>`);
+      }).join("")}</ul>`).join("") : `<p class="lead">What you cook gathers here. A title is enough.</p>`;
   }
 
   // ---- A recipe ----
