@@ -38,7 +38,8 @@
 
   // Adding a recipe by its title alone, here and in the cooking log.
   const addTitle = name => Store.save("new", { name, kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] });
-  const offer = (name, what) => `<div class="new"><p>“${esc(name)}” is new</p><button type="button" data-add>${what}</button></div>`;
+  // The name of a cookbook is a search, not a new recipe.
+  const offer = (name, what) => bookOf(name) ? "" : `<div class="new"><p>“${esc(name)}” is new</p><button type="button" data-add>${what}</button></div>`;
 
   function recipes() {
     cameFrom = "#recipes";
@@ -193,12 +194,12 @@
   const dayName = day => day === dayOf() ? "today" : day === dayOf(1) ? "yesterday" : when(day);
   // A recipe's name now, or the name it had if it has been deleted.
   const called = c => Store.get(c.id)?.name || c.name;
-  const cooking = { text: "", back: 0, other: "", months: 0 };   // back: days ago, or null for the day in `other`. months: how many earlier ones to show
+  const cooking = { text: "", back: 0, other: "", months: 0, all: false };   // back: days ago, or null for the day in `other`. months: how many earlier ones to show
   const cookedOn = () => cooking.back === null ? cooking.other : dayOf(cooking.back);
 
   function log() {
     cameFrom = "#log";
-    Object.assign(cooking, { text: "", back: 0, other: dayOf(2), months: 0 });
+    Object.assign(cooking, { text: "", back: 0, other: dayOf(2), months: 0, all: false });
     app.innerHTML = `${top("")}<h1 class="title">cooking log</h1>
       <form id="box" autocomplete="off"><input id="dish" type="search" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
       <div id="when" hidden><div class="tabs" id="days" role="group" aria-label="day">${[[0, "today"], [1, "yesterday"], ["", "another day"]].map(([back, name]) => `<button type="button" data-back="${back}" aria-pressed="${back === 0}">${name}</button>`).join("")}</div>
@@ -220,8 +221,8 @@
     };
     // Every dish starts at today again, since the day only shows while you type.
     const choose = back => { cooking.back = back; $$("#days button").forEach(x => x.setAttribute("aria-pressed", x.dataset.back === String(back ?? ""))); $("#day").hidden = back !== null; };
-    const plainly = () => { cooking.text = field.value = ""; choose(0); };
-    field.oninput = () => { if (field.value.trim()) cooking.text = field.value; else plainly(); say(""); logged(); };
+    const plainly = () => { Object.assign(cooking, { text: field.value = "", months: 0, all: false }); choose(0); };
+    field.oninput = () => { if (field.value.trim()) cooking.text = field.value; else plainly(); Object.assign(cooking, { months: 0, all: false }); say(""); logged(); };
     // Enter is enough when the title is one you have.
     $("#box").onsubmit = e => { e.preventDefault(); const name = Format.title(cooking.text), twin = name && Store.all().find(r => r.name.toLowerCase() === name); if (twin) note(twin.id, twin.name); else field.blur(); };
     $("#days").onclick = e => {
@@ -235,6 +236,7 @@
     $("#diary").onclick = e => {
       const b = e.target.closest("button"), { cook, add, drop } = b?.dataset || {};
       if (!b) return;
+      if (b.id === "allfits") { cooking.all = true; return logged(); }
       if (b.id === "earlier") { cooking.months++; return logged(); }
       if (cook) return note(cook, Store.get(cook).name);
       if (add !== undefined) {
@@ -250,11 +252,13 @@
     };
     logged();
   }
-  // Below the box: the recipes that fit while you type, otherwise a diary by month, laid out like Fairbairn's activity.
+  // Below the box: a diary by month, laid out like Fairbairn's activity. While you type, first the recipes that fit, to log one, and then only the days you cooked one of them.
+  const FEW = 4;   // how many recipes that fit show at first
   const MONTH = 12;   // show whole months until there are this many dishes
   const monthName = month => new Date(month + "-01T12:00").toLocaleDateString("en-GB", { month: "long", ...(month.slice(0, 4) !== dayOf().slice(0, 4) && { year: "numeric" }) }).toLowerCase();
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
+    let html = "", shown = log;
     $("#when").hidden = !name;
     if (name) {
       // Those with the words in their name come before those that only have them among the ingredients.
@@ -265,16 +269,22 @@
         const done = log.some(c => c.day === on && c.id === r.id), text = done ? `logged for ${dayName(on)}` : past(r.id) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
         return `<li class="cooked"><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(text)}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
       };
-      $("#diary").innerHTML = (fits.length ? `<ul class="rows">${fits.map(line).join("")}</ul>` : "") + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
-      return;
+      html = (fits.length ? `<ul class="rows">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}` : "")
+        + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
+      // A dish whose recipe was deleted is found by its name.
+      const ids = new Set(found.map(r => r.id)), known = new Set(all.map(r => r.id));
+      shown = log.filter(c => ids.has(c.id) || !known.has(c.id) && c.name.toLowerCase().includes(name));
     }
-    const months = [...new Set(log.map(c => c.day.slice(0, 7)))], dishes = month => log.filter(c => c.day.startsWith(month));
+    const byId = Object.fromEntries(all.map(r => [r.id, r])), months = [...new Set(shown.map(c => c.day.slice(0, 7)))], dishes = month => shown.filter(c => c.day.startsWith(month));
     let show = 0;
     for (let n = 0; show < months.length && n < MONTH; show++) n += dishes(months[show]).length;
     show += cooking.months;
-    const entry = c => { const r = Store.get(c.id), text = `<span class="d">${Number(c.day.slice(8))}</span><span>${esc(called(c))}${r && Format.empty(r) ? " <small>to fill in</small>" : ""}</span>`; return `<li>${r ? `<a class="entry" href="${to("recipe", c.id)}">${text}</a>` : `<div class="entry">${text}</div>`}</li>`; };
-    $("#diary").innerHTML = log.length ? months.slice(0, show).map(m => `<h2 class="month">${monthName(m)}</h2><ul>${dishes(m).map(entry).join("")}</ul>`).join("") + (show < months.length ? `<button type="button" class="earlier" id="earlier">earlier</button>` : "")
-      : `<p class="lead">What you cook gathers here. A title is enough.</p>`;
+    const entry = c => {
+      const r = byId[c.id], note = r ? [Format.empty(r) && "to fill in", ...r.books].filter(Boolean).join(", ") : "", text = `<span class="d">${Number(c.day.slice(8))}</span><span>${esc(r ? r.name : c.name)}</span>${note ? `<small>${esc(note)}</small>` : ""}`;
+      return `<li>${r ? `<a class="entry" href="${to("recipe", c.id)}">${text}</a>` : `<div class="entry">${text}</div>`}</li>`;
+    };
+    $("#diary").innerHTML = html + (shown.length ? months.slice(0, show).map(m => `<h2 class="month">${monthName(m)}</h2><ul>${dishes(m).map(entry).join("")}</ul>`).join("") + (show < months.length ? `<button type="button" class="earlier" id="earlier">earlier</button>` : "")
+      : name ? "" : `<p class="lead">What you cook gathers here. A title is enough.</p>`);
   }
 
   // ---- A recipe ----

@@ -101,6 +101,7 @@ p.under { margin-bottom: .8rem; }
 .month { margin: 2rem 0 .5rem; font: 400 .9rem/1.5 var(--text); color: var(--soft); }
 .entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-weight: 500; overflow-wrap: anywhere; }
 .entry .d { flex: none; width: 1.3rem; text-align: right; font-size: .9rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
+.entry small { flex: 1; min-width: 2rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
 button.row { width: 100%; text-align: left; }
 .cooked { display: flex; align-items: center; }

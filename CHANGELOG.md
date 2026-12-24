@@ -11,7 +11,8 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - Adding a title takes one tap.
 - Choose a recipe's cookbooks while you edit it, and see them on its page.
 - The recipes page also lists the recipes that aren't in any cookbook.
-- The search bar finds cookbooks. The type tabs in the cooking log are gone.
+- The search bar finds cookbooks.
+- The cooking log shows each dish's cookbooks instead of the type tabs. Its box also searches the log: type a cookbook, a dish or an ingredient to see only the days you cooked it.
 - Any recipe can switch to baker's math while you edit it. If it's written in grams, the percentages appear beside them.
 
 **What we're testing**
@@ -20,7 +21,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **Known gaps**
 
-- The cooking log can't be filtered.
+- In the cooking log, a long list of cookbooks is cut off at the end of the line.
 - Checked in a simulated phone only.
 
 ## 0.7.0 · Cookbooks (2026-12-24)
