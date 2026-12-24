@@ -141,9 +141,11 @@ const Format = (() => {
   }
   // Recipes from before 0.1.1 didn't say what their amounts were in, and a number on its own was a count.
   // Lunch and dinner are one since 0.4.1: "meal".
+  // Styles, such as "french", go the way of the types since 0.8.2: the store makes a cookbook of each.
   const oneMeal = meals => [...new Set((meals || []).map(m => m === "lunch" || m === "dinner" ? "meal" : m))];
-  function upgrade(recipe) {
-    const r = { ...recipe, meals: oneMeal(recipe.meals), time: recipe.time || "", style: recipe.style || "" };   // since 0.4.0
+  function upgrade({ style, ...recipe }) {
+    const styles = String(style || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
+    const r = { ...recipe, meals: oneMeal([...(recipe.meals || []), ...styles]), time: recipe.time || "" };   // since 0.4.0
     if (r.kind !== "baking" || RATIOS.includes(r.ratio)) return { ...r, ratio: RATIOS.includes(r.ratio) ? r.ratio : "percent", flourUsed: Number(r.flourUsed) || 0 };
     const list = lines(r.ingredients), ratio = list.some(l => l.unit === "%") ? "percent" : "weight";
     return { ...r, ratio, flourUsed: 0, ingredients: ratio === "weight" ? r.ingredients : list.map(l => tidy(l.q != null && !l.unit ? { ...l, unit: "pcs" } : l)).join("\n") };
@@ -154,7 +156,7 @@ const Format = (() => {
   // ---- The file ----
   const one = text => String(text || "").replace(/\s+/g, " ").trim();
   function toFile(r) {
-    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["meal", (r.meals || []).join(", ")], ["time", one(r.time)], ["style", one(r.style)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
+    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["meal", (r.meals || []).join(", ")], ["time", one(r.time)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
     return `---\n${head.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n# ${one(r.name)}\n\n## ingredients\n\n${lines(r.ingredients).map(l => "- " + tidy(l)).join("\n")}\n\n## steps\n\n${steps(r.steps).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`;
   }
   // Forgiving, since a file may have been edited by hand on GitHub.
@@ -164,7 +166,7 @@ const Format = (() => {
     const part = name => (body.match(new RegExp(`^##\\s*${name}\\s*\\n([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "im")) || [])[1] || "";
     const list = v => (v || "").split(",").map(x => x.trim()).filter(Boolean);
     return upgrade({
-      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", meals: list(at.meal).map(m => m.toLowerCase()), time: duration(minutes(at.time)), style: list(at.style).join(", ").toLowerCase(), from: at.from || "",
+      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", meals: list(at.meal).map(m => m.toLowerCase()), time: duration(minutes(at.time)), style: at.style, from: at.from || "",
       flours: list(at.flour), photos: list(at.photos).filter(p => /^[^/\\]+$/.test(p)), ingredients: lines(part("ingredients")).map(tidy).join("\n"), steps: steps(part("steps")).join("\n"), updatedAt: at.updated || ""
     });
   }

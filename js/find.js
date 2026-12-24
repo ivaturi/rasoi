@@ -1,11 +1,10 @@
-// Finding recipes from one box. Everything a recipe says about itself is a tag: the cookbooks it's in, its style,
+// Finding recipes from one box. Everything a recipe says about itself is a tag: the cookbooks it's in, its
 // ingredients, time and where it's from. Every chosen tag has to fit.
 const Find = (() => {
   const TIMES = [15, 30, 60, 120];
   const plain = text => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
   // One name for one thing: "2 eggs" and "1 egg", "tomatoes" and "tomato".
   const same = name => plain(name).replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^su])s$/, "$1");
-  const list = text => String(text || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
   const isWater = name => /(^|\s)water$|vatten$/.test(name);
   // A single letter only finds the words that begin with it.
   const has = (text, typed) => typed.length > 1 ? text.includes(typed) : (" " + text).includes(" " + typed);
@@ -15,17 +14,10 @@ const Find = (() => {
   // What a recipe says about itself: key → the word to show.
   function tagsOf(r) {
     const minutes = Format.minutes(r.time), source = Format.link(r.from);
-    const words = [...(r.books || []), ...list(r.style), ...Format.read(r).map(l => l.name).filter(n => !isWater(n)), ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
+    const words = [...(r.books || []), ...Format.read(r).map(l => l.name).filter(n => !isWater(n)), ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
     const tags = new Map();
     for (const w of words) if (w && !tags.has(same(w))) tags.set(same(w), w);
     return tags;
-  }
-
-  // All styles in use, the most used first.
-  function styles(recipes) {
-    const n = {};
-    for (const r of recipes) for (const s of list(r.style)) n[s] = (n[s] || 0) + 1;
-    return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
   }
 
   // chosen: keys of tags. Gives { found, tags }: the recipes that fit, and what in them matches the text being typed, as [{ key, name }].
@@ -46,6 +38,6 @@ const Find = (() => {
   }
   // The word to show for a key, or undefined when no recipe has it any more.
   const nameOf = (recipes, key) => { for (const r of recipes) { const name = tagsOf(r).get(key); if (name) return name; } };
-  return { list, styles, search, nameOf };
+  return { search, nameOf };
 })();
 if (typeof module !== "undefined") module.exports = Find;

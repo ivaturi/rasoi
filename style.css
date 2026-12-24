@@ -150,6 +150,7 @@ textarea { line-height: 1.6; resize: vertical; }
 ::placeholder { color: var(--soft); opacity: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips button { min-height: 44px; padding: .4rem .9rem; border-radius: 12px; background: var(--card); font-weight: 500; }
+.chips input { width: 11rem; min-height: 44px; padding: .4rem .9rem; border-radius: 12px; font-size: 1rem; }
 .chips [aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .message { margin: 1rem 0; color: var(--accent); }
 .message:empty { margin: .6rem 0; }

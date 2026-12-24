@@ -2,16 +2,19 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
-## 0.8.2 · Time in minutes (2026-12-24)
+## 0.8.2 · A shorter recipe form (2026-12-24)
 
 **What's new for you**
 
+- Make a new cookbook while you write a recipe: tap + new cookbook and name it.
+- A recipe says how often you've cooked it. Tap that to see each time in the cooking log.
 - Cooking time is a number in minutes: type 45, and your phone shows the number keys.
 - Times you wrote in hours are shown in minutes too, so 1 h 30 min is now 90 min.
+- Style is gone from the form. Each style you had used is now a cookbook with those recipes in it.
 
 **What we're testing**
 
-- Is the cooking time quicker to fill in?
+- Is a recipe quicker to fill in?
 
 **Known gaps**
 

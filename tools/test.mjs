@@ -51,14 +51,14 @@ assert.deepEqual(Format.read({ kind: "cooking", ingredients: "3 st ägg\n2 pcs o
 assert.deepEqual([Format.upgrade({ kind: "baking", ingredients: "100% flour\n2 eggs" }), Format.upgrade({ kind: "baking", ingredients: "200 g flour\n2 eggs" })].map(r => [r.ratio, r.ingredients]), [["percent", "100% flour\n2 pcs eggs"], ["weight", "200 g flour\n2 eggs"]]);
 
 // ---- The file ----
-const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "90 min", style: "french, sweet", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
+const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "90 min", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
 assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
 assert.deepEqual(Format.fromFile(Format.toFile({ ...loaf, meals: ["breakfast", "lunch", "dinner"] })).meals, ["breakfast", "meal"], "lunch and dinner are one");
-const bare = { ...loaf, meals: [], time: "", style: "", ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
+const bare = { ...loaf, meals: [], time: "", ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
 assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
 // Added by title alone: empty until it has ingredients or a photo
 for (const kind of ["cooking", "baking"]) {
-  const stub = { name: "crêpes", kind, ratio: "percent", flourUsed: 0, makes: "", meals: [], time: "", style: "", from: "", flours: [], photos: [], ingredients: "", steps: "", updatedAt: "2026-12-24T07:00:00.000Z" }, back = Format.fromFile(Format.toFile(stub));
+  const stub = { name: "crêpes", kind, ratio: "percent", flourUsed: 0, makes: "", meals: [], time: "", from: "", flours: [], photos: [], ingredients: "", steps: "", updatedAt: "2026-12-24T07:00:00.000Z" }, back = Format.fromFile(Format.toFile(stub));
   assert.deepEqual(back, stub, "a title alone survives the file");
   assert.deepEqual([stub, { ...stub, from: "https://youtu.be/a", steps: "mix" }, { ...stub, ingredients: "2 eggs" }, { ...stub, photos: ["a.jpg"] }].map(Format.empty), [true, true, false, false]);
 }
@@ -73,9 +73,9 @@ assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "60 min", "90 
 assert.equal(Format.fromFile("---\ntime: 1 h 30 min\n---\n\n# rye\n").time, "90 min", "hours from before 0.8.2");
 globalThis.Find = require("../js/find.js");
 const box = [
-  { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert"], time: "20 min", style: "french" },
-  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", books: ["meal"], time: "40 min", style: "italian" },
-  { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", books: ["breakfast"], time: "", style: "" }
+  { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert", "french"], time: "20 min" },
+  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", books: ["meal", "italian"], time: "40 min" },
+  { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", books: ["breakfast"], time: "" }
 ].map(r => ({ from: "", steps: "", ...r }));
 const find = asked => { const { found, tags } = Find.search(box, asked); return [found.map(r => r.name).join(), tags.map(t => t.name).join()]; };
 assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""], "no tags until something is typed");
@@ -83,7 +83,7 @@ assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), fin
 assert.deepEqual([find({ text: "egg" }), find({ text: "m" }), find({ text: "an" })], [["crêpes,omelette", "eggs"], ["crêpes,tomato soup,omelette", "milk,meal"], ["tomato soup", "italian"]], "one letter only finds beginnings, and eggs are one tag");
 assert.deepEqual([find({ text: "30" }), find({ text: "bre" }), find({ text: "water" })], [["crêpes", "30 min or less"], ["crêpes,omelette", "breakfast"], ["tomato soup", ""]]);
 assert.deepEqual([find({ chosen: ["egg"] }), find({ chosen: ["egg", "breakfast"], text: "fr" }), find({ chosen: ["meal", "dessert"] })], [["crêpes,omelette", ""], ["crêpes", "french"], ["", ""]], "every chosen tag has to fit");
-assert.deepEqual([Find.styles(box), Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], [["french", "italian"], "tomatoes", undefined]);
+assert.deepEqual([Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], ["tomatoes", undefined]);
 
 // ---- Sync: devices that share one pretend repository ----
 const files = {}, shaOf = bytes => createHash("sha1").update(bytes).digest("hex");
@@ -188,6 +188,10 @@ assert.ok(!String(files["recipes/porridge.md"]).includes("meal:") && String(file
 phone.shelve("breakfast", "porridge", "porridge", false); await both(); assert.equal(pad.get("porridge").books.join(), "meal", "and stay out once taken out");
 disks.old = { "rasoi.data.v1": JSON.stringify({ recipes: { soup: fields("soup", { meals: ["dinner"] }) } }) };
 assert.deepEqual(device("old").get("soup").books, ["meal"], "without GitHub too");
+// Styles from before 0.8.2 too
+files["recipes/ragu.md"] = Buffer.from("---\nkind: cooking\nstyle: Italian, slow\n---\n\n# ragu\n\n## ingredients\n- 1 onion\n"); await both();
+assert.deepEqual([phone, pad].map(d => d.get("ragu").books.join()), Array(2).fill("italian,slow"));
+assert.ok(!String(files["recipes/ragu.md"]).includes("style:") && !("style" in phone.get("ragu")));
 
 // Twice a day, also from two devices that didn't know of each other
 const jan = s => s.cooked().filter(c => c.day.startsWith("2027")).map(c => c.day.slice(8) + c.id).join();

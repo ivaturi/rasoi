@@ -85,7 +85,7 @@ const Store = (() => {
   }
   const renameBook = (book, next) => mark("books", inBook(book).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(book.length), name: key === book ? next : name, on: true }]));
 
-  // Until 0.8.0 a recipe had a type, such as breakfast. Each type is now a cookbook of that name, also for recipes that arrive with one from an older version.
+  // Until 0.8.0 a recipe had a type, such as breakfast, and until 0.8.2 a style, such as french. Each is now a cookbook of that name, also for recipes that arrive with one from an older version.
   function typesToBooks() {
     const typed = Object.entries(load().recipes).filter(([, r]) => r.meals.length);
     if (!typed.length) return;

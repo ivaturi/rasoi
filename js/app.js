@@ -31,20 +31,20 @@
   // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
   const wanted = { text: "", chosen: [] };
   let cameFrom = "#recipes";   // the list a recipe was opened from
-  const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time)), ...Find.list(r.style)].filter(Boolean).join(", ");
-  const started = r => Store.draft(r.id) || r.from || r.steps || r.time || r.style;
+  const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time))].filter(Boolean).join(", ");
+  const started = r => Store.draft(r.id) || r.from || r.steps || r.time;
   const entry = (r, to, but) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : about(r, but) || makes(r, 1))}</small></a></li>`;
   const goTo = (href, text, action) => `<a class="goto" href="${href}"><span>${esc(text)}</span><span>${action} ›</span></a>`;
 
   // Adding a recipe by its title alone, here and in the cooking log.
-  const addTitle = name => Store.save("new", { name, kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] });
+  const addTitle = name => Store.save("new", { name, kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", from: "", flours: [], photos: [] });
   // The name of a cookbook is a search, not a new recipe.
   const offer = (name, what) => bookOf(name) ? "" : `<div class="new"><p>“${esc(name)}” is new</p><button type="button" data-add>${what}</button></div>`;
 
   function recipes() {
     cameFrom = "#recipes";
     app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
-      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients, cookbooks and styles, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
+      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients and cookbooks, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
       <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
       <p class="count" id="count" role="status"></p><div id="list"></div><div id="newbook"></div>`;
     const field = $("#search"), say = html => { $("#said").innerHTML = html; };
@@ -194,20 +194,27 @@
   const dayName = day => day === dayOf() ? "today" : day === dayOf(1) ? "yesterday" : when(day);
   // A recipe's name now, or the name it had if it has been deleted.
   const called = c => Store.get(c.id)?.name || c.name;
-  const cooking = { text: "", back: 0, other: "", months: 0, all: false };   // back: days ago, or null for the day in `other`. months: how many earlier ones to show
+  const cooking = { text: "", only: "", back: 0, other: "", months: 0, all: false };   // only: the id of the one recipe to show, until something is typed. back: days ago, or null for the day in `other`. months: how many earlier ones to show
+  const onLog = () => /^#log(-|$)/.test(location.hash);
   const cookedOn = () => cooking.back === null ? cooking.other : dayOf(cooking.back);
 
-  function log() {
-    cameFrom = "#log";
-    Object.assign(cooking, { text: "", back: 0, other: dayOf(2), months: 0, all: false });
-    app.innerHTML = `${top("")}<h1 class="title">cooking log</h1>
-      <form id="box" autocomplete="off"><input id="dish" type="search" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
+  // How often a recipe was cooked, and when last.
+  const past = (id, log = Store.cooked()) => { const mine = log.filter(c => c.id === id); return mine.length ? `${mine.length > 1 ? `cooked ${mine.length} times, last` : "cooked"} ${dayName(mine[0].day)}` : ""; };
+
+  // With a recipe's id it opens on that recipe's history, and closes back to the recipe.
+  function log(id) {
+    const only = id && Store.get(id);
+    if (id && !only) return location.replace("#log");
+    if (!only) cameFrom = "#log";
+    Object.assign(cooking, { text: only?.name || "", only: only?.id || "", back: 0, other: dayOf(2), months: 0, all: false });
+    app.innerHTML = `${top("", only ? to("recipe", id) : undefined)}<h1 class="title">cooking log</h1>
+      <form id="box" autocomplete="off"><input id="dish" type="search" value="${esc(cooking.text)}" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
       <div id="when" hidden><div class="tabs" id="days" role="group" aria-label="day">${[[0, "today"], [1, "yesterday"], ["", "another day"]].map(([back, name]) => `<button type="button" data-back="${back}" aria-pressed="${back === 0}">${name}</button>`).join("")}</div>
       <input id="day" type="date" aria-label="day" max="${dayOf()}" value="${cooking.other}" hidden></div>
       <p class="message" id="said" role="alert"></p><div id="diary"></div>`;
     const field = $("#dish"), say = html => { $("#said").innerHTML = html; };
     // After an undo the chosen day stays chosen.
-    const redone = () => { if (location.hash === "#log") { say(""); logged(); } else route(); quietly(); };
+    const redone = () => { if (onLog()) { say(""); logged(); } else route(); quietly(); };
     const note = (id, name, isNew) => {
       const day = cookedOn(), full = () => say("This browser is out of room, so it couldn't be logged.");
       try { Store.cook(day, id, name); }
@@ -221,10 +228,10 @@
     };
     // Every dish starts at today again, since the day only shows while you type.
     const choose = back => { cooking.back = back; $$("#days button").forEach(x => x.setAttribute("aria-pressed", x.dataset.back === String(back ?? ""))); $("#day").hidden = back !== null; };
-    const plainly = () => { Object.assign(cooking, { text: field.value = "", months: 0, all: false }); choose(0); };
-    field.oninput = () => { if (field.value.trim()) cooking.text = field.value; else plainly(); Object.assign(cooking, { months: 0, all: false }); say(""); logged(); };
+    const plainly = () => { Object.assign(cooking, { text: field.value = "", only: "", months: 0, all: false }); choose(0); };
+    field.oninput = () => { if (field.value.trim()) cooking.text = field.value; else plainly(); Object.assign(cooking, { only: "", months: 0, all: false }); say(""); logged(); };
     // Enter is enough when the title is one you have.
-    $("#box").onsubmit = e => { e.preventDefault(); const name = Format.title(cooking.text), twin = name && Store.all().find(r => r.name.toLowerCase() === name); if (twin) note(twin.id, twin.name); else field.blur(); };
+    $("#box").onsubmit = e => { e.preventDefault(); const name = Format.title(cooking.text), twin = name && (Store.get(cooking.only) || Store.all().find(r => r.name.toLowerCase() === name)); if (twin) note(twin.id, twin.name); else field.blur(); };
     $("#days").onclick = e => {
       const b = e.target.closest("button");
       if (!b) return;
@@ -262,18 +269,17 @@
     $("#when").hidden = !name;
     if (name) {
       // Those with the words in their name come before those that only have them among the ingredients.
-      const { found } = Find.search(all, { text: name }), named = Find.search(all.map(r => ({ ...r, ingredients: "", books: [], style: "", from: "", time: "" })), { text: name }).found.map(r => r.id);
+      const found = cooking.only ? all.filter(r => r.id === cooking.only) : Find.search(all, { text: name }).found, named = Find.search(all.map(r => ({ ...r, ingredients: "", books: [], from: "", time: "" })), { text: name }).found.map(r => r.id);
       const fits = [...found.filter(r => named.includes(r.id)), ...found.filter(r => !named.includes(r.id))], on = cookedOn();
-      const past = id => { const mine = log.filter(c => c.id === id); return mine.length ? `${mine.length > 1 ? `cooked ${mine.length} times, last` : "cooked"} ${dayName(mine[0].day)}` : ""; };
       const line = r => {
-        const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged ${done > 1 ? `${done} times ` : ""}for ${dayName(on)}` : past(r.id) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
+        const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged ${done > 1 ? `${done} times ` : ""}for ${dayName(on)}` : past(r.id, log) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
         return `<li class="cooked"><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(text)}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
       };
       html = (fits.length ? `<ul class="rows">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}` : "")
-        + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
+        + (cooking.only || all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
       // A dish whose recipe was deleted is found by its name.
       const ids = new Set(found.map(r => r.id)), known = new Set(all.map(r => r.id));
-      shown = log.filter(c => ids.has(c.id) || !known.has(c.id) && c.name.toLowerCase().includes(name));
+      shown = log.filter(c => ids.has(c.id) || !cooking.only && !known.has(c.id) && c.name.toLowerCase().includes(name));
     }
     const byId = Object.fromEntries(all.map(r => [r.id, r])), months = [...new Set(shown.map(c => c.day.slice(0, 7)))], dishes = month => shown.filter(c => c.day.startsWith(month));
     let show = 0;
@@ -309,6 +315,7 @@
     app.innerHTML = `${top("", cameFrom)}<h1 class="title">${esc(r.name)}</h1>
       <div class="makes" ${empty || ratios && !w.base ? "hidden" : ""}><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
       ${about(r) ? `<p class="about">${esc(about(r))}</p>` : ""}
+      ${past(id) ? `<a class="source" href="${to("log", id)}">${past(id)}</a>` : ""}
       ${source ? `<a class="source" href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)}</a>` : r.from ? `<p class="source">from ${esc(r.from)}</p>` : ""}
       ${ratios ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : ""}
       ${empty ? `<p class="lead">No ingredients yet.</p><a class="go fill-in" href="${to("edit", id)}">fill it in</a>` : `<h2>ingredients</h2>`}<div id="amounts"></div>
@@ -346,8 +353,7 @@
   }
 
   // ---- Logging and editing. Everything typed is kept as a draft at once, so nothing is lost by leaving. ----
-  const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "style", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "style", "from"];
-  const STYLES = ["french", "indian", "italian", "mexican", "swedish", "thai"];   // to start with, until your own take over
+  const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "from"];
   const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };   // with baker's math, which is kind "baking"
   const EXAMPLES = { cooking: "2 onions, sliced&#10;400 g tomatoes&#10;salt", percent: "100 flour&#10;200 milk&#10;1 salt&#10;3 pcs eggs", parts: "1 flour&#10;2 milk&#10;3 pcs eggs", weight: "250 g flour&#10;500 g milk&#10;3 eggs" };
   const HINTS = { percent: "A number on its own is a percentage. For things you count, write 3 pcs eggs.", parts: "A number on its own is a part. For things you count, write 3 pcs eggs." };
@@ -363,8 +369,11 @@
   function edit(key, current) {
     const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#recipes" : r && Format.empty(r) ? cameFrom : to("recipe", key);
     if (!isNew && !r) return location.replace("#recipes");
-    const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], books: [], time: "", style: "", from: "", flours: [], photos: [], ...r, added: [] }), shelves = Store.books().map(b => b.name);
+    const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], books: [], time: "", from: "", flours: [], photos: [], ...r, added: [] });
     d.books ||= r ? r.books : [];   // a draft from before 0.8.0
+    // The cookbooks to choose from. A new one is made when the recipe is saved.
+    const inOrder = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
+    let shelves = inOrder([...Store.books().map(b => b.name), ...d.books]);
     const empty = () => isNew && !d.photos.length && !d.books.length && !TYPED.some(f => d[f].trim());
     const unchanged = () => r && FIELDS.every(f => d[f] === r[f]) && ["photos", "books"].every(f => String(d[f]) === String(r[f])) && String(d.flours) === String(r.flours);
     const keep = () => { try { Store.keepDraft(key, empty() || unchanged() ? null : d); } catch (e) { say("This browser is out of room, so this isn't kept if you leave."); } };
@@ -383,9 +392,8 @@
         ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
         ${bake ? makesField : ""}
         <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
-        ${shelves.length ? `<p class="label" id="in-books">cookbooks</p><div class="chips" role="group" aria-labelledby="in-books">${shelves.map(b => `<button type="button" data-book="${esc(b)}" aria-pressed="${d.books.includes(b)}">${esc(b)}</button>`).join("")}</div>` : ""}
+        <p class="label" id="in-books">cookbooks</p><div class="chips" id="shelves" role="group" aria-labelledby="in-books"></div>
         <label for="time">cooking time <small>in minutes, from start to table</small></label><input id="time" inputmode="numeric" placeholder="45" value="${esc(Format.minutes(d.time) || d.time)}">
-        <label for="style">style</label><input id="style" autocapitalize="off" placeholder="type one, or tap below" value="${esc(d.style)}"><div class="chips under" id="styles"></div>
         <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">
         <p class="label">photos</p>${d.photos.length ? shots(d.photos, true) : ""}
         <button type="button" class="add" id="add">add a photo</button><input type="file" id="file" accept="image/*" multiple hidden>
@@ -395,9 +403,19 @@
       </form>`;
     fillShots();
     const again = () => { const y = scrollY; keep(); edit(key, d); scrollTo(0, y); };
-    const styles = [...new Set([...Find.styles(Store.all()), ...STYLES])].slice(0, 8);
-    const restyle = () => { const on = Find.list(d.style); $("#styles").innerHTML = styles.map(s => `<button type="button" data-style="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join(""); };
-    restyle();
+    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" data-book="${esc(b)}" aria-pressed="${d.books.includes(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ new cookbook</button>`; };
+    reshelve();
+    const nameBook = () => {
+      $("[data-newbook]").outerHTML = `<input id="bookname" placeholder="name it" aria-label="name the new cookbook" autocapitalize="off" enterkeyhint="done">`;
+      const field = $("#bookname"), add = () => {
+        const name = Format.title(field.value);
+        if (name) { shelves = inOrder([...shelves, name]); d.books = inOrder([...d.books, name]); keep(); }
+      };
+      field.focus();
+      field.onkeydown = e => { if (e.key !== "Enter" || e.isComposing) return; e.preventDefault(); add(); field.onblur = null; reshelve(); $("[data-newbook]").focus({ preventScroll: true }); };
+      // Tapping elsewhere adds it too. It is drawn a moment later, so that nothing moves under the finger.
+      field.onblur = () => { add(); setTimeout(() => { if (field.isConnected) reshelve(); }, 250); };
+    };
     const reread = () => { $("#reading").innerHTML = reading(d); };
     const dropped = names => names.filter(n => d.added.includes(n)).forEach(Photos.drop);
 
@@ -410,7 +428,6 @@
         if (ratio && !(d.kind === "baking" && d.ratio === ratio)) { const at = e.target.selectionStart; Object.assign(d, { kind: "baking", ratio }); again(); $("#ingredients").focus({ preventScroll: true }); $("#ingredients").setSelectionRange(at, at); return; }
         reread();
       }
-      if (f === "style") restyle();
       keep();
     });
     $("#form").onclick = e => {
@@ -426,7 +443,7 @@
       }
       if (ratio && ratio !== d.ratio) { d.ingredients = Format.reratio(d, ratio); d.ratio = ratio; again(); $(`[data-ratio="${ratio}"]`).focus({ preventScroll: true }); }
       if (b.dataset.book) { const s = b.dataset.book, on = !d.books.includes(s); d.books = shelves.filter(x => x === s ? on : d.books.includes(x)); b.setAttribute("aria-pressed", on); keep(); }
-      if (b.dataset.style) { const s = b.dataset.style, on = Find.list(d.style); d.style = (on.includes(s) ? on.filter(x => x !== s) : [...on, s]).join(", "); $("#style").value = d.style; restyle(); keep(); $(`[data-style="${CSS.escape(s)}"]`).focus({ preventScroll: true }); }
+      if ("newbook" in b.dataset) nameBook();
       if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); reread(); }
       if ("weigh" in b.dataset) { d.ingredients = Format.weigh(d); again(); }
       if (b.dataset.drop) { dropped([b.dataset.drop]); d.photos = d.photos.filter(n => n !== b.dataset.drop); d.added = d.added.filter(n => n !== b.dataset.drop); again(); }
@@ -451,7 +468,8 @@
       let id;
       try {
         id = Store.save(key, { name: Format.title(d.name), kind: d.kind, ratio: d.ratio, flourUsed: bake && ratios ? d.flourUsed : 0, makes: d.makes.trim() || list.length ? `${Format.count(m.n)} ${m.what}` : "", ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
-          meals: [], time: Format.duration(Format.minutes(d.time)), style: Find.list(d.style).join(", "), from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
+          meals: [], time: Format.duration(Format.minutes(d.time)), from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
+        for (const s of d.books) Store.shelve(s);
         for (const s of shelves) Store.shelve(s, id, Format.title(d.name), d.books.includes(s));
       } catch (err) { return say("This browser is out of room, so the recipe couldn't be saved."); }
       Store.keepDraft(key, null);
@@ -562,11 +580,11 @@
   function route() {
     let name = location.hash.slice(1);
     try { name = decodeURIComponent(name); } catch (e) {}
-    const [, screen, id] = name.match(/^(recipe|edit|book|choose)-(.+)$/) || [];
+    const [, screen, id] = name.match(/^(recipe|edit|book|choose|log)-(.+)$/) || [];
     scrollTo(0, 0);
     if (unsent && screen !== "choose") { unsent = false; quietly(); }
-    if (screen) return ({ recipe, edit, book, choose })[screen](id);
-    ({ log, recipes, all: everyRecipe, uncooked: notCooked, loose: notInBook, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, customize, sync: () => sync(), versions, sources }[name] || home)();
+    if (screen) return ({ recipe, edit, book, choose, log })[screen](id);
+    ({ log: () => log(), recipes, all: everyRecipe, uncooked: notCooked, loose: notInBook, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   addEventListener("hashchange", route);
   route();
@@ -574,7 +592,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes") list(); else if (location.hash === "#log") logged(); else if (/^#?(home|empty|all|uncooked|loose|book-.*)?$/.test(location.hash) && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes") list(); else if (onLog()) logged(); else if (/^#?(home|empty|all|uncooked|loose|book-.*)?$/.test(location.hash) && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();
