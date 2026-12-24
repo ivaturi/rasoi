@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.2.0 · A menu on the home screen (2026-12-24)
+
+**What's new for you**
+
+- Home is now a menu: recipes, meal planner and shopping list.
+- Your recipes, and the button to log one, are under recipes.
+- The meal planner and the shopping list have their place, but don't do anything yet.
+
+**What we're testing**
+
+- Do these three cover what you come to the app for?
+
+**Known gaps**
+
+- Recipes are one tap further away than before.
+- Checked in a simulated phone only.
+
 ## 0.1.1 · Baking by ratio (2026-12-24)
 
 **What's new for you**

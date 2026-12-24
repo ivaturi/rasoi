@@ -4,9 +4,9 @@ Drafted by Claude on 2026-12-24 from what Abhi asked for. The persona is not yet
 
 ## Vision
 
-Rasoi keeps one person's recipes, wherever they came from, in one simple format, and then helps with what comes before cooking: what to buy, and what can be made from what is at home.
+Rasoi keeps one person's recipes, wherever they came from, in one simple format, and then helps with what comes before cooking: what to cook, what to buy, and what can be made from what is at home.
 
-**What it isn't:** a recipe site, a social app, a meal planner or a calorie counter.
+**What it isn't:** a recipe site, a social app or a calorie counter.
 
 ## Principles
 
@@ -30,10 +30,19 @@ Rasoi keeps one person's recipes, wherever they came from, in one simple format,
 | Goal | Every recipe in one place, in one form |
 | How we learn | Uses each release, then says what grated |
 
+## Parts
+
+Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to be decided.
+
+1. **Recipes:** log them, keep them, cook from them.
+2. **Meal planner**
+3. **Shopping list**
+
 ## Releases
 
 | Release | What it adds | Hypothesis |
 | --- | --- | --- |
 | 0.1 | Log recipes: the format, baker's math, photos, links, the private repository | If a recipe can be typed as it stands on the card, it gets logged. |
-| 0.2 | Shopping list from chosen recipes | If the list writes itself, nothing is forgotten in the shop. |
-| 0.3 | Find recipes by ingredient | If you see what you can make from what is at home, you cook it. |
+| 0.2 | Home as a menu of the three parts | If each part has its place, it is clear what the app is for. |
+
+What comes next is agreed with Abhi, one release at a time.

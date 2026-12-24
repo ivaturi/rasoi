@@ -40,6 +40,11 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .card { display: block; padding: .8rem 1rem; border-radius: 14px; background: var(--card); }
 .card b { display: block; font-size: 1.25rem; }
 
+.part { display: grid; align-content: center; min-height: 6.5rem; padding: 1rem 1.25rem; }
+.part b { font-size: 1.6rem; }
+.later { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, var(--paper)); }
+.later b { color: var(--soft); }
+
 /* A recipe */
 .makes { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; }
 .makes span:last-child { display: flex; gap: .5rem; }
