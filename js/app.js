@@ -1,6 +1,6 @@
-// The screens: home, the cooking log, the recipes, the ones to fill in, a recipe, logging or editing one, settings, customize, sync, versions and sources.
+// The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.6.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.7.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -27,7 +27,7 @@
   // A part that has its place in the menu before what it does is decided.
   const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
-  // ---- The recipes: one box to search everything or add a title, and plain rows. ----
+  // ---- The recipes, laid out like Fairbairn's shelves: one box to search everything or add a title, the lists that fill themselves, and your cookbooks. ----
   // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
   const wanted = { text: "", chosen: [] };
   let cameFrom = "#recipes";   // the list a recipe was opened from
@@ -45,7 +45,7 @@
     app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
       <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients, types and styles, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
       <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
-      <p class="count" id="count" role="status"></p><div id="list"></div>`;
+      <p class="count" id="count" role="status"></p><div id="list"></div><div id="newbook"></div>`;
     const field = $("#search"), say = html => { $("#said").innerHTML = html; };
     field.oninput = () => { wanted.text = field.value; say(""); list(); };
     $("#box").onsubmit = e => { e.preventDefault(); field.blur(); };
@@ -71,28 +71,117 @@
       quietly();
       toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
     };
+    plusBook();
     list();
   }
   // Everything around the box is drawn on its own, so that neither typing nor a sync disturbs what is being typed.
   function list() {
-    const all = Store.all(), empty = all.filter(Format.empty).length, draft = Store.draft("new");
-    $("#above").innerHTML = `${draft ? goTo("#new", draft.name.trim() || "your recipe", "carry on") : ""}${empty ? goTo("#empty", `${empty} to fill in`, "show") : ""}`;
+    const all = Store.all(), draft = Store.draft("new");
+    $("#above").innerHTML = `${draft ? goTo("#new", draft.name.trim() || "your recipe", "carry on") : ""}`;
     // A tag that no recipe has any more would hide everything.
     wanted.chosen = wanted.chosen.filter(k => Find.nameOf(all, k));
     const { found, tags } = Find.search(all, wanted), name = Format.title(wanted.text), twin = name && all.find(r => r.name.toLowerCase() === name);
     $("#tags").innerHTML = wanted.chosen.map(k => { const n = esc(Find.nameOf(all, k)); return `<button type="button" class="on" data-tag="${esc(k)}" data-chosen="1" aria-label="remove ${n}">${n} <span aria-hidden="true">×</span></button>`; }).join("")
       + tags.map(t => `<button type="button" data-tag="${esc(t.key)}">${esc(t.name)}</button>`).join("");
-    $("#count").textContent = !all.length ? "" : name || wanted.chosen.length ? `${found.length} of ${all.length}` : all.length === 1 ? "1 recipe" : `${all.length} recipes`;
+    const searching = !!name || wanted.chosen.length > 0;
+    $("#count").textContent = searching && all.length ? `${found.length} of ${all.length}` : "";
+    $("#newbook").hidden = searching || !all.length;
+    if (!searching && all.length) { $("#list").innerHTML = overview(all); return; }
     $("#list").innerHTML = (found.length ? `<ul class="rows">${found.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : "")
       + (!name ? "" : !twin ? offer(name) : found.includes(twin) ? "" : `<p class="hint">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
       + (all.length || name ? "" : `<p class="lead">Your recipes gather here. Type the title of one you know by heart, and fill it in later.</p>`);
   }
-  function toFill() {
-    const all = Store.all().filter(Format.empty);
-    cameFrom = "#empty";
-    app.innerHTML = `${top("", "#recipes")}<h1 class="title">to fill in</h1>
-      ${all.length ? `<p class="under">${all.length === 1 ? "This recipe has" : "These recipes have"} no ingredients yet. Tap one to fill it in.</p><ul class="rows">${all.map(r => entry(r, to("edit", r.id))).join("")}</ul>`
-        : `<p class="lead">Nothing to fill in. A recipe you add by its title waits here.</p>`}`;
+  const howMany = n => n === 1 ? "1 recipe" : `${n} recipes`;
+  const uncooked = all => { const cooked = new Set(Store.cooked().map(c => c.id)); return all.filter(r => !cooked.has(r.id)); };
+  function overview(all) {
+    const empty = all.filter(Format.empty), fresh = uncooked(all).length, books = Store.books();
+    const shelf = (href, name, note = "") => `<li><a class="row" href="${href}"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</a></li>`;
+    return `<ul class="rows shelves">${shelf("#all", howMany(all.length))}${empty.length ? shelf("#empty", `${empty.length} to fill in`, empty.slice(0, 2).map(r => r.name).join(", ") + (empty.length > 2 ? ` and ${empty.length - 2} more` : "")) : ""}${fresh ? shelf("#uncooked", `${fresh} not cooked yet`) : ""}</ul>
+      <p class="label yours">your cookbooks</p><ul class="rows">${books.map(b => shelf(to("book", b.name), b.name, howMany(b.ids.length))).join("")}</ul>`;
+  }
+  // The line that makes a new cookbook. It opens straight on choosing its recipes.
+  function plusBook() {
+    const at = $("#newbook");
+    at.innerHTML = `<button type="button" class="plus">+ new cookbook</button>`;
+    at.querySelector("button").onclick = () => {
+      at.innerHTML = `<form autocomplete="off"><input id="bookname" placeholder="name the cookbook" aria-label="name the cookbook" autocapitalize="off" enterkeyhint="done"><p class="message" role="alert"></p><button class="go">choose its recipes</button><button type="button" class="quiet">cancel</button></form>`;
+      const field = $("#bookname");
+      field.focus();
+      at.querySelector(".quiet").onclick = plusBook;
+      at.querySelector("form").onsubmit = e => {
+        e.preventDefault();
+        const name = Format.title(field.value);
+        if (!name) return field.focus();
+        // The name of one you have opens that one.
+        try { Store.shelve(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
+        location.hash = to("choose", name);
+      };
+    };
+  }
+
+  // A list of recipes on a page of its own.
+  function listed(hash, title, recipes, none, screen = "recipe") {
+    cameFrom = hash;
+    app.innerHTML = `${top("", "#recipes")}<h1 class="title">${title}</h1>${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to(screen, r.id))).join("")}</ul>` : `<p class="lead">${none}</p>`}`;
+  }
+  const everyRecipe = () => { const all = Store.all(); listed("#all", howMany(all.length), all, "Your recipes gather here."); };
+  const notCooked = () => listed("#uncooked", "not cooked yet", uncooked(Store.all()), "You've cooked them all.");
+  const toFill = () => listed("#empty", "to fill in", Store.all().filter(Format.empty), "Nothing to fill in. A recipe you add by its title waits here.", "edit");
+
+  // ---- A cookbook ----
+  const bookOf = name => Store.books().find(b => b.name === name);
+  function book(name) {
+    const b = bookOf(name);
+    if (!b) return location.replace("#recipes");
+    const recipes = Store.all().filter(r => b.ids.includes(r.id));
+    cameFrom = to("book", name);
+    app.innerHTML = `${top("", "#recipes")}<div class="named"><h1 class="title">${esc(name)}</h1><button type="button" id="manage" aria-expanded="false">rename or remove</button></div>
+      <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the cookbook" autocapitalize="off" enterkeyhint="done" value="${esc(name)}"><p class="message" role="alert"></p><button class="go">save name</button><button type="button" class="quiet" id="unbook">remove cookbook, keep its recipes</button></form>
+      <div class="count between"><span>${howMany(recipes.length)}</span><a href="${to("choose", name)}">choose recipes</a></div>
+      ${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : `<p class="lead">Nothing in this cookbook yet.</p>`}`;
+    const form = $("#managing"), say = text => { form.querySelector(".message").textContent = text; };
+    $("#manage").onclick = () => { form.hidden = !form.hidden; $("#manage").setAttribute("aria-expanded", !form.hidden); if (!form.hidden) $("#rename").focus(); };
+    form.onsubmit = e => {
+      e.preventDefault();
+      const next = Format.title($("#rename").value);
+      if (!next) return $("#rename").focus();
+      if (next !== name) {
+        if (bookOf(next)) return say(`You already have a cookbook called ${next}.`);
+        try { Store.renameBook(name, next); } catch (err) { return say("This browser is out of room, so the name couldn't be changed."); }
+        quietly();
+      }
+      if (next === name) book(name); else location.replace(to("book", next));
+    };
+    $("#unbook").onclick = () => {
+      const undo = Store.removeBook(name);
+      location.replace("#recipes");
+      toast(`${name} removed`, () => { undo(); route(); quietly(); }, quietly);
+    };
+  }
+  // Every recipe with a tick for those in the cookbook. A tap is kept at once, and sent when you leave the page.
+  let unsent = false;
+  function choose(name) {
+    if (!bookOf(name)) return location.replace("#recipes");
+    app.innerHTML = `<header class="top"><span>choose recipes</span><a href="${to("book", name)}">done</a></header><h1 class="title">${esc(name)}</h1>
+      <form id="box" autocomplete="off"><input id="pick" type="search" placeholder="search your recipes" aria-label="search your recipes" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
+      <p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
+    const field = $("#pick");
+    const show = () => {
+      const { ids } = bookOf(name), { found } = Find.search(Store.all(), { text: field.value });
+      $("#ticks").innerHTML = found.map(r => `<li><button type="button" class="tick" role="checkbox" aria-checked="${ids.includes(r.id)}" data-id="${esc(r.id)}"><i aria-hidden="true"></i><span>${esc(r.name)}</span></button></li>`).join("") || `<li class="lead">No recipe fits.</li>`;
+    };
+    field.oninput = show;
+    $("#box").onsubmit = e => { e.preventDefault(); field.blur(); };
+    $("#ticks").onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const on = b.getAttribute("aria-checked") !== "true";
+      try { Store.shelve(name, b.dataset.id, Store.get(b.dataset.id).name, on); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; return; }
+      b.setAttribute("aria-checked", on);
+      unsent = true;
+    };
+    unsent = true;   // the cookbook itself may be new
+    show();
   }
 
   // ---- The cooking log: type what you cooked, and tap the recipe or let the title become a new one. ----
@@ -464,10 +553,11 @@
   function route() {
     let name = location.hash.slice(1);
     try { name = decodeURIComponent(name); } catch (e) {}
-    const [, screen, id] = name.match(/^(recipe|edit)-(.+)$/) || [];
+    const [, screen, id] = name.match(/^(recipe|edit|book|choose)-(.+)$/) || [];
     scrollTo(0, 0);
-    if (screen) return screen === "recipe" ? recipe(id) : edit(id);
-    ({ log, recipes, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, customize, sync: () => sync(), versions, sources }[name] || home)();
+    if (unsent && screen !== "choose") { unsent = false; quietly(); }
+    if (screen) return ({ recipe, edit, book, choose })[screen](id);
+    ({ log, recipes, all: everyRecipe, uncooked: notCooked, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   addEventListener("hashchange", route);
   route();
@@ -475,7 +565,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes") list(); else if (location.hash === "#log") logged(); else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes") list(); else if (location.hash === "#log") logged(); else if (/^#?(home|empty|all|uncooked|book-.*)?$/.test(location.hash) && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

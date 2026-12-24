@@ -49,5 +49,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the sho
 | 0.4 | Search, and filters for ingredients, meal, time and style *(Abhi, 2026-12-24)* | If a recipe can be found by what you feel like and what you have, it gets cooked again. |
 | 0.5 | One search bar for everything, with each match as a tag, and plain rows like Fairbairn's library *(Abhi, 2026-12-24)* | If a few letters and a tap find it, no filters are needed. |
 | 0.6 | The cooking log *(Abhi, 2026-12-24)*: type a few letters and tap the recipe, or let the title become a new one; laid out by month like Fairbairn's activity | If logging takes a few letters and a tap, it gets done on the day. |
+| 0.7 | Cookbooks *(Abhi, 2026-12-24)*: the recipes page laid out like Fairbairn's shelves, with lists that fill themselves and cookbooks of your own | If recipes are grouped the way you think of them, it's easier to pick one. |
 
 What comes next is agreed with Abhi, one release at a time.

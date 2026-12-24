@@ -77,3 +77,17 @@ What was cooked is in one file, `cooked.md`, with a line for each dish and day, 
 ```
 
 A line you write by hand can do without the link: `- 2026-12-24 risotto`. If a recipe is deleted, its lines stay.
+
+## Cookbooks
+
+They are in one file, `cookbooks.md`, with a heading for each and a line for each recipe in it. A cookbook goes by its name.
+
+```
+# cookbooks
+
+## weeknights
+
+- [dal](recipes/dal.md)
+```
+
+Here too, a line you write by hand can do without the link.

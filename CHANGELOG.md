@@ -2,6 +2,26 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.7.0 · Cookbooks (2026-12-24)
+
+**What's new for you**
+
+- The recipes page is laid out like Fairbairn's shelves. Three lists fill themselves: all your recipes, the ones to fill in, and the ones you haven't cooked yet.
+- Below them are cookbooks of your own, like "weeknights" or "diwali". A recipe can be in as many as you like.
+- "Choose recipes" is a tick list of all your recipes, so you can fill a cookbook in one go.
+- Rename or remove a cookbook on its own page. Its recipes stay.
+- The search bar works as before, and cookbooks are saved in your private repository.
+
+**What we're testing**
+
+- Do cookbooks help you decide what to cook?
+
+**Known gaps**
+
+- A recipe's own page doesn't say which cookbooks it's in.
+- The search bar doesn't find cookbooks by name.
+- Checked in a simulated phone only.
+
 ## 0.6.0 · Cooking log (2026-12-24)
 
 **What's new for you**

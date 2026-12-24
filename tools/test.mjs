@@ -163,6 +163,23 @@ phone.cook("2026-12-26", "rice", "rice"); broken = 500; await assert.rejects(pho
 assert.equal(dishes(pad).slice(0, 7), "26 rice", "sent once GitHub answers again");
 delete files["cooked.md"]; agedLog("phone"); await phone.sync(); assert.equal(Object.keys(Format.fromLog(files["cooked.md"])).length, 5, "written again if it is gone");
 
+// ---- Cookbooks ----
+const shelf = { "weeknights": "weeknights", "weeknights\tdal": "dal", "empty one": "empty one", "diwali": "diwali", "diwali\tदाल": "दाल [hot] (x)" };
+assert.deepEqual(Format.fromBooks(Format.toBooks(shelf)), shelf);
+assert.deepEqual(Format.fromBooks("# cookbooks\r\n- stray\r\n## Mormor's  Best\r\n* Crème brûlée\r\n"), { "mormor's best": "mormor's best", "mormor's best\tcreme-brulee": "Crème brûlée" }, "by hand");
+const books = s => s.books().map(b => b.name + ":" + b.ids).join(" ");
+const both = async () => { await phone.sync(); await pad.sync(); await phone.sync(); };
+await both();
+phone.shelve("weeknights"); phone.shelve("weeknights", "crepes", "crêpes"); pad.shelve("sweet"); pad.shelve("sweet", "crepes", "crêpes"); await both();
+assert.deepEqual([books(phone), books(pad)], Array(2).fill("sweet:crepes weeknights:crepes"), "cookbooks from both devices are kept");
+phone.renameBook("weeknights", "week"); pad.shelve("sweet", "by-hand", "From GitHub"); await both();
+assert.deepEqual([books(phone), books(pad)], Array(2).fill("sweet:crepes,by-hand week:crepes"));
+const putBack = pad.removeBook("sweet"); assert.equal(books(pad), "week:crepes"); putBack(); assert.equal(books(pad), "sweet:crepes,by-hand week:crepes");
+pad.removeBook("sweet"); await both(); assert.equal(books(phone), "week:crepes"); assert.ok(phone.get("crepes"), "its recipes stay");
+const gone = phone.remove("crepes"); assert.equal(books(phone), "week:"); gone(); assert.equal(books(phone), "week:crepes");
+assert.ok(files["cookbooks.md"] && files["cooked.md"], "each has its own file");
+await both(); calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
+
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) ·/m)[1], version);

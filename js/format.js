@@ -177,16 +177,42 @@ const Format = (() => {
 
   // ---- The cooking log ----
   // One file, a line for each dish and day: "- 2026-12-24 [risotto](recipes/risotto.md)". In the app it is { "2026-12-24 risotto": "risotto" }, by day and the recipe's id.
-  const toLog = items => `# cooked\n\n${Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).sort((a, b) => b.day.localeCompare(a.day)).map(c => `- ${c.day} [${one(c.name)}](recipes/${encodeURIComponent(c.id)}.md)\n`).join("")}`;
+  const linkTo = (id, name) => `[${one(name)}](recipes/${encodeURIComponent(id)}.md)`;
   // A line written by hand can do without the link.
+  function linked(text) {
+    const [, name = text, file] = text.match(/^\[(.+)\]\(recipes\/(.+)\.md\)$/) || [];
+    let id = file || slug(name);
+    try { id = decodeURIComponent(id); } catch (e) {}
+    return { id, name: one(name) };
+  }
+  const toLog = items => `# cooked\n\n${Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).sort((a, b) => b.day.localeCompare(a.day)).map(c => `- ${c.day} ${linkTo(c.id, c.name)}\n`).join("")}`;
   function fromLog(text) {
     const items = {};
     for (const l of String(text).split(/\r?\n/)) {
-      const [, day, rest] = l.match(/^\s*[-*]\s+(\d{4}-\d\d-\d\d)[\s:,]+(.+?)\s*$/) || [], [, name = rest, file] = (rest || "").match(/^\[(.+)\]\(recipes\/(.+)\.md\)$/) || [];
-      if (!day) continue;
-      let id = file || slug(name);
-      try { id = decodeURIComponent(id); } catch (e) {}
-      items[`${day} ${id}`] = one(name);
+      const [, day, rest] = l.match(/^\s*[-*]\s+(\d{4}-\d\d-\d\d)[\s:,]+(.+?)\s*$/) || [];
+      if (day) { const { id, name } = linked(rest); items[`${day} ${id}`] = name; }
+    }
+    return items;
+  }
+
+  // ---- Cookbooks ----
+  // One file, a heading for each cookbook and a line for each recipe in it. In the app it is { "weeknights": "weeknights", "weeknights\tdal": "dal" }: the book, and the book with the recipe's id.
+  function toBooks(items) {
+    const books = new Map();
+    for (const [key, name] of Object.entries(items)) {
+      const [book, id] = key.split("\t");
+      if (!books.has(book)) books.set(book, []);
+      if (id) books.get(book).push(`- ${linkTo(id, name)}\n`);
+    }
+    return `# cookbooks\n${[...books].map(([book, lines]) => `\n## ${book}\n\n${lines.join("")}`).join("")}`;
+  }
+  function fromBooks(text) {
+    const items = {};
+    let book = "";
+    for (const l of String(text).split(/\r?\n/)) {
+      const [, head] = l.match(/^##\s+(.+?)\s*$/) || [], [, rest] = l.match(/^\s*[-*]\s+(.+?)\s*$/) || [];
+      if (head) { book = title(head); items[book] = book; }
+      else if (rest && book) { const { id, name } = linked(rest); items[`${book}\t${id}`] = name; }
     }
     return items;
   }
@@ -201,6 +227,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, toLog, fromLog, title, empty, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

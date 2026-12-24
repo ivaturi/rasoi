@@ -7,4 +7,5 @@ New ideas land here, never in the release in progress. Reviewed with Abhi at eac
 - **Split a sourdough starter** into its flour and water.
 - **Notes** on a recipe: what to change next time.
 - **From the log:** log from the recipe's own page, and show there how often and when it was last cooked.
+- **Cookbooks on a recipe's page:** see which ones it's in, and put it in another. Find a cookbook from the search bar.
 - **Launchpad:** know Rasoi's token, so its dot turns green and "disconnect all" covers it.
