@@ -55,6 +55,13 @@ const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUse
 assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
 const bare = { ...loaf, ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
 assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
+// Added by title alone: empty until it has ingredients or a photo
+for (const kind of ["cooking", "baking"]) {
+  const stub = { name: "crêpes", kind, ratio: "percent", flourUsed: 0, makes: "", from: "", flours: [], photos: [], ingredients: "", steps: "", updatedAt: "2026-12-24T07:00:00.000Z" }, back = Format.fromFile(Format.toFile(stub));
+  assert.deepEqual(back, stub, "a title alone survives the file");
+  assert.deepEqual([stub, { ...stub, from: "https://youtu.be/a", steps: "mix" }, { ...stub, ingredients: "2 eggs" }, { ...stub, photos: ["a.jpg"] }].map(Format.empty), [true, true, false, false]);
+}
+assert.equal(Format.title("  Mormors   Kanelbullar "), "mormors kanelbullar");
 assert.equal(Format.fromFile("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\n## Steps\r\nfry", "x").ingredients, "2 eggs");
 assert.deepEqual(["Mormors kanelbullar", "Crème brûlée!", "दाल", "???"].map(Format.slug), ["mormors-kanelbullar", "creme-brulee", "दाल", "recipe"]);
 assert.deepEqual([Format.link("https://youtu.be/abc").video, Format.link("www.ica.se/recept/x").site, Format.link("javascript:alert(1)"), Format.link("Mat & Vin, p. 12")], [true, "ica.se", null, null]);

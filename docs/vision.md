@@ -44,5 +44,6 @@ Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to
 | --- | --- | --- |
 | 0.1 | Log recipes: the format, baker's math, photos, links, the private repository | If a recipe can be typed as it stands on the card, it gets logged. |
 | 0.2 | Home as a menu of the three parts | If each part has its place, it is clear what the app is for. |
+| 0.3 | Add a recipe by its title, and see which are still empty | If a title is enough, a dish gets added when it comes to mind and filled in later. |
 
 What comes next is agreed with Abhi, one release at a time.

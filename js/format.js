@@ -157,6 +157,10 @@ const Format = (() => {
       flours: list(at.flour), photos: list(at.photos).filter(p => /^[^/\\]+$/.test(p)), ingredients: lines(part("ingredients")).map(tidy).join("\n"), steps: steps(part("steps")).join("\n"), updatedAt: at.updated || ""
     });
   }
+  // A recipe's name as it is kept.
+  const title = name => one(name).toLowerCase();
+  // Still to be filled in: nothing to cook from yet, neither ingredients nor a photo of them.
+  const empty = r => !lines(r.ingredients).length && !(r.photos || []).length;
   // The file's name: "Mormors kanelbullar" → "mormors-kanelbullar"
   const slug = name => one(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "recipe";
 
@@ -170,6 +174,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, count, percent, amount, tidy, work, weigh, toFile, fromFile, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, count, percent, amount, tidy, work, weigh, toFile, fromFile, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

@@ -49,6 +49,8 @@ updated: 2026-12-24T07:00:00.000Z
 - An amount can be left out: `salt`.
 - Of a range, the larger number is kept: `2-3 carrots` becomes `3 carrots`.
 
+A recipe can have no ingredients yet. The app then lists it under "to fill in" until it has some, or a photo.
+
 ## Baker's math
 
 All the flour together is the baseline, 100%. Everything else is a share of it: `200% milk`, or `2 parts milk` to `1 part flour`.

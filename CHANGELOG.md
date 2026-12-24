@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.3.0 · Add a recipe by its title (2026-12-24)
+
+**What's new for you**
+
+- Add a recipe with just its title: type it and tap cook or bake. The field stays ready for the next one.
+- To fill in, at the top of your recipes, lists the ones that are still empty. Tap one to fill it in.
+- Home says how many are waiting.
+- You can save a recipe before it has ingredients, with only a link for example. It stays under to fill in until it has ingredients or a photo.
+
+**What we're testing**
+
+- Do you add a title the moment you think of a dish, and come back to fill it in?
+
+**Known gaps**
+
+- To fill in only looks for ingredients or a photo. It doesn't say when only the steps are missing.
+- Checked in a simulated phone only.
+
 ## 0.2.0 · A menu on the home screen (2026-12-24)
 
 **What's new for you**

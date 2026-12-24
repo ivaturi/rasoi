@@ -1,6 +1,6 @@
-// The screens: home, the recipes, a recipe, logging or editing one, settings, sync, versions and sources.
+// The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.2.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.3.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -13,21 +13,59 @@
   const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg>`;
   const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.6L10.5 2.9L13.5 2.9L13.7 5.6L15.3 6.3L17.3 4.5L19.5 6.7L17.7 8.7L18.4 10.3L21.1 10.5L21.1 13.5L18.4 13.7L17.7 15.3L19.5 17.3L17.3 19.5L15.3 17.7L13.7 18.4L13.5 21.1L10.5 21.1L10.3 18.4L8.7 17.7L6.7 19.5L4.5 17.3L6.3 15.3L5.6 13.7L2.9 13.5L2.9 10.5L5.6 10.3L6.3 8.7L4.5 6.7L6.7 4.5L8.7 6.3Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
   function home() {
-    const n = Store.all().length, part = (to, name, note, later) => `<li><a class="card part${later ? " later" : ""}" href="#${to}"><b>${name}</b><small>${note}</small></a></li>`;
+    const all = Store.all(), empty = all.filter(Format.empty).length, logged = all.length - empty, note = [logged && `${logged} logged`, empty && `${empty} to fill in`].filter(Boolean).join(", "), part = (to, name, note, later) => `<li><a class="card part${later ? " later" : ""}" href="#${to}"><b>${name}</b><small>${note}</small></a></li>`;
     app.innerHTML = `<header class="home-top"><h1>rasoi</h1><a id="gear" href="#settings" aria-label="settings">${GEAR}</a><button id="mode" type="button" role="switch" aria-checked="${RasoiTheme.dark()}" aria-label="dark mode">${SUN}</button></header>
       ${Store.trouble() ? `<a class="trouble" href="#sync">Your recipes aren't being saved to GitHub. See why</a>` : ""}
-      <nav aria-label="kitchen"><ul class="stack">${part("recipes", "recipes", n ? `${n} logged` : "log your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav>`;
+      <nav aria-label="kitchen"><ul class="stack">${part("recipes", "recipes", note || "add your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav>`;
     $("#mode").onclick = RasoiTheme.toggle;
   }
   // A part that has its place in the menu before what it does is decided.
   const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
+  // ---- The recipes. A title and "cook" or "bake" is enough to add one; it is empty until it's filled in. ----
+  let title = "", cameFrom = "#recipes";   // what is typed in the title field, and the list a recipe was opened from
+  const card = (r, to) => `<li><a class="card${Format.empty(r) ? " later" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(Format.empty(r) ? (Store.draft(r.id) || r.from || r.steps ? "started" : "empty") : makes(r, 1))}</small></a></li>`;
   function recipes() {
-    const draft = Store.draft("new"), all = Store.all();
+    const draft = Store.draft("new");
+    cameFrom = "#recipes";
     app.innerHTML = `${top("")}<h1 class="title">recipes</h1>
-      <a class="go" href="#new">${draft ? `carry on with ${esc(draft.name.trim() || "your recipe")}` : "log a recipe"}</a>
-      ${all.length ? `<ul class="stack">${all.map(r => `<li><a class="card" href="${to("recipe", r.id)}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(makes(r, 1))}</small></a></li>`).join("")}</ul>`
-        : `<p class="lead">Your recipes gather here. Start with one you know by heart.</p>`}`;
+      <form id="quick" autocomplete="off"><label for="title">add a recipe</label><input id="title" placeholder="its title" enterkeyhint="done" value="${esc(title)}">
+        <div class="two"><button type="button" class="go" data-add="cooking">cook</button><button type="button" class="go" data-add="baking">bake</button></div>
+        <p class="message" role="alert"></p></form>
+      <a class="quiet whole" href="#new">${draft ? `carry on with ${esc(draft.name.trim() || "your recipe")}` : "write a whole recipe"}</a>
+      <div id="list"></div>`;
+    const field = $("#title"), say = html => { $("#quick .message").innerHTML = html; };
+    field.oninput = () => { title = field.value; say(""); };
+    $("#quick").onsubmit = e => { e.preventDefault(); say(title.trim() ? "Tap cook or bake to add it." : ""); };
+    $$("[data-add]").forEach(b => b.onclick = () => {
+      const name = Format.title(title), twin = name && Store.all().find(r => r.name.toLowerCase() === name);
+      // The field keeps the cursor, so that several can be added in a row.
+      field.focus({ preventScroll: true });
+      if (!name) return say("Type its title first.");
+      if (twin) return say(`You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.`);
+      let id;
+      try { id = Store.save("new", { name, kind: b.dataset.add, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [] }); }
+      catch (e) { return say("This browser is out of room, so it couldn't be added."); }
+      title = field.value = "";
+      say("");
+      list();
+      quietly();
+      toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
+    });
+    list();
+  }
+  // Drawn on its own, so that a sync doesn't disturb the title being typed.
+  function list() {
+    const all = Store.all(), empty = all.filter(Format.empty).length;
+    $("#list").innerHTML = all.length ? `${empty ? `<a class="card fill" href="#empty"><b>to fill in</b><span>${empty} &nbsp;→</span></a>` : ""}<ul class="stack">${all.map(r => card(r, to("recipe", r.id))).join("")}</ul>`
+      : `<p class="lead">Your recipes gather here. Start with the titles you know by heart, and fill them in later.</p>`;
+  }
+  function toFill() {
+    const all = Store.all().filter(Format.empty);
+    cameFrom = "#empty";
+    app.innerHTML = `${top("", "#recipes")}<h1 class="title">to fill in</h1>
+      ${all.length ? `<p>${all.length === 1 ? "This recipe has" : "These recipes have"} no ingredients yet. Tap one to fill it in.</p><ul class="stack">${all.map(r => card(r, to("edit", r.id))).join("")}</ul>`
+        : `<p class="lead">Nothing to fill in. A recipe you add by its title waits here.</p>`}`;
   }
 
   // ---- A recipe ----
@@ -48,15 +86,15 @@
   function recipe(id) {
     const r = Store.get(id);
     if (!r) return location.replace("#recipes");
-    const now = () => Format.work(r, { k: scales[id], flour: using[id] }), w = now(), ratios = r.kind === "baking" && w.perFlour > 0, source = Format.link(r.from), steps = Format.steps(r.steps);
-    app.innerHTML = `${top("", "#recipes")}<h1 class="title">${esc(r.name)}</h1>
-      <div class="makes" ${ratios && !w.base ? "hidden" : ""}><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
+    const now = () => Format.work(r, { k: scales[id], flour: using[id] }), w = now(), ratios = r.kind === "baking" && w.perFlour > 0, source = Format.link(r.from), steps = Format.steps(r.steps), empty = Format.empty(r);
+    app.innerHTML = `${top("", cameFrom)}<h1 class="title">${esc(r.name)}</h1>
+      <div class="makes" ${empty || ratios && !w.base ? "hidden" : ""}><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
       ${source ? `<a class="source" href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)}</a>` : r.from ? `<p class="source">from ${esc(r.from)}</p>` : ""}
       ${ratios ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : ""}
-      <h2>ingredients</h2><div id="amounts"></div>
+      ${empty ? `<p class="lead">No ingredients yet.</p><a class="go fill-in" href="${to("edit", id)}">fill it in</a>` : `<h2>ingredients</h2>`}<div id="amounts"></div>
       ${steps.length ? `<h2>steps</h2><ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
       ${r.photos.length ? `<h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}` : ""}
-      <nav class="bottom"><a href="${to("edit", id)}">edit recipe</a></nav>`;
+      ${empty ? "" : `<nav class="bottom"><a href="${to("edit", id)}">edit recipe</a></nav>`}`;
     const show = typing => {
       const w = now(), k = ratios && w.base ? w.flour / w.base : scales[id] || 1;
       $("#makes").textContent = "makes " + makes(r, k);
@@ -102,7 +140,7 @@
     return `<p class="label">reads as</p>${amounts(d.kind, w.list)}${ask}`;
   }
   function edit(key, current) {
-    const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#recipes" : to("recipe", key);
+    const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#recipes" : r && Format.empty(r) ? cameFrom : to("recipe", key);
     if (!isNew && !r) return location.replace("#recipes");
     const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [], ...r, added: [] });
     const empty = () => isNew && !d.photos.length && !TYPED.some(f => d[f].trim());
@@ -112,7 +150,7 @@
     const bake = d.kind === "baking", ratios = bake && d.ratio !== "weight";
     // In baking the ratios come first, then how much flour that was and what it makes.
     const makesField = `<label for="makes">${ratios ? "how much does that make?" : "makes"}</label><input id="makes" placeholder="${bake ? "8 crepes" : "4 servings"}" value="${esc(d.makes)}">`;
-    app.innerHTML = `${top(isNew ? "log a recipe" : "edit recipe", back)}
+    app.innerHTML = `${top(isNew ? "write a recipe" : Format.empty(r) ? "fill in a recipe" : "edit recipe", back)}
       <form id="form" autocomplete="off">
         <div class="chips" role="group" aria-label="kind of recipe">${["cooking", "baking"].map(k => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${k}</button>`).join("")}</div>
         <label for="name">name</label><input id="name" value="${esc(d.name)}">
@@ -167,12 +205,12 @@
     };
     $("#form").onsubmit = e => {
       e.preventDefault();
-      const list = Format.read(d), missing = !d.name.trim() ? ["name", "Give it a name first."] : !list.length && !d.photos.length ? ["ingredients", "Add an ingredient, or a photo of the recipe."] : null;
-      if (missing) { say(missing[1]); return $("#" + missing[0]).focus(); }
+      const list = Format.read(d);
+      if (!d.name.trim()) { say("Give it a name first."); return $("#name").focus(); }
       const m = Format.makes(d.makes);
       let id;
       try {
-        id = Store.save(key, { name: d.name.replace(/\s+/g, " ").trim().toLowerCase(), kind: d.kind, ratio: d.ratio, flourUsed: bake && ratios ? d.flourUsed : 0, makes: `${Format.count(m.n)} ${m.what}`, ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
+        id = Store.save(key, { name: Format.title(d.name), kind: d.kind, ratio: d.ratio, flourUsed: bake && ratios ? d.flourUsed : 0, makes: d.makes.trim() || list.length ? `${Format.count(m.n)} ${m.what}` : "", ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
           from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
       } catch (err) { return say("This browser is out of room, so the recipe couldn't be saved."); }
       Store.keepDraft(key, null);
@@ -189,7 +227,7 @@
       } else {
         const undo = Store.remove(key);
         Store.keepDraft(key, null);
-        location.replace("#recipes");
+        location.replace(cameFrom);
         toast("Recipe deleted", () => { undo(); route(); quietly(); }, quietly);
       }
     };
@@ -298,15 +336,15 @@
     const [, screen, id] = name.match(/^(recipe|edit)-(.+)$/) || [];
     scrollTo(0, 0);
     if (screen) return screen === "recipe" ? recipe(id) : edit(id);
-    ({ recipes, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, sync: () => sync(), versions, sources }[name] || home)();
+    ({ recipes, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: () => edit("new"), settings, sync: () => sync(), versions, sources }[name] || home)();
   }
   addEventListener("hashchange", route);
   route();
 
-  // Sync without a word, and redraw only home and the list of recipes, so that nothing moves while you read or type.
+  // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (/^#?(home|recipes)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes") list(); else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();
