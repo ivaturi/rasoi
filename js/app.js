@@ -113,6 +113,8 @@
       <form id="box" autocomplete="off"><input id="dish" type="search" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
       <p class="message" id="said" role="alert"></p><div id="log"></div>`;
     const field = $("#dish"), say = html => { $("#said").innerHTML = html; };
+    // After an undo the chosen day stays chosen.
+    const redone = () => { if (location.hash === "#log") { say(""); logged(); } else route(); quietly(); };
     const note = (id, name, isNew) => {
       const day = cookedOn(), full = () => say("This browser is out of room, so it couldn't be logged.");
       try { if (!Store.cook(day, id, name)) return say(`${esc(name)} is already logged for ${dayName(day)}.`); }
@@ -122,7 +124,7 @@
       say(isNew ? `<a href="${to("edit", id)}">fill in ${esc(name)} now</a>` : "");
       logged();
       quietly();
-      toast(`${name} logged for ${dayName(day)}`, () => { Store.cook(day, id, name, false); if (isNew && Store.get(id)) { Store.remove(id); Store.keepDraft(id, null); } route(); quietly(); }, () => {});
+      toast(`${name} logged for ${dayName(day)}`, () => { Store.cook(day, id, name, false); if (isNew && Store.get(id)) { Store.remove(id); Store.keepDraft(id, null); } redone(); }, () => {});
     };
     field.oninput = () => { cooking.text = field.value; say(""); logged(); };
     // Enter is enough when the title is one you have.
@@ -150,23 +152,25 @@
       const c = Store.cooked().find(c => `${c.day} ${c.id}` === drop), name = called(c);
       Store.cook(c.day, c.id, c.name, false);
       say(""); logged(); quietly();
-      toast(`${name} taken off ${dayName(c.day)}`, () => { Store.cook(c.day, c.id, c.name); route(); quietly(); }, () => {});
+      toast(`${name} taken off ${dayName(c.day)}`, () => { Store.cook(c.day, c.id, c.name); redone(); }, () => {});
     };
     logged();
   }
-  // Everything below the box: the recipes that fit while you type, otherwise what was cooked, day by day.
+  // Everything below the box: the recipes that fit while you type, otherwise what was cooked in the last week, or on the day chosen. That keeps it short however long the log gets.
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
     if (name) {
       // Those with the words in their name come before those that only have them among the ingredients.
       const { found } = Find.search(all, { text: name }), named = Find.search(all.map(r => ({ ...r, ingredients: "", meals: [], style: "", from: "", time: "", kind: "" })), { text: name }).found.map(r => r.id);
+      const past = id => { const mine = log.filter(c => c.id === id); return mine.length ? `${mine.length > 1 ? `cooked ${mine.length} times, last` : "cooked"} ${dayName(mine[0].day)}` : ""; };
       const fits = [...found.filter(r => named.includes(r.id)), ...found.filter(r => !named.includes(r.id))];
-      $("#log").innerHTML = (fits.length ? `<ul class="rows">${fits.map(r => `<li><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(about(r) || (Format.empty(r) ? "to fill in" : r.kind))}</small></button></li>`).join("")}</ul>` : "")
+      $("#log").innerHTML = (fits.length ? `<ul class="rows">${fits.map(r => `<li><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(past(r.id) || about(r) || (Format.empty(r) ? "to fill in" : r.kind))}</small></button></li>`).join("")}</ul>` : "")
         + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name));
       return;
     }
-    const days = [...new Set(log.map(c => c.day))];
-    $("#log").innerHTML = log.length ? days.map(day => `<h2>${dayName(day)}</h2><ul class="rows">${log.filter(c => c.day === day).map(c => {
+    // With nothing in the last week, the last day there is.
+    const days = cooking.back === null ? [cooking.other] : [...new Set(log.map(c => c.day))].filter((day, i) => !i || day > dayOf(7)), none = cooking.back === null && !log.some(c => c.day === cooking.other);
+    $("#log").innerHTML = none ? `<p class="lead">Nothing logged for ${dayName(cooking.other)}.</p>` : log.length ? days.map(day => `<h2>${dayName(day)}</h2><ul class="rows">${log.filter(c => c.day === day).map(c => {
         const r = Store.get(c.id), text = `<b>${esc(called(c))}</b>${r && Format.empty(r) ? "<small>to fill in</small>" : ""}`;
         return `<li class="cooked">${r ? `<a class="row" href="${to("recipe", c.id)}">${text}</a>` : `<div class="row">${text}</div>`}<button type="button" data-drop="${esc(`${c.day} ${c.id}`)}" aria-label="take ${esc(called(c))} off ${dayName(day)}">×</button></li>`;
       }).join("")}</ul>`).join("") : `<p class="lead">What you cook gathers here. A title is enough.</p>`;
