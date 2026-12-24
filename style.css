@@ -50,6 +50,22 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .fill-in { margin-top: 1.2rem; }
 #quick a { text-decoration: underline; text-underline-offset: .25em; }
 
+/* Search and filters */
+.search { margin-top: 1.2rem; }
+input[type=search] { -webkit-appearance: none; appearance: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: .1rem .9rem; margin-top: .4rem; font-size: .95rem; }
+.tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; text-align: left; }
+.tabs button::after { content: ""; display: inline-block; width: .4em; height: .4em; margin: 0 .1em .2em .45em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.tabs [aria-expanded=true] { color: var(--ink); }
+.tabs [aria-expanded=true]::after { margin-bottom: -.05em; transform: rotate(225deg); }
+.tabs .on { color: var(--ink); font-weight: 600; }
+.choices { margin: .3rem 0 .4rem; }
+.chips .more { background: none; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
+.under { margin-top: .5rem; }
+.unsaid { margin-top: 1.2rem; }
+.unsaid a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.about { margin-top: .3rem; color: var(--soft); }
+
 /* A recipe */
 .makes { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; }
 .makes span:last-child { display: flex; gap: .5rem; }

@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.4.0 · Search and filters (2026-12-24)
+
+**What's new for you**
+
+- Search your recipes by anything in them, and filter by ingredients, meal, cooking time and style. Filters work together.
+- A recipe can say which meal it's for, how long it takes and its style. All three are optional.
+
+**What we're testing**
+
+- Do you find a recipe by searching, or by tapping filters?
+
+**Known gaps**
+
+- Recipes you saved earlier have no meal, time or style until you add them. A filter names the ones it leaves out for that reason, except those still to fill in.
+- Open the new version on every device before you edit there: an older one drops the meal, time and style when it saves.
+- Checked in a simulated phone only.
+
 ## 0.3.0 · A home menu, and recipes by title (2026-12-24)
 
 **What's new for you**

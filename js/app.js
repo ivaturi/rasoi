@@ -1,6 +1,6 @@
 // The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.3.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.4.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -22,9 +22,15 @@
   // A part that has its place in the menu before what it does is decided.
   const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
+  // ---- Finding a recipe: a search and four filters. What was chosen stays until the app is closed. ----
+  const wanted = { text: "", ingredients: [], meals: [], time: 0, styles: [] };
+  let open = "", everything = false;   // the filter whose choices show, and whether all ingredients do
+  const FILTERS = [["ingredients", "ingredients"], ["meals", "meal"], ["time", "time"], ["styles", "style"]];
+  const about = r => [makes(r, 1), ...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
+
   // ---- The recipes. A title and "cook" or "bake" is enough to add one; it is empty until it's filled in. ----
   let title = "", cameFrom = "#recipes";   // what is typed in the title field, and the list a recipe was opened from
-  const card = (r, to) => `<li><a class="card${Format.empty(r) ? " later" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(Format.empty(r) ? (Store.draft(r.id) || r.from || r.steps ? "started" : "empty") : makes(r, 1))}</small></a></li>`;
+  const card = (r, to) => `<li><a class="card${Format.empty(r) ? " later" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(Format.empty(r) ? (Store.draft(r.id) || r.from || r.steps || r.meals.length || r.time || r.style ? "started" : "empty") : about(r))}</small></a></li>`;
   function recipes() {
     const draft = Store.draft("new");
     cameFrom = "#recipes";
@@ -44,7 +50,7 @@
       if (!name) return say("Type its title first.");
       if (twin) return say(`You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.`);
       let id;
-      try { id = Store.save("new", { name, kind: b.dataset.add, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [] }); }
+      try { id = Store.save("new", { name, kind: b.dataset.add, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] }); }
       catch (e) { return say("This browser is out of room, so it couldn't be added."); }
       title = field.value = "";
       say("");
@@ -56,9 +62,50 @@
   }
   // Drawn on its own, so that a sync doesn't disturb the title being typed.
   function list() {
-    const all = Store.all(), empty = all.filter(Format.empty).length;
-    $("#list").innerHTML = all.length ? `${empty ? `<a class="card fill" href="#empty"><b>to fill in</b><span>${empty} &nbsp;→</span></a>` : ""}<ul class="stack">${all.map(r => card(r, to("recipe", r.id))).join("")}</ul>`
+    const all = Store.all(), empty = all.filter(Format.empty).length, options = Find.options(all);
+    // A choice that no recipe has any more would hide everything.
+    wanted.ingredients = wanted.ingredients.filter(k => options.ingredients.some(o => o.key === k));
+    for (const f of ["meals", "styles"]) wanted[f] = wanted[f].filter(x => options[f].includes(x));
+    $("#list").innerHTML = all.length ? `${empty ? `<a class="card fill" href="#empty"><b>to fill in</b><span>${empty} &nbsp;→</span></a>` : ""}
+      <input id="search" type="search" class="search" placeholder="search" aria-label="search recipes" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(wanted.text)}">
+      <div id="filters"></div><div id="found" aria-live="polite"></div>`
       : `<p class="lead">Your recipes gather here. Start with the titles you know by heart, and fill them in later.</p>`;
+    if (!all.length) return;
+
+    const chip = (value, name, on) => `<button type="button" data-pick="${esc(value)}" aria-pressed="${on}">${esc(name)}</button>`;
+    const none = text => `<p class="hint">No recipe says its ${text} yet. Add it with “edit recipe”.</p>`;
+    const choices = {
+      ingredients: () => { const shown = options.ingredients.filter((o, i) => everything || i < 12 || wanted.ingredients.includes(o.key));
+        return shown.map(o => chip(o.key, o.name, wanted.ingredients.includes(o.key))).join("") + (shown.length < options.ingredients.length ? `<button type="button" class="more" id="more">all ${options.ingredients.length}</button>` : ""); },
+      meals: () => options.meals.map(m => chip(m, m, wanted.meals.includes(m))).join("") || none("meal"),
+      time: () => all.some(r => r.time) ? Find.TIMES.map(t => chip(t, "up to " + Format.duration(t), wanted.time === t)).join("") : none("time"),
+      styles: () => options.styles.map(s => chip(s, s, wanted.styles.includes(s))).join("") || none("style")
+    };
+    const chosen = f => f === "time" ? (wanted.time ? ["up to " + Format.duration(wanted.time)] : []) : f === "ingredients" ? wanted.ingredients.map(k => options.ingredients.find(o => o.key === k).name) : wanted[f];
+    function filters() {
+      const at = document.activeElement?.dataset, focus = at?.pick !== undefined ? `[data-pick="${CSS.escape(at.pick)}"]` : at?.filter ? `[data-filter="${at.filter}"]` : "";
+      const any = FILTERS.some(([f]) => chosen(f).length);
+      $("#filters").innerHTML = `<div class="tabs">${FILTERS.map(([f, name]) => { const c = chosen(f); return `<button type="button" data-filter="${f}" aria-expanded="${open === f}" class="${c.length ? "on" : ""}">${esc(c.length > 1 ? `${name} (${c.length})` : c[0] || name)}</button>`; }).join("")}</div>
+        ${open ? `<div class="chips choices">${choices[open]()}</div>` : ""}${any ? `<button type="button" class="quiet" id="clear">clear filters</button>` : ""}`;
+      if (focus) $(focus)?.focus({ preventScroll: true });
+    }
+    function found() {
+      const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r)), asked = [["meals", "meal"], ["time", "time"], ["styles", "style"]].filter(([f]) => chosen(f).length).map(x => x[1]).join(" or ");
+      $("#found").innerHTML = (found.length ? `<ul class="stack">${found.map(r => card(r, to("recipe", r.id))).join("")}</ul>` : `<p class="lead">No recipe fits.</p>`)
+        + (unsaid.length ? `<p class="hint unsaid">Left out, because they don't say their ${asked}: ${unsaid.map(r => `<a href="${to("edit", r.id)}">${esc(r.name)}</a>`).join(", ")}</p>` : "");
+    }
+    $("#search").oninput = e => { wanted.text = e.target.value; found(); };
+    $("#filters").onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.filter) open = open === b.dataset.filter ? "" : b.dataset.filter;
+      else if (b.id === "more") everything = true;
+      else if (b.id === "clear") { Object.assign(wanted, { ingredients: [], meals: [], time: 0, styles: [] }); open = ""; }
+      else if (open === "time") wanted.time = wanted.time === Number(b.dataset.pick) ? 0 : Number(b.dataset.pick);
+      else { const v = b.dataset.pick; wanted[open] = wanted[open].includes(v) ? wanted[open].filter(x => x !== v) : [...wanted[open], v]; }
+      filters(); found();
+    };
+    filters(); found();
   }
   function toFill() {
     const all = Store.all().filter(Format.empty);
@@ -89,6 +136,7 @@
     const now = () => Format.work(r, { k: scales[id], flour: using[id] }), w = now(), ratios = r.kind === "baking" && w.perFlour > 0, source = Format.link(r.from), steps = Format.steps(r.steps), empty = Format.empty(r);
     app.innerHTML = `${top("", cameFrom)}<h1 class="title">${esc(r.name)}</h1>
       <div class="makes" ${empty || ratios && !w.base ? "hidden" : ""}><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
+      ${r.meals.length || r.time || r.style ? `<p class="about">${esc([...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", "))}</p>` : ""}
       ${source ? `<a class="source" href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)}</a>` : r.from ? `<p class="source">from ${esc(r.from)}</p>` : ""}
       ${ratios ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : ""}
       ${empty ? `<p class="lead">No ingredients yet.</p><a class="go fill-in" href="${to("edit", id)}">fill it in</a>` : `<h2>ingredients</h2>`}<div id="amounts"></div>
@@ -126,7 +174,8 @@
   }
 
   // ---- Logging and editing. Everything typed is kept as a draft at once, so nothing is lost by leaving. ----
-  const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "from"], TYPED = ["name", "makes", "ingredients", "steps", "from"];
+  const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "style", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "style", "from"];
+  const STYLES = ["french", "indian", "italian", "mexican", "swedish", "thai"];   // to start with, until your own take over
   const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };
   const EXAMPLES = { cooking: "2 onions, sliced&#10;400 g tomatoes&#10;salt", percent: "100 flour&#10;200 milk&#10;1 salt&#10;3 pcs eggs", parts: "1 flour&#10;2 milk&#10;3 pcs eggs", weight: "250 g flour&#10;500 g milk&#10;3 eggs" };
   const HINTS = { percent: "A number on its own is a percentage. For things you count, write 3 pcs eggs.", parts: "A number on its own is a part. For things you count, write 3 pcs eggs." };
@@ -142,9 +191,9 @@
   function edit(key, current) {
     const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#recipes" : r && Format.empty(r) ? cameFrom : to("recipe", key);
     if (!isNew && !r) return location.replace("#recipes");
-    const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [], ...r, added: [] });
-    const empty = () => isNew && !d.photos.length && !TYPED.some(f => d[f].trim());
-    const unchanged = () => r && FIELDS.every(f => d[f] === r[f]) && String(d.photos) === String(r.photos) && String(d.flours) === String(r.flours);
+    const d = current || Format.upgrade(Store.draft(key) || { name: "", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [], ...r, added: [] });
+    const empty = () => isNew && !d.photos.length && !d.meals.length && !TYPED.some(f => d[f].trim());
+    const unchanged = () => r && FIELDS.every(f => d[f] === r[f]) && ["photos", "meals"].every(f => String(d[f]) === String(r[f])) && String(d.flours) === String(r.flours);
     const keep = () => { try { Store.keepDraft(key, empty() || unchanged() ? null : d); } catch (e) { say("This browser is out of room, so this isn't kept if you leave."); } };
     const say = text => { const m = $("#message"); if (m) m.textContent = text; };
     const bake = d.kind === "baking", ratios = bake && d.ratio !== "weight";
@@ -160,6 +209,9 @@
         ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
         ${bake ? makesField : ""}
         <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
+        <p class="label" id="meal">meal</p><div class="chips" role="group" aria-labelledby="meal">${[...new Set([...Find.MEALS, ...d.meals])].map(m => `<button type="button" data-meal="${esc(m)}" aria-pressed="${d.meals.includes(m)}">${esc(m)}</button>`).join("")}</div>
+        <label for="time">cooking time <small>from start to table</small></label><input id="time" placeholder="45 min" value="${esc(d.time)}">
+        <label for="style">style</label><input id="style" autocapitalize="off" placeholder="type one, or tap below" value="${esc(d.style)}"><div class="chips under" id="styles"></div>
         <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">
         <p class="label">photos</p>${d.photos.length ? shots(d.photos, true) : ""}
         <button type="button" class="add" id="add">add a photo</button><input type="file" id="file" accept="image/*" multiple hidden>
@@ -169,6 +221,9 @@
       </form>`;
     fillShots();
     const again = () => { const y = scrollY; keep(); edit(key, d); scrollTo(0, y); };
+    const styles = [...new Set([...Find.options(Store.all()).styles, ...STYLES])].slice(0, 8);
+    const restyle = () => { const on = Find.list(d.style); $("#styles").innerHTML = styles.map(s => `<button type="button" data-style="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join(""); };
+    restyle();
     const reread = () => { $("#reading").innerHTML = reading(d); };
     const dropped = names => names.filter(n => d.added.includes(n)).forEach(Photos.drop);
 
@@ -181,6 +236,7 @@
         if (ratio && !(d.kind === "baking" && d.ratio === ratio)) { const at = e.target.selectionStart; Object.assign(d, { kind: "baking", ratio }); again(); $("#ingredients").focus({ preventScroll: true }); $("#ingredients").setSelectionRange(at, at); return; }
         reread();
       }
+      if (f === "style") restyle();
       keep();
     });
     $("#form").onclick = e => {
@@ -188,6 +244,8 @@
       if (!b) return;
       if (b.dataset.kind) { d.kind = b.dataset.kind; again(); $(`[data-kind="${d.kind}"]`).focus({ preventScroll: true }); }
       if (b.dataset.ratio && b.dataset.ratio !== d.ratio) { d.ingredients = Format.reratio(d, b.dataset.ratio); d.ratio = b.dataset.ratio; again(); $(`[data-ratio="${d.ratio}"]`).focus({ preventScroll: true }); }
+      if (b.dataset.meal) { const m = b.dataset.meal, on = !d.meals.includes(m); d.meals = [...Find.MEALS, ...d.meals].filter((x, i, a) => a.indexOf(x) === i && (x === m ? on : d.meals.includes(x))); b.setAttribute("aria-pressed", on); keep(); }
+      if (b.dataset.style) { const s = b.dataset.style, on = Find.list(d.style); d.style = (on.includes(s) ? on.filter(x => x !== s) : [...on, s]).join(", "); $("#style").value = d.style; restyle(); keep(); $(`[data-style="${CSS.escape(s)}"]`).focus({ preventScroll: true }); }
       if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); reread(); }
       if ("weigh" in b.dataset) { d.ingredients = Format.weigh(d); again(); }
       if (b.dataset.drop) { dropped([b.dataset.drop]); d.photos = d.photos.filter(n => n !== b.dataset.drop); d.added = d.added.filter(n => n !== b.dataset.drop); again(); }
@@ -207,11 +265,12 @@
       e.preventDefault();
       const list = Format.read(d);
       if (!d.name.trim()) { say("Give it a name first."); return $("#name").focus(); }
+      if (d.time.trim() && !Format.minutes(d.time)) { say("Write the cooking time like 45 min, or 1 h 30 min."); return $("#time").focus(); }
       const m = Format.makes(d.makes);
       let id;
       try {
         id = Store.save(key, { name: Format.title(d.name), kind: d.kind, ratio: d.ratio, flourUsed: bake && ratios ? d.flourUsed : 0, makes: d.makes.trim() || list.length ? `${Format.count(m.n)} ${m.what}` : "", ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
-          from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
+          meals: d.meals, time: Format.duration(Format.minutes(d.time)), style: Find.list(d.style).join(", "), from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
       } catch (err) { return say("This browser is out of room, so the recipe couldn't be saved."); }
       Store.keepDraft(key, null);
       delete scales[id]; delete using[id];
@@ -332,7 +391,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes") list(); else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes") { if (document.activeElement?.id !== "search") list(); } else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

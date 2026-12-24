@@ -15,6 +15,7 @@ Run locally: `python3 -m http.server` and open it in a browser. The themes and t
 ## How it's put together
 
 - `js/format.js`: reads what is typed, does the baker's math, and turns a recipe into its file and back.
+- `js/find.js`: search and filters.
 - `js/store.js`: recipes in this browser and the sync with the private repository. The top of the file explains the record.
 - `js/photos.js`: the pictures, in IndexedDB, since they are too big for localStorage.
 - `js/app.js`: the screens. `js/theme.js`: the theme, the texture, the typeface and light or dark.

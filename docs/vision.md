@@ -45,5 +45,6 @@ Home leads to three parts. *(Abhi, 2026-12-24)* What the last two do is still to
 | 0.1 | Log recipes: the format, baker's math, photos, links, the private repository | If a recipe can be typed as it stands on the card, it gets logged. |
 | 0.2 | Customize: seasonal themes and a texture | A short list of looks is easier to choose from. |
 | 0.3 | Home as a menu of the three parts; add a recipe by its title, and see which are still empty | If a title is enough, a dish gets added when it comes to mind and filled in later. |
+| 0.4 | Search, and filters for ingredients, meal, time and style *(Abhi, 2026-12-24)* | If a recipe can be found by what you feel like and what you have, it gets cooked again. |
 
 What comes next is agreed with Abhi, one release at a time.
