@@ -83,13 +83,21 @@ const Format = (() => {
     return start + l.name + (l.note ? ", " + l.note : "");
   }
 
+  // The lines to change on screen, with the name first: "garlic 2 cloves, sliced". One that wouldn't read the same that way round stays as it is.
+  const nameFirst = text => lines(text).map(l => {
+    const usual = tidy(l), size = l.q == null ? "" : tidy({ ...l, name: "", note: "" }).trim(), turned = `${l.name}${size && " " + size}${l.note ? ", " + l.note : ""}`, back = line(turned);
+    return back && tidy(back) === usual && back.unit === l.unit ? turned : usual;
+  }).join("\n");
+
   // ---- Baker's math ----
   // A baking recipe's amounts are in "percent" (of the flour), "parts" or "weight", which is the recipe's `ratio`.
   // There a number on its own is a percentage or a part. Things you count are written "2 pcs eggs". Elsewhere a number on its own is a count.
   const RATIOS = ["percent", "parts", "weight"];
   function read(recipe) {
     const bare = recipe.kind === "baking" ? { percent: "%", parts: "part" }[recipe.ratio] : undefined;
-    return lines(recipe.ingredients).map(l => l.q == null ? l : bare && !l.unit ? { ...l, unit: bare } : !bare && l.unit === "pcs" ? { ...l, unit: "" } : l);
+    // "flour 100" is a share here, and not a flour called 100.
+    const last = l => { const m = bare && l.q == null && l.name.match(/^(.+?)\s+([1-9]\d{0,2}(?:[.,]\d+)?)$/); return m && number(m[2]) <= 300 && !/\b(type|typ|tipo|no\.?|nr\.?)$/i.test(m[1]) ? { ...l, name: m[1], q: number(m[2]) } : l; };
+    return lines(recipe.ingredients).map(last).map(l => l.q == null ? l : bare && !l.unit ? { ...l, unit: bare } : !bare && l.unit === "pcs" ? { ...l, unit: "" } : l);
   }
   const looksLikeFlour = name => /\b(flour|semolina|wholemeal)\b|mjöl$/.test(name) && !/\bcorn ?flour|flour tortilla|majsmjöl|potatismjöl/.test(name);
   const isFlour = (l, chosen) => looksLikeFlour(l.name) || (chosen || []).includes(l.name);
@@ -230,6 +238,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, nameFirst, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

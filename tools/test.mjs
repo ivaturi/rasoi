@@ -67,6 +67,14 @@ assert.equal(Format.fromFile("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\
 assert.deepEqual(["Mormors kanelbullar", "Crème brûlée!", "दाल", "???"].map(Format.slug), ["mormors-kanelbullar", "creme-brulee", "दाल", "recipe"]);
 assert.deepEqual([Format.link("https://youtu.be/abc").video, Format.link("www.ica.se/recept/x").site, Format.link("javascript:alert(1)"), Format.link("Mat & Vin, p. 12")], [true, "ica.se", null, null]);
 
+// The name first on screen, and either way round when typed
+const turned = "garlic 2 cloves, sliced\nrice 300 g\n1 onion\nflour type 550 500 g\nsalt\nwater 70%\nmilk 2 parts";
+assert.equal(Format.nameFirst("2 cloves garlic, sliced\n300 g rice\nonion 1\n500 g flour type 550\nsalt\n70% water\n2 parts milk"), turned.replace("1 onion", "onion 1"));
+assert.equal(Format.lines(turned).map(Format.tidy).join("\n"), "2 cloves garlic, sliced\n300 g rice\n1 onion\n500 g flour type 550\nsalt\n70% water\n2 parts milk");
+assert.equal(Format.nameFirst("60 almonds"), "60 almonds", "kept when it would read as something else");
+assert.deepEqual(Format.read({ kind: "baking", ratio: "percent", ingredients: "flour 100\nmilk 200\nsalt 1\neggs 3 pcs" }).map(Format.tidy), ["100% flour", "200% milk", "1% salt", "3 pcs eggs"]);
+assert.equal(Format.read({ kind: "baking", ratio: "percent", ingredients: "flour type 550" })[0].q, null);
+
 // ---- Time, search and filters ----
 assert.deepEqual(["45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15", "1h30", "2 timmar", "20 minuter", "a while", ""].map(Format.minutes), [45, 45, 90, 90, 75, 90, 120, 20, 0, 0]);
 assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "60 min", "90 min", ""]);

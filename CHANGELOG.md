@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.9.0 · One calm recipe page (2026-12-24)
+
+**What's new for you**
+
+- Read and change a recipe on the same page. Tap edit, then tap what you want to change: only that part opens, and the rest fades back.
+- The page is quiet: only the recipe's name stands out.
+- Ingredients have the name first and the quantity after it. You can type them either way round.
+- What a recipe is missing is one short line at the end, and a recipe with only a title shows what to add.
+- Tap the servings to make more or less.
+
+**What we're testing**
+
+- Is it easier to cook from, and to fill in?
+
+**Known gaps**
+
+- With baker's math the shares are numbers only, without the bars.
+- Checked in a simulated phone only.
+
 ## 0.8.3 · Home like the others (2026-12-24)
 
 **What's new for you**

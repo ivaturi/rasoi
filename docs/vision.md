@@ -18,7 +18,7 @@ Rasoi keeps one person's recipes, wherever they came from, in one simple format,
 6. Your recipes are plain files you own, in a private repository that has room to grow. *(Abhi, 2026-12-24)*
 7. The app never guesses silently. If it can't read an amount or do the math, it says so.
 
-**Look.** The family one, in every launchpad theme. Rasoi's own color is turmeric, for the share of the flour.
+**Look.** The family one, in every launchpad theme. Rasoi's own color is turmeric, for its name.
 
 ## Persona
 
@@ -51,5 +51,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the sho
 | 0.6 | The cooking log *(Abhi, 2026-12-24)*: type a few letters and tap the recipe, or let the title become a new one; laid out by month like Fairbairn's activity | If logging takes a few letters and a tap, it gets done on the day. |
 | 0.7 | Cookbooks *(Abhi, 2026-12-24)*: the recipes page laid out like Fairbairn's shelves, with lists that fill themselves and cookbooks of your own | If recipes are grouped the way you think of them, it's easier to pick one. |
 | 0.8 | No more type, or cooking and baking *(Abhi, 2026-12-24)*: cookbooks do that job, and baker's math is a way to write amounts | If there are fewer fields, more recipes get filled in. |
+| 0.9 | One recipe page to read and change *(Abhi, 2026-12-24)*, where only the name stands out | If nothing competes for attention, it's easier to cook from and to fill in. |
 
 What comes next is agreed with Abhi, one release at a time.

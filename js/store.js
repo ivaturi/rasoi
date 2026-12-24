@@ -29,7 +29,8 @@ const Store = (() => {
     return change(d => {
       const old = d.recipes[id], key = old ? id : free(d, Format.slug(fields.name)), at = now();
       d.recipes[key] = { ...old, ...fields, updatedAt: at, dirty: true };
-      d.photos.up.push(...newPhotos);
+      d.photos.up = [...new Set([...d.photos.up, ...newPhotos])];
+      d.photos.del = d.photos.del.filter(name => !(fields.photos || []).includes(name));   // put back in time
       for (const name of (old ? old.photos : [])) if (!usesPhoto(d, name)) d.photos.del.push(name);
       d.changedAt = at;
       return key;
