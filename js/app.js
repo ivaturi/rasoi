@@ -13,10 +13,10 @@
   const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg>`;
   const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.6L10.5 2.9L13.5 2.9L13.7 5.6L15.3 6.3L17.3 4.5L19.5 6.7L17.7 8.7L18.4 10.3L21.1 10.5L21.1 13.5L18.4 13.7L17.7 15.3L19.5 17.3L17.3 19.5L15.3 17.7L13.7 18.4L13.5 21.1L10.5 21.1L10.3 18.4L8.7 17.7L6.7 19.5L4.5 17.3L6.3 15.3L5.6 13.7L2.9 13.5L2.9 10.5L5.6 10.3L6.3 8.7L4.5 6.7L6.7 4.5L8.7 6.3Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
   function home() {
-    const all = Store.all(), empty = all.filter(Format.empty).length, logged = all.length - empty, note = [logged && `${logged} saved`, empty && `${empty} to fill in`].filter(Boolean).join(", "), part = (to, name, note, later) => `<li><a class="card part${later ? " later" : ""}" href="#${to}"><b>${name}</b><small>${note}</small></a></li>`;
-    app.innerHTML = `<header class="home-top"><h1>rasoi</h1><a id="gear" href="#settings" aria-label="settings">${GEAR}</a><button id="mode" type="button" role="switch" aria-checked="${RasoiTheme.dark()}" aria-label="dark mode">${SUN}</button></header>
+    const all = Store.all(), empty = all.filter(Format.empty).length, logged = all.length - empty, note = [logged && `${logged} saved`, empty && `${empty} to fill in`].filter(Boolean).join(", "), part = (to, name, note, later) => `<li><a class="part${later ? " later" : ""}" href="#${to}"><b>${name}</b><small>${note}</small></a></li>`;
+    app.innerHTML = `<header class="home-top"><div><h1>rasoi</h1><p>your recipes, in one simple format</p></div><a id="gear" href="#settings" aria-label="settings">${GEAR}</a><button id="mode" type="button" role="switch" aria-checked="${RasoiTheme.dark()}" aria-label="dark mode">${SUN}</button></header>
       ${Store.trouble() ? `<a class="trouble" href="#sync">Your recipes aren't being saved to GitHub. See why</a>` : ""}
-      <nav aria-label="kitchen"><ul class="stack">${part("log", "cooking log", esc(lately()))}${part("recipes", "recipes", note || "add your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav>`;
+      <nav aria-label="kitchen"><ul>${part("log", "cooking log", esc(lately()))}${part("recipes", "recipes", note || "add your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav>`;
     $("#mode").onclick = RasoiTheme.toggle;
   }
   // What was cooked last, for the menu.

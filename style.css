@@ -2,9 +2,9 @@
 /* The built-in look, in the colors of the simple theme. /themes.css on the launchpad's site is loaded after this file and sets the same names for the theme in use. */
 :root { color-scheme: light; --paper: #f6f5f1; --ink: #1b1b1b; --soft: #66645f; --accent: #b23324; --synced: #3d8b57; --text: "Inter", -apple-system, "Helvetica Neue", sans-serif; --title: var(--text); }
 [data-mode=dark] { color-scheme: dark; --paper: #1a1a19; --ink: #efeeea; --soft: #a5a39d; --accent: #ec7565; --synced: #6cbf8a; }
-/* Rasoi's own: card, what you can touch or type in, and turmeric, the share of the flour. */
-html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --turmeric: #f0c56c; background: var(--paper); }
-html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --turmeric: #7d5f1f; }
+/* Rasoi's own: card, what you can touch or type in, turmeric, the share of the flour, and name, the same color for its name. Links have a thin, faint line, as in the other apps. */
+html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --turmeric: #f0c56c; --name: #75500a; --line: color-mix(in srgb, var(--soft) 50%, transparent); background: var(--paper); }
+html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --turmeric: #7d5f1f; --name: #f0c56c; }
 html[data-theme=simple] { --soft: #66645f; }
 html[data-theme=simple][data-mode=dark] { --soft: #a5a39d; }
 
@@ -17,14 +17,16 @@ a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 #app { max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1.25rem calc(5rem + env(safe-area-inset-bottom)); }
-h1, h2, .card b { font-family: var(--title); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+h1, h2 { font-family: var(--title); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 h2 { margin: 2rem 0 .6rem; font-size: 1.25rem; }
 small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: .9rem; color: var(--soft); }
 .top a { padding: .7rem 0 .7rem 1rem; }
-.home-top { display: flex; align-items: center; gap: .4rem; margin-bottom: 1.2rem; }
-.home-top h1 { flex: 1; font-size: 2.2rem; }
+.home-top { display: flex; gap: .4rem; margin-bottom: 3rem; }
+.home-top div { flex: 1; }
+.home-top h1 { font-size: 2.2rem; color: var(--name); }
+.home-top p { margin-top: .2rem; font-size: .9rem; color: var(--soft); }
 .home-top :is(a, button) { display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
 .home-top svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 [data-mode=dark] #mode circle { fill: currentColor; }
@@ -35,15 +37,13 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .quiet { display: block; min-height: 44px; margin: .4rem auto 0; padding: 0 1rem; color: var(--soft); }
 .add { width: 100%; min-height: 50px; border-radius: 14px; background: var(--card); font-weight: 500; }
 .lead { margin-top: 2rem; font-size: 1.1rem; color: var(--soft); text-wrap: balance; }
-.trouble { display: block; margin-bottom: 1rem; padding: .7rem 0; color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
-.stack { display: grid; gap: .6rem; margin-top: 1.2rem; }
-.card { display: block; padding: .8rem 1rem; border-radius: 14px; background: var(--card); }
-.card b { display: block; font-size: 1.25rem; }
+.trouble { display: block; margin-bottom: 1rem; padding: .7rem 0; color: var(--accent); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 
-.part { display: grid; align-content: center; min-height: 6.5rem; padding: 1rem 1.25rem; }
-.part b { font-size: 1.6rem; }
-.later { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, var(--paper)); }
-.later b { color: var(--soft); }
+/* The menu: only type, like the other apps */
+.part { display: block; padding: .9rem 0; }
+.part b { display: block; font: 600 1.6rem/1.25 var(--title); }
+.part small { display: block; margin-top: .15rem; overflow-wrap: anywhere; }
+.later b { font-weight: 500; color: var(--soft); }
 
 .fill-in { margin-top: 1.2rem; }
 
@@ -54,7 +54,7 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .goto span:last-child { flex: none; color: var(--soft); }
 #box { margin: .2rem 0 0; }
 #said { margin: 0; }
-#said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+#said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 #tags { display: flex; flex-wrap: wrap; gap: .4rem; }
 #tags:not(:empty) { margin-top: .7rem; }
 #tags button { position: relative; min-height: 34px; padding: .2rem .7rem; border-radius: 10px; background: var(--card); font-size: .9rem; overflow-wrap: anywhere; }
@@ -71,7 +71,7 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .new button { flex: none; min-height: 44px; padding: 0 1rem; border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 500; }
 .under { margin-top: .5rem; }
 p.under { margin-bottom: .8rem; }
-#list .hint a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+#list .hint a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 .about { margin-top: .3rem; color: var(--soft); }
 
 /* Cookbooks */
@@ -102,7 +102,7 @@ p.under { margin-bottom: .8rem; }
 .entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-weight: 500; overflow-wrap: anywhere; }
 .entry .d { flex: none; width: 1.3rem; text-align: right; font-size: .9rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
 .entry small { flex: 1; min-width: 2rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
+.earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 button.row { width: 100%; text-align: left; }
 .cooked { display: flex; align-items: center; }
 .cooked .row { flex: 1; }
@@ -112,8 +112,8 @@ button.row { width: 100%; text-align: left; }
 .makes { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; }
 .makes span:last-child { display: flex; gap: .5rem; }
 .makes button { width: 46px; height: 46px; border-radius: 12px; background: var(--card); font-size: 1.4rem; line-height: 1; }
-.source { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
-a.source { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: .25em; }
+.source { display: flex; width: fit-content; align-items: center; min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
+a.source { color: var(--ink); font-weight: 500; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .8rem; }
 .two label { margin: 0; }
 .two input { margin-top: .3rem; font-variant-numeric: tabular-nums; }
@@ -156,7 +156,7 @@ textarea { line-height: 1.6; resize: vertical; }
 .message:empty { margin: .6rem 0; }
 
 .page p, .page ol { margin-bottom: 1rem; }
-.page a { text-decoration: underline; text-underline-offset: .25em; }
+.page a { text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 .page [role=status] { color: var(--ink); }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .version { margin-top: 1rem; }
@@ -165,7 +165,7 @@ textarea { line-height: 1.6; resize: vertical; }
 
 #toast { position: fixed; inset: auto 0 calc(1rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
 #toast div { display: flex; align-items: center; gap: 1.2rem; padding: .1rem 1.2rem; border-radius: 14px; background: var(--ink); color: var(--paper); pointer-events: auto; }
-#toast button { min-height: 46px; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; }
+#toast button { min-height: 46px; font-weight: 600; text-decoration: underline 1px; text-underline-offset: .3em; }
 
 /* The paper's grain. */
 body::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--grain, 0); pointer-events: none; background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E"); }

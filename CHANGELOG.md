@@ -8,6 +8,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 - Make a new cookbook while you write a recipe: tap + new cookbook and name it.
 - A recipe says how often you've cooked it. Tap that to see each time in the cooking log.
+- Home is plain type like your other apps, without the boxes, and Rasoi's name has its own color.
 - Cooking time is a number in minutes: type 45, and your phone shows the number keys.
 - Times you wrote in hours are shown in minutes too, so 1 h 30 min is now 90 min.
 - Style is gone from the form. Each style you had used is now a cookbook with those recipes in it.
