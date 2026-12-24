@@ -1,0 +1,290 @@
+// The screens: home, a recipe, logging or editing one, settings, sync, versions and sources.
+(() => {
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.1.0";
+  // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
+  const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
+  const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
+  const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const when = date => new Date(date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const top = (title, to = "#home") => `<header class="top"><span>${title}</span><a href="${to}">close</a></header>`;
+  const to = (screen, id) => `#${screen}-${encodeURIComponent(id)}`;
+
+  // ---- Home ----
+  const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg>`;
+  const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.6L10.5 2.9L13.5 2.9L13.7 5.6L15.3 6.3L17.3 4.5L19.5 6.7L17.7 8.7L18.4 10.3L21.1 10.5L21.1 13.5L18.4 13.7L17.7 15.3L19.5 17.3L17.3 19.5L15.3 17.7L13.7 18.4L13.5 21.1L10.5 21.1L10.3 18.4L8.7 17.7L6.7 19.5L4.5 17.3L6.3 15.3L5.6 13.7L2.9 13.5L2.9 10.5L5.6 10.3L6.3 8.7L4.5 6.7L6.7 4.5L8.7 6.3Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
+  function home() {
+    const draft = Store.draft("new"), all = Store.all();
+    app.innerHTML = `<header class="home-top"><h1>rasoi</h1><a id="gear" href="#settings" aria-label="settings">${GEAR}</a><button id="mode" type="button" role="switch" aria-checked="${RasoiTheme.dark()}" aria-label="dark mode">${SUN}</button></header>
+      ${Store.trouble() ? `<a class="trouble" href="#sync">Your recipes aren't being saved to GitHub. See why</a>` : ""}
+      <a class="go" href="#new">${draft ? `carry on with ${esc(draft.name.trim() || "your recipe")}` : "log a recipe"}</a>
+      ${all.length ? `<ul class="stack">${all.map(r => `<li><a class="card" href="${to("recipe", r.id)}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(makes(r, 1))}</small></a></li>`).join("")}</ul>`
+        : `<p class="lead">Your recipes gather here. Start with one you know by heart.</p>`}`;
+    $("#mode").onclick = RasoiTheme.toggle;
+  }
+
+  // ---- A recipe ----
+  const makes = (r, k) => { const m = Format.makes(r.makes); return `${Format.count(m.n * k)} ${m.what}`; };
+  const shares = list => list.map(l => `<li class="share"><i style="width:${Math.min(100, l.pct || 0)}%"></i><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><b>${l.pct != null ? Format.percent(l.pct) : ""}</b><b class="amount">${esc(Format.amount(l.q, l.unit))}</b></li>`).join("");
+  const plain = list => list.map(l => `<li class="item"><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><b>${esc(Format.amount(l.q, l.unit))}</b></li>`).join("");
+  const amounts = (kind, list) => `<ul>${kind === "baking" ? shares(list) : plain(list)}</ul>`;
+  const scales = {};   // how much of each recipe you're making, until the app is closed
+
+  // One more or one less of what it makes; below one, by halves.
+  function stepped(n, more) {
+    const step = more ? (n < 1 ? .5 : 1) : (n <= 1 ? .5 : 1);
+    return Math.max(.5, more ? Math.floor(n / step + 1e-6) * step + step : Math.ceil(n / step - 1e-6) * step - step);
+  }
+
+  function recipe(id) {
+    const r = Store.get(id);
+    if (!r) return location.replace("#home");
+    const w = Format.work(r, scales[id] || 1), source = Format.link(r.from), steps = Format.steps(r.steps);
+    app.innerHTML = `${top("", "#home")}<h1 class="title">${esc(r.name)}</h1>
+      <div class="makes"><span id="makes"></span><span><button type="button" data-more="" aria-label="make less">−</button><button type="button" data-more="1" aria-label="make more">+</button></span></div>
+      ${source ? `<a class="source" href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)}</a>` : r.from ? `<p class="source">from ${esc(r.from)}</p>` : ""}
+      ${w.flour ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>all the dough, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>` : ""}
+      <h2>ingredients</h2><div id="amounts"></div>
+      ${steps.length ? `<h2>steps</h2><ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+      ${r.photos.length ? `<h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}` : ""}
+      <nav class="bottom"><a href="${to("edit", id)}">edit recipe</a></nav>`;
+    const show = typing => {
+      const k = scales[id] || 1, w = Format.work(r, k);
+      $("#makes").textContent = "makes " + makes(r, k);
+      $("#amounts").innerHTML = amounts(r.kind, w.list);
+      for (const key of ["flour", "dough"]) { const field = $("#" + key); if (field && field !== typing) field.value = Math.round(w[key]); }
+    };
+    $$("[data-more]").forEach(b => b.onclick = () => { const n = Format.makes(r.makes).n; scales[id] = stepped(n * (scales[id] || 1), b.dataset.more) / n; show(); });
+    $$(".two input").forEach(field => field.oninput = () => {
+      const grams = parseFloat(field.value.replace(",", "."));
+      if (grams > 0) { scales[id] = grams / Format.work(r)[field.id]; show(field); }
+    });
+    show();
+    fillShots();
+  }
+
+  // ---- Photos ----
+  const shots = (names, remove) => `<ul class="shots">${names.map(n => `<li><button type="button" class="shot" data-shot="${esc(n)}" aria-label="see the photo larger"><span>loading</span></button>${remove ? `<button type="button" class="quiet" data-drop="${esc(n)}">remove</button>` : ""}</li>`).join("")}</ul>`;
+  function fillShots() {
+    $$("[data-shot]").forEach(async b => {
+      const url = await Photos.url(b.dataset.shot);
+      if (!url) { b.textContent = "This photo isn't on this device. Connect to GitHub to see it."; b.disabled = true; return; }
+      b.innerHTML = `<img alt="photo of the recipe" src="${url}">`;
+      b.onclick = () => { const d = document.getElementById("viewer"); d.innerHTML = `<button type="button">close</button><img alt="photo of the recipe" src="${url}">`; d.onclick = () => d.close(); d.showModal(); };
+    });
+  }
+
+  // ---- Logging and editing. Everything typed is kept as a draft at once, so nothing is lost by leaving. ----
+  const FIELDS = ["name", "kind", "makes", "ingredients", "steps", "from"];
+  const PROBLEMS = { "too much": "The flour percentages leave no room for the flour in grams.", "no weight": "Give the flour in grams, or as a percentage." };
+  function reading(d) {
+    if (!d.ingredients.trim()) return "";
+    const w = Format.work(d), weighed = w.list.filter(l => l.unit === "g" || l.unit === "%");
+    const ask = w.problem === "no flour" || d.flours.length ? `<p class="label">which of these is flour?</p><div class="chips">${weighed.map(l => `<button type="button" data-flour="${esc(l.name)}" aria-pressed="${!!l.flour}">${esc(l.name)}</button>`).join("")}</div>`
+      : w.problem === "volume" ? `<p class="label">baker's math needs the flour by weight</p><div class="chips"><button type="button" data-weigh>count 1 dl as 60 g</button></div>`
+      : w.problem === "not 100" ? `<p class="message">The flours add up to ${Format.percent(w.shares)}. Together they should be 100%.</p>` : w.problem ? `<p class="message">${PROBLEMS[w.problem]}</p>` : "";
+    return `<p class="label">reads as</p>${amounts(d.kind, w.list)}${ask}`;
+  }
+  function edit(key) {
+    const isNew = key === "new", r = isNew ? null : Store.get(key), back = isNew ? "#home" : to("recipe", key);
+    if (!isNew && !r) return location.replace("#home");
+    const d = Store.draft(key) || { name: "", kind: "cooking", makes: "", ingredients: "", steps: "", from: "", flours: [], photos: [], ...r, added: [] };
+    const empty = () => isNew && !d.photos.length && !["name", "makes", "ingredients", "steps", "from"].some(f => d[f].trim());
+    const unchanged = () => r && FIELDS.every(f => d[f] === r[f]) && String(d.photos) === String(r.photos) && String(d.flours) === String(r.flours);
+    const keep = () => { try { Store.keepDraft(key, empty() || unchanged() ? null : d); } catch (e) { say("This browser is out of room, so this isn't kept if you leave."); } };
+    const say = text => { const m = $("#message"); if (m) m.textContent = text; };
+    const bake = d.kind === "baking";
+    app.innerHTML = `${top(isNew ? "log a recipe" : "edit recipe", back)}
+      <form id="form" autocomplete="off">
+        <div class="chips" role="group" aria-label="kind of recipe">${["cooking", "baking"].map(k => `<button type="button" data-kind="${k}" aria-pressed="${d.kind === k}">${k}</button>`).join("")}</div>
+        <label for="name">name</label><input id="name" value="${esc(d.name)}">
+        <label for="makes">makes</label><input id="makes" placeholder="${bake ? "1 loaf" : "4 servings"}" value="${esc(d.makes)}">
+        <label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="6" autocapitalize="off" placeholder="${bake ? "500 g bread flour&#10;70% water&#10;2% salt" : "2 onions, sliced&#10;400 g tomatoes&#10;salt"}">${esc(d.ingredients)}</textarea>
+        <div id="reading">${reading(d)}</div>
+        <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
+        <label for="from">from <small>a link, or the book or magazine</small></label><input id="from" autocapitalize="off" placeholder="https://youtube.com/…" value="${esc(d.from)}">
+        <p class="label">photos</p>${d.photos.length ? shots(d.photos, true) : ""}
+        <button type="button" class="add" id="add">add a photo</button><input type="file" id="file" accept="image/*" multiple hidden>
+        <p class="message" id="message" role="alert"></p>
+        <button class="go">save recipe</button>
+        <button type="button" class="quiet" id="away">${isNew ? "throw this away" : "delete recipe"}</button>
+      </form>`;
+    fillShots();
+    const again = () => { const y = scrollY; keep(); edit(key); scrollTo(0, y); };
+    const reread = () => { $("#reading").innerHTML = reading(d); };
+    const dropped = names => names.filter(n => d.added.includes(n)).forEach(Photos.drop);
+
+    FIELDS.filter(f => f !== "kind").forEach(f => $("#" + f).oninput = e => {
+      d[f] = e.target.value;
+      if (f === "ingredients") {
+        // A percentage means baker's math.
+        if (d.kind === "cooking" && Format.lines(d.ingredients).some(l => l.unit === "%")) { d.kind = "baking"; $$("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === "baking")); }
+        reread();
+      }
+      keep();
+    });
+    $("#form").onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.kind) { d.kind = b.dataset.kind; again(); $(`[data-kind="${d.kind}"]`).focus({ preventScroll: true }); }
+      if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); reread(); }
+      if ("weigh" in b.dataset) { d.ingredients = Format.weigh(d); again(); }
+      if (b.dataset.drop) { dropped([b.dataset.drop]); d.photos = d.photos.filter(n => n !== b.dataset.drop); d.added = d.added.filter(n => n !== b.dataset.drop); again(); }
+    };
+    $("#add").onclick = () => $("#file").click();
+    $("#file").onchange = async e => {
+      const files = [...e.target.files], at = location.hash;
+      $("#add").disabled = true; $("#add").textContent = "adding…";
+      let failed = 0;
+      for (const f of files) try { const n = await Photos.add(f); d.photos.push(n); d.added.push(n); } catch (err) { failed++; }
+      keep();
+      if (location.hash !== at) return;
+      again();
+      if (failed) say(failed === files.length ? "That photo couldn't be added. Try another one." : "Some of the photos couldn't be added.");
+    };
+    $("#form").onsubmit = e => {
+      e.preventDefault();
+      const list = Format.lines(d.ingredients), missing = !d.name.trim() ? ["name", "Give it a name first."] : !list.length && !d.photos.length ? ["ingredients", "Add an ingredient, or a photo of the recipe."] : null;
+      if (missing) { say(missing[1]); return $("#" + missing[0]).focus(); }
+      const m = Format.makes(d.makes);
+      let id;
+      try {
+        id = Store.save(key, { name: d.name.replace(/\s+/g, " ").trim().toLowerCase(), kind: d.kind, makes: `${Format.count(m.n)} ${m.what}`, ingredients: list.map(Format.tidy).join("\n"), steps: Format.steps(d.steps).join("\n"),
+          from: d.from.trim(), flours: d.flours.filter(n => list.some(l => l.name === n)), photos: d.photos }, d.added);
+      } catch (err) { return say("This browser is out of room, so the recipe couldn't be saved."); }
+      Store.keepDraft(key, null);
+      delete scales[id];
+      location.replace(to("recipe", id));
+      quietly();
+    };
+    $("#away").onclick = () => {
+      const kept = { ...d };
+      if (isNew) {
+        Store.keepDraft("new", null);
+        location.replace("#home");
+        toast("Thrown away", () => { Store.keepDraft("new", kept); route(); }, () => dropped(kept.photos));
+      } else {
+        const undo = Store.remove(key);
+        Store.keepDraft(key, null);
+        location.replace("#home");
+        toast("Recipe deleted", () => { undo(); route(); quietly(); }, quietly);
+      }
+    };
+  }
+
+  // A line at the bottom with an undo. `after` runs once it is too late to undo.
+  let pending;
+  function toast(text, undo, after) {
+    if (pending) pending();
+    toastAt.innerHTML = `<div>${esc(text)}<button type="button">undo</button></div>`;
+    const end = () => { clearTimeout(timer); pending = null; toastAt.innerHTML = ""; };
+    const timer = setTimeout(() => { end(); after(); }, 8000);
+    pending = () => { end(); after(); };
+    toastAt.querySelector("button").onclick = () => { end(); undo(); };
+  }
+
+  // ---- Settings, laid out as in every app. The look is /settings.css, on the launchpad's site. ----
+  const row = (to, text, note = "") => `<a class="s-row" href="${to}"><span>${text}</span><span class="s-note">${note} &nbsp;→</span></a>`;
+  const THEME_NOTES = { autumn: "maple in light, bonfire in dark", ocean: "shore in light, deep in dark", slate: "pebble in light, blackboard in dark", simple: "plain paper, in light or dark" };
+  const FACE_NOTES = { lora: "a soft serif", space: "a crisp sans" };
+  function themeRows() {
+    if (!RasoiTheme.available) return "";
+    const choice = (id, name, note) => `<button class="s-row s-${id}" role="radio" aria-checked="${(id || null) === RasoiTheme.own()}" data-theme-pick="${id}"><span><b>${name}</b> <em>in use</em><small>${note}</small></span>${id ? `<i aria-hidden="true"></i>` : ""}</button>`;
+    const face = (id, name, note) => `<button class="s-row s-${id}" role="radio" aria-checked="${(id || null) === RasoiTheme.ownFont()}" data-font-pick="${id}"><span><b>${name}</b> <em>in use</em><small>${note}</small></span></button>`;
+    return `<p class="s-label">theme</p>
+      <div role="radiogroup" aria-label="theme">${choice("", "same as launchpad", "follows the theme you pick there")}${RasoiTheme.THEMES.map(x => choice(x, x, THEME_NOTES[x])).join("")}</div>
+      <p class="s-label">typeface</p>
+      <div role="radiogroup" aria-label="typeface">${face("", "same as launchpad", "follows the typeface you pick there")}${RasoiTheme.FONTS.map(x => face(x, x, FACE_NOTES[x])).join("")}</div>`;
+  }
+  function settings() {
+    app.innerHTML = `<div class="settings">${top("settings")}
+      ${themeRows()}
+      <div class="s-group">${row("#sync", "github sync", Store.hasToken() ? "connected" : "not connected")}${row("/", "launchpad", "your other apps")}</div>
+      <div class="s-group">${row("#versions", `rasoi ${VERSION}`, "release notes")}${row("#sources", "sources")}</div></div>`;
+    $$("[data-theme-pick], [data-font-pick]").forEach(b => b.onclick = () => {
+      const y = scrollY, kind = "themePick" in b.dataset ? "theme" : "font", id = b.dataset[kind + "Pick"];
+      if (kind === "theme") RasoiTheme.pick(id || null); else RasoiTheme.pickFont(id || null);
+      settings();
+      scrollTo(0, y);
+      $(`[data-${kind}-pick="${id}"]`).focus({ preventScroll: true });
+    });
+  }
+  function sources() {
+    app.innerHTML = `<div class="settings">${top("sources", "#settings")}
+      <p class="s-print">In baker's math all the flour together is 100%, and everything else is a share of it. Flour given in dl is counted as 60 g per dl when you ask for it, which fits wheat flour best.</p>
+      <p class="s-print">The <a href="https://github.com/ivaturi/rasoi" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
+      <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own private repository.</p></div>`;
+  }
+
+  // What went wrong, in plain words.
+  function why(e) {
+    if (e.status === 401) return "GitHub didn't accept that token. Check that you copied all of it, and that it hasn't expired.";
+    if (e.status === 403 || e.status === 404) return e.method === "GET" ? "The token works, but it can't open rasoi-recipes. Under “Repository access”, pick “Only select repositories” and then rasoi-recipes."
+      : "The token can read your recipes but not save them. Under “Permissions”, set Contents to “Read and write”.";
+    if (e.status === 0) return "Couldn't reach GitHub. Check that you're online and try again.";
+    return e.status ? `GitHub had a problem (${e.status}). Try again in a while.` : "That didn't work. This browser may be out of room.";
+  }
+  function sync(message = "") {
+    const on = Store.hasToken(), last = Store.lastSync();
+    app.innerHTML = `${top("github sync", "#settings")}
+      <form id="connect" class="page" action="#" method="post" autocomplete="on">
+        <h1 class="title">${on ? "Saved in your private repository" : "Save in your private repository"}</h1>
+        ${on ? `<p>Each recipe is a text file in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">rasoi-recipes</a> on GitHub, with its photos beside it. Rasoi syncs when you open it and when you save.</p>
+            <p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
+          : `<p>Your recipes are only on this device. To keep them safe and see them on your other devices, connect a GitHub token, once on each device.</p>
+            <ol class="steps"><li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create a token on GitHub</a></li><li>Under “Repository access”, pick “Only select repositories”, then rasoi-recipes.</li><li>Create it, copy it and paste it here.</li></ol>
+            <input class="vh" type="text" name="username" autocomplete="username" value="Rasoi" readonly tabindex="-1" aria-hidden="true">
+            <input id="token" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token">`}
+        <p class="message" role="status">${esc(message)}</p>
+        ${on ? `<button type="button" class="go" id="now">sync now</button><button type="button" class="quiet" id="off">disconnect from github sync</button>` : `<button class="go">connect</button>`}</form>`;
+    const busy = text => { $$("form button").forEach(b => b.disabled = true); $(".message").textContent = text; };
+    const stay = text => { if (location.hash === "#sync") sync(text); };
+    $("#connect").onsubmit = e => {
+      e.preventDefault();
+      if (on) return;
+      const token = $("#token").value.trim();
+      if (!token) return $("#token").focus();
+      busy("Connecting…");
+      Store.connect(token).then(() => stay("Done. Your recipes are saved on GitHub."), e => stay(why(e)));
+    };
+    if (!on) return;
+    $("#now").onclick = () => { busy("Syncing…"); Store.sync().then(() => stay("Synced."), e => stay(why(e) + " Everything is still on this device.")); };
+    $("#off").onclick = () => { Store.disconnect(); sync("Disconnected. Your recipes are still on this device."); };
+  }
+
+  // The versions are read straight from CHANGELOG.md, so the history is written once.
+  function parseLog(md) {
+    return md.split(/^## /m).slice(1).map(part => {
+      const [, number, name, date] = part.match(/^(\S+) · (.+?)(?: \((\d{4}-\d\d-\d\d)\))?\s*\n/) || [];
+      const news = (part.split(/^\*\*.+\*\*\s*$/m)[1] || "").split("\n").filter(l => l.startsWith("- ")).map(l => l.slice(2));
+      return { number, name, date, news };
+    });
+  }
+  function versions() {
+    const head = top("versions", "#settings");
+    app.innerHTML = head;
+    fetch(`CHANGELOG.md?v=${VERSION}`).then(r => r.ok ? r.text() : Promise.reject()).then(md =>
+      head + parseLog(md).map(v => `<section class="version"><h2>${esc(v.number)} · ${esc(v.name)}</h2><small>${v.date ? when(v.date) : ""}</small><ul>${v.news.map(n => `<li>${esc(n)}</li>`).join("")}</ul></section>`).join(""),
+      () => head + `<p class="lead">Couldn't load it. Check that you're online and try again.</p>`
+    ).then(html => { if (location.hash === "#versions") app.innerHTML = html; });
+  }
+
+  function route() {
+    let name = location.hash.slice(1);
+    try { name = decodeURIComponent(name); } catch (e) {}
+    const [, screen, id] = name.match(/^(recipe|edit)-(.+)$/) || [];
+    scrollTo(0, 0);
+    if (screen) return screen === "recipe" ? recipe(id) : edit(id);
+    ({ new: () => edit("new"), settings, sync: () => sync(), versions, sources }[name] || home)();
+  }
+  addEventListener("hashchange", route);
+  route();
+
+  // Sync without a word, and redraw only the home screen, so that nothing moves while you read or type.
+  function quietly() {
+    if (!Store.hasToken()) return;
+    const redraw = () => { if (/^#?(home)?$/.test(location.hash)) { const y = scrollY; home(); scrollTo(0, y); } };
+    Store.sync().then(redraw, redraw);
+  }
+  quietly();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !pending) quietly(); });
+})();

@@ -1,0 +1,107 @@
+// Checks the format, baker's math and the sync against a pretend GitHub. Run: node tools/test.mjs
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url), Format = globalThis.Format = require("../js/format.js");
+
+// ---- Lines ----
+const LINES = {
+  "2 cloves garlic, sliced": "2 cloves garlic, sliced", "400g tomatoes": "400 g tomatoes", "bread flour 500 g": "500 g bread flour", "1 1/2 cups milk": "1½ cups milk", "1 ½ cups milk": "1½ cups milk", "½ tsp salt": "½ tsp salt",
+  "2,5% salt": "2.5% salt", "0.25% yeast": "0.25% yeast", "a pinch of salt": "1 pinch salt", "1.5 kg potatoes": "1500 g potatoes", "2-3 carrots": "3 carrots", "salt": "salt", "- eggs 2": "2 eggs", "200 g glass noodles": "200 g glass noodles",
+  "5 dl vetemjöl": "500 ml vetemjöl", "2 msk olja": "2 tbsp olja", "3 st ägg": "3 ägg", "00 flour 500 g": "500 g 00 flour", "500 g 00 flour": "500 g 00 flour", "flour type 550": "flour type 550", "100 g 70% chocolate": "100 g 70% chocolate",
+  "1/3 cup oil": "⅓ cup oil", "4 cloves": "4 cloves", "2 l stock": "2000 ml stock", "0.4 g saffron": "0.4 g saffron", "1.7 onions": "1.7 onions"
+};
+for (const [typed, kept] of Object.entries(LINES)) {
+  assert.equal(Format.tidy(Format.line(typed)), kept, typed);
+  assert.equal(Format.tidy(Format.line(kept)), kept, `${kept}: reads the same again`);
+}
+assert.deepEqual(["2 loaves", "serves 4", "4", "", "a big pot"].map(t => { const m = Format.makes(t); return `${m.n} ${m.what}`; }), ["2 loaves", "4 servings", "4 servings", "1 batch", "1 a big pot"]);
+assert.deepEqual([Format.amount(1250, "g"), Format.amount(3, "tin"), Format.amount(2, "bunch"), Format.amount(.75, "tsp"), Format.amount(4.4, "g")], ["1.25 kg", "3 tins", "2 bunches", "¾ tsp", "4.4 g"]);
+
+// ---- Baker's math ----
+const bake = (ingredients, more, k) => Format.work({ kind: "baking", ingredients, ...more }, k);
+const grams = w => w.list.map(l => Math.round(l.q * 10) / 10);
+let w = bake("400 g bread flour\n20% wholemeal flour\n70% water\n2% salt");
+assert.deepEqual([w.flour, w.dough, grams(w), w.problem], [500, 860, [400, 100, 350, 10], ""]);
+w = bake("500 g flour\n350 ml water\n10 g salt\n2 eggs", {}, 2);
+assert.deepEqual([w.flour, w.dough, w.list.map(l => l.pct), w.list[3].q], [1000, 1720, [100, 70, 2, undefined], 4]);
+assert.deepEqual([bake("80% bread flour\n20% rye flour\n70% water").flour, bake("80% bread flour\n70% water").problem], [500, "not 100"]);
+assert.deepEqual(["300 g rye\n60% water", "5 dl vetemjöl\n2 dl vatten", "100 g flour\n100% rye flour", "flour"].map(t => bake(t).problem), ["no flour", "volume", "too much", "no weight"]);
+assert.equal(bake("300 g rye\n200 g spelt\n60% water", { flours: ["rye", "spelt"] }).flour, 500);
+assert.equal(Format.weigh({ ingredients: "5 dl vetemjöl\n2 dl vatten", flours: [] }), "300 g vetemjöl\n200 ml vatten");
+assert.equal(bake("50 g cornflour\n10 g salt").problem, "no flour");
+
+// ---- The file ----
+const loaf = { name: "everyday loaf", kind: "baking", makes: "1 loaf", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "500 g rye\n70% water, warm", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
+assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
+const bare = { ...loaf, from: "", flours: [], photos: [], steps: "" };
+assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
+assert.equal(Format.fromFile("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\n## Steps\r\nfry", "x").ingredients, "2 eggs");
+assert.deepEqual(["Mormors kanelbullar", "Crème brûlée!", "दाल", "???"].map(Format.slug), ["mormors-kanelbullar", "creme-brulee", "दाल", "recipe"]);
+assert.deepEqual([Format.link("https://youtu.be/abc").video, Format.link("www.ica.se/recept/x").site, Format.link("javascript:alert(1)"), Format.link("Mat & Vin, p. 12")], [true, "ica.se", null, null]);
+
+// ---- Sync: devices that share one pretend repository ----
+const files = {}, shaOf = bytes => createHash("sha1").update(bytes).digest("hex");
+let broken = 0, calls = [];
+globalThis.fetch = async (url, { method, body, headers }) => {
+  const path = decodeURIComponent(url.split("rasoi-recipes")[1]), data = body && JSON.parse(body), answer = (status, value) => ({ ok: status < 300, status, json: async () => value, blob: async () => new Blob([value]) });
+  calls.push(method + " " + path);
+  if (broken) return answer(broken);
+  assert.equal(headers.Authorization, "Bearer t");
+  if (path.startsWith("/git/trees")) return answer(200, { tree: Object.entries(files).map(([path, bytes]) => ({ path, sha: shaOf(bytes) })) });
+  if (path.startsWith("/git/blobs/")) return answer(200, Object.values(files).find(b => shaOf(b) === path.slice(11)));
+  const name = path.replace("/contents/", ""), old = files[name] && shaOf(files[name]);
+  if (method === "PUT") { if (old !== data.sha) return answer(old && !data.sha ? 422 : 409); files[name] = Buffer.from(data.content, "base64"); return answer(200, { content: { sha: shaOf(files[name]) } }); }
+  if (method === "DELETE") { if (old !== data.sha) return answer(409); delete files[name]; return answer(200, {}); }
+};
+const disks = {}, code = readFileSync(new URL("../js/store.js", import.meta.url), "utf8");
+function device(name) {
+  const disk = disks[name] ||= {};
+  const localStorage = { getItem: k => k in disk ? disk[k] : null, setItem: (k, v) => { disk[k] = String(v); }, removeItem: k => { delete disk[k]; } };
+  return new Function("localStorage", "Photos", "module", code + "\nreturn Store;")(localStorage, { stored: async n => new Blob(["picture " + n]) }, {});
+}
+const later = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); for (const r of Object.values(d.recipes)) if (r.pushedAt) r.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
+const wait = () => new Promise(r => setTimeout(r, 5));
+const fields = (name, more) => ({ name, kind: "cooking", makes: "4 servings", ingredients: "2 eggs", steps: "", from: "", flours: [], photos: [], ...more });
+const phone = device("phone"), pad = device("pad"), namesOn = s => s.all().map(r => r.name).join();
+
+phone.save("new", fields("crêpes", { photos: ["p.jpg"] }), ["p.jpg"]);
+await phone.connect("t"); await pad.connect("t");
+assert.deepEqual(Object.keys(files).sort(), ["photos/p.jpg", "recipes/crepes.md"]);
+assert.equal(namesOn(pad), "crêpes", "a recipe reaches the other device");
+calls = []; await pad.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
+
+await wait(); pad.save("crepes", fields("crêpes", { photos: ["p.jpg"], ingredients: "3 eggs" })); await pad.sync(); await phone.sync();
+later("phone"); await phone.sync();
+assert.equal(phone.get("crepes").ingredients, "3 eggs", "a change reaches the other device");
+
+await wait(); phone.save("crepes", fields("crêpes", { photos: ["p.jpg"], ingredients: "4 eggs" })); pad.save("crepes", fields("crêpes", { photos: ["p.jpg"], ingredients: "5 eggs" }));
+await phone.sync(); await pad.sync(); await phone.sync();
+for (const s of [phone, pad]) assert.deepEqual(s.all().map(r => r.name + ": " + r.ingredients), ["crêpes: 4 eggs", "crêpes (2): 5 eggs"], "both versions are kept");
+
+pad.remove("crepes-2"); await pad.sync();
+assert.ok(files["photos/p.jpg"], "a photo another recipe uses stays");
+later("phone"); await phone.sync();
+assert.equal(namesOn(phone), "crêpes", "a deletion reaches the other device");
+
+const undo = phone.remove("crepes"); undo(); await phone.sync();
+assert.ok(files["recipes/crepes.md"] && files["photos/p.jpg"], "undone in time");
+const late = phone.remove("crepes"); await phone.sync();
+assert.deepEqual(Object.keys(files), [], "the photo goes with its recipe");
+late(); await phone.sync();
+assert.deepEqual(Object.keys(files).sort(), ["photos/p.jpg", "recipes/crepes.md"], "undone too late: saved again");
+
+broken = 401; await assert.rejects(phone.sync(), { status: 401 }); assert.ok(phone.trouble());
+broken = 0; await phone.sync(); assert.ok(!phone.trouble());
+await assert.rejects((broken = 404, device("new").connect("t"))); assert.ok(!device("new").hasToken(), "a token that doesn't work isn't kept"); broken = 0;
+
+files["recipes/by-hand.md"] = Buffer.from("# From GitHub\n\n## ingredients\n- 1 onion\n"); later("pad"); await pad.sync();
+assert.equal(pad.get("by-hand").ingredients, "1 onion", "a file written on GitHub shows up");
+phone.disconnect(); assert.equal(namesOn(phone), "crêpes", "disconnecting keeps the recipes");
+
+// ---- The version is the same everywhere ----
+const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
+assert.equal(text("CHANGELOG.md").match(/^## (\S+) ·/m)[1], version);
+assert.ok([...text("index.html").matchAll(/\?v=([\d.]+)/g)].every(m => m[1] === version));
+console.log("All good.");

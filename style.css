@@ -1,0 +1,98 @@
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+/* The built-in look, in the colors of the simple theme. /themes.css on the launchpad's site is loaded after this file and sets the same names for the theme in use. */
+:root { color-scheme: light; --paper: #f6f5f1; --ink: #1b1b1b; --soft: #66645f; --accent: #b23324; --synced: #3d8b57; --text: "Inter", -apple-system, "Helvetica Neue", sans-serif; --title: var(--text); }
+[data-mode=dark] { color-scheme: dark; --paper: #1a1a19; --ink: #efeeea; --soft: #a5a39d; --accent: #ec7565; --synced: #6cbf8a; }
+/* Rasoi's own: card, what you can touch or type in, and turmeric, the share of the flour. */
+html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --turmeric: #f0c56c; background: var(--paper); }
+html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --turmeric: #7d5f1f; }
+html[data-theme=simple] { --soft: #66645f; }
+html[data-theme=simple][data-mode=dark] { --soft: #a5a39d; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+[hidden] { display: none !important; }
+body { color: var(--ink); font: 400 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+button, input, textarea { font: inherit; color: inherit; border: 0; background: none; }
+button { cursor: pointer; touch-action: manipulation; }
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#app { max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1.25rem calc(5rem + env(safe-area-inset-bottom)); }
+h1, h2, .card b { font-family: var(--title); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+h2 { margin: 2rem 0 .6rem; font-size: 1.25rem; }
+small { font-size: .9rem; font-weight: 400; color: var(--soft); }
+
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: .9rem; color: var(--soft); }
+.top a { padding: .7rem 0 .7rem 1rem; }
+.home-top { display: flex; align-items: center; gap: .4rem; margin-bottom: 1.2rem; }
+.home-top h1 { flex: 1; font-size: 2.2rem; }
+.home-top :is(a, button) { display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
+.home-top svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+[data-mode=dark] #mode circle { fill: currentColor; }
+.title { margin: .2rem 0 .8rem; font-size: 2rem; }
+
+.go { display: block; width: 100%; min-height: 50px; padding: .75rem 1rem; border-radius: 14px; background: var(--ink); color: var(--paper); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.go:disabled { opacity: .5; }
+.quiet { display: block; min-height: 44px; margin: .4rem auto 0; padding: 0 1rem; color: var(--soft); }
+.add { width: 100%; min-height: 50px; border-radius: 14px; background: var(--card); font-weight: 500; }
+.lead { margin-top: 2rem; font-size: 1.1rem; color: var(--soft); text-wrap: balance; }
+.trouble { display: block; margin-bottom: 1rem; padding: .7rem 0; color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
+.stack { display: grid; gap: .6rem; margin-top: 1.2rem; }
+.card { display: block; padding: .8rem 1rem; border-radius: 14px; background: var(--card); }
+.card b { display: block; font-size: 1.25rem; }
+
+/* A recipe */
+.makes { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; }
+.makes span:last-child { display: flex; gap: .5rem; }
+.makes button { width: 46px; height: 46px; border-radius: 12px; background: var(--card); font-size: 1.4rem; line-height: 1; }
+.source { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
+a.source { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: .25em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .8rem; }
+.two label { margin: 0; }
+.two input { margin-top: .3rem; font-variant-numeric: tabular-nums; }
+.item, .share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem; align-items: baseline; }
+.item { padding: .5rem 0; }
+:is(.item, .share) small { display: block; }
+:is(.item, .share) b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.share { position: relative; grid-template-columns: minmax(0, 1fr) auto 4.4rem; margin-bottom: 4px; padding: .55rem .75rem; border-radius: 10px; background: var(--card); overflow: hidden; }
+.share i { position: absolute; inset: 0 auto 0 0; background: var(--turmeric); }
+.share :is(span, b) { position: relative; }
+.share small { color: inherit; }
+.steps { counter-reset: step; }
+.steps li { position: relative; padding: .45rem 0 .45rem 1.8rem; counter-increment: step; overflow-wrap: anywhere; }
+.steps li::before { content: counter(step); position: absolute; left: 0; color: var(--soft); }
+.bottom { margin-top: 2rem; }
+.bottom a { display: grid; place-items: center; min-height: 50px; border-radius: 14px; background: var(--card); font-weight: 500; }
+
+.shots { display: flex; gap: .7rem; overflow-x: auto; margin-bottom: .7rem; }
+.shots li { flex: none; max-width: 85%; }
+.shot { display: grid; place-items: center; height: 14rem; min-width: 9rem; max-width: 100%; border-radius: 14px; background: var(--card); color: var(--soft); overflow: hidden; }
+.shot:disabled { width: 14rem; padding: 1rem; }
+.shot img { display: block; height: 14rem; max-width: 100%; object-fit: cover; }
+#viewer { width: 100%; max-width: 100%; height: 100%; max-height: 100%; border: 0; background: var(--paper); color: var(--ink); overflow: auto; }
+#viewer img { display: block; width: 100%; max-width: 60rem; margin: 0 auto; }
+#viewer button { display: block; min-height: 48px; margin: env(safe-area-inset-top) 0 0 auto; padding: 0 1.25rem; color: var(--soft); }
+
+/* Logging */
+form { margin-top: .4rem; }
+label, .label { display: block; margin: 1.3rem 0 .4rem; font-weight: 500; }
+.label { font-weight: 400; color: var(--soft); }
+input:not([type=file], .vh), textarea { display: block; width: 100%; padding: .75rem 1rem; border-radius: 14px; background: var(--card); font-size: 1.05rem; }
+textarea { line-height: 1.6; resize: vertical; }
+::placeholder { color: var(--soft); opacity: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chips button { min-height: 44px; padding: .4rem .9rem; border-radius: 12px; background: var(--card); font-weight: 500; }
+.chips [aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.message { margin: 1rem 0; color: var(--accent); }
+.message:empty { margin: .6rem 0; }
+
+.page p, .page ol { margin-bottom: 1rem; }
+.page a { text-decoration: underline; text-underline-offset: .25em; }
+.page [role=status] { color: var(--ink); }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.version { margin-top: 1rem; }
+.version h2 { margin: 0; }
+.version li { margin-top: .6rem; }
+
+#toast { position: fixed; inset: auto 0 calc(1rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+#toast div { display: flex; align-items: center; gap: 1.2rem; padding: .1rem 1.2rem; border-radius: 14px; background: var(--ink); color: var(--paper); pointer-events: auto; }
+#toast button { min-height: 46px; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; }
