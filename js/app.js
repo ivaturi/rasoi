@@ -43,7 +43,7 @@
   function recipes() {
     cameFrom = "#recipes";
     app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
-      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients, types and styles, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
+      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients, cookbooks and styles, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
       <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
       <p class="count" id="count" role="status"></p><div id="list"></div><div id="newbook"></div>`;
     const field = $("#search"), say = html => { $("#said").innerHTML = html; };
@@ -193,17 +193,16 @@
   const dayName = day => day === dayOf() ? "today" : day === dayOf(1) ? "yesterday" : when(day);
   // A recipe's name now, or the name it had if it has been deleted.
   const called = c => Store.get(c.id)?.name || c.name;
-  const cooking = { text: "", book: "", back: 0, other: "", months: 0 };   // back: days ago, or null for the day in `other`. months: how many earlier ones to show
+  const cooking = { text: "", back: 0, other: "", months: 0 };   // back: days ago, or null for the day in `other`. months: how many earlier ones to show
   const cookedOn = () => cooking.back === null ? cooking.other : dayOf(cooking.back);
 
   function log() {
     cameFrom = "#log";
-    Object.assign(cooking, { text: "", book: "", back: 0, other: dayOf(2), months: 0 });
+    Object.assign(cooking, { text: "", back: 0, other: dayOf(2), months: 0 });
     app.innerHTML = `${top("")}<h1 class="title">cooking log</h1>
       <form id="box" autocomplete="off"><input id="dish" type="search" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
       <div id="when" hidden><div class="tabs" id="days" role="group" aria-label="day">${[[0, "today"], [1, "yesterday"], ["", "another day"]].map(([back, name]) => `<button type="button" data-back="${back}" aria-pressed="${back === 0}">${name}</button>`).join("")}</div>
       <input id="day" type="date" aria-label="day" max="${dayOf()}" value="${cooking.other}" hidden></div>
-      <div class="tabs" id="types" role="group" aria-label="cookbook"></div>
       <p class="message" id="said" role="alert"></p><div id="diary"></div>`;
     const field = $("#dish"), say = html => { $("#said").innerHTML = html; };
     // After an undo the chosen day stays chosen.
@@ -213,7 +212,6 @@
       try { if (!Store.cook(day, id, name)) return say(`${esc(name)} is already logged for ${dayName(day)}.`); }
       catch (e) { if (isNew) Store.remove(id); return full(); }
       plainly();
-      cooking.book = "";   // so that what was just logged shows
       field.blur();
       say(isNew ? `<a href="${to("edit", id)}">fill in ${esc(name)} now</a>` : "");
       logged();
@@ -231,13 +229,6 @@
       if (!b) return;
       choose(b.dataset.back === "" ? null : Number(b.dataset.back));
       say(""); logged();
-    };
-    $("#types").onclick = e => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      Object.assign(cooking, { book: b.dataset.book, months: 0 });
-      say(""); logged();
-      $(`#types [data-book="${CSS.escape(cooking.book)}"]`)?.focus({ preventScroll: true });
     };
     // An emptied or future day keeps the last good one.
     $("#day").onchange = e => { if (e.target.value && e.target.value <= dayOf()) cooking.other = e.target.value; else e.target.value = cooking.other; say(""); logged(); };
@@ -265,11 +256,6 @@
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
     $("#when").hidden = !name;
-    // One cookbook at a time, of those with a dish in the log. The day takes this place while you type.
-    const inBooks = Object.fromEntries(all.map(r => [r.id, r.books])), booksOf = id => inBooks[id] || [], used = new Set(log.flatMap(c => booksOf(c.id))), books = Store.books().map(b => b.name).filter(b => used.has(b));
-    if (!used.has(cooking.book)) cooking.book = "";
-    $("#types").hidden = !!name || !books.length;
-    $("#types").innerHTML = ["", ...books].map(b => `<button type="button" data-book="${esc(b)}" aria-pressed="${b === cooking.book}">${esc(b || "all")}</button>`).join("");
     if (name) {
       // Those with the words in their name come before those that only have them among the ingredients.
       const { found } = Find.search(all, { text: name }), named = Find.search(all.map(r => ({ ...r, ingredients: "", books: [], style: "", from: "", time: "" })), { text: name }).found.map(r => r.id);
@@ -282,7 +268,7 @@
       $("#diary").innerHTML = (fits.length ? `<ul class="rows">${fits.map(line).join("")}</ul>` : "") + (all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
       return;
     }
-    const shown = log.filter(c => !cooking.book || booksOf(c.id).includes(cooking.book)), months = [...new Set(shown.map(c => c.day.slice(0, 7)))], dishes = month => shown.filter(c => c.day.startsWith(month));
+    const months = [...new Set(log.map(c => c.day.slice(0, 7)))], dishes = month => log.filter(c => c.day.startsWith(month));
     let show = 0;
     for (let n = 0; show < months.length && n < MONTH; show++) n += dishes(months[show]).length;
     show += cooking.months;

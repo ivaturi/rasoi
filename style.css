@@ -96,7 +96,7 @@ p.under { margin-bottom: .8rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0 1.15rem; margin-bottom: .3rem; }
 .tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
 .tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
-#when, #types { margin-top: .4rem; }
+#when { margin-top: .4rem; }
 #day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
 .month { margin: 2rem 0 .5rem; font: 400 .9rem/1.5 var(--text); color: var(--soft); }
 .entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-weight: 500; overflow-wrap: anywhere; }
