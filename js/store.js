@@ -79,6 +79,14 @@ const Store = (() => {
   }
   const renameBook = (book, next) => mark("books", inBook(book).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(book.length), name: key === book ? next : name, on: true }]));
 
+  // Until 0.8.0 a recipe had a type, such as breakfast. Each type is now a cookbook of that name, also for recipes that arrive with one from an older version.
+  function typesToBooks() {
+    const typed = Object.entries(load().recipes).filter(([, r]) => r.meals.length);
+    if (!typed.length) return;
+    mark("books", typed.flatMap(([id, r]) => r.meals.flatMap(m => [{ key: m, name: m, on: true }, { key: `${m}\t${id}`, name: r.name, on: true }])));
+    change(d => { for (const [id] of typed) Object.assign(d.recipes[id], { meals: [], updatedAt: now(), dirty: true }); });
+  }
+
   // ---- GitHub ----
   const token = () => localStorage.getItem(TOKEN);
   async function gh(path, { method = "GET", body, raw = false } = {}) {
@@ -176,7 +184,7 @@ const Store = (() => {
       if (id) remote[id] = sha;
       if (shot) shots[shot] = sha;
     }
-    try { await pull(remote); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree); }
+    try { await pull(remote); typesToBooks(); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree); }
     catch (e) { if (again && (e.status === 409 || e.status === 422)) return run(false); throw e; }   // it changed on GitHub meanwhile
     localStorage.setItem(SYNCED, now());
   }
@@ -189,10 +197,14 @@ const Store = (() => {
     catch (e) { if (e.status && e.status !== 409 && e.status !== 422) localStorage.setItem(TROUBLE, "1"); throw e; }
   });
 
+  // Each recipe with the names of the cookbooks it's in.
+  const withBooks = (d, id) => ({ id, ...d.recipes[id], books: Object.keys(d.books.items).filter(key => key.split("\t")[1] === id).map(key => key.split("\t")[0]).sort((a, b) => a.localeCompare(b)) });
+  try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
+
   return {
     REPO, save, remove, cook, shelve, removeBook, renameBook, sync,
-    all: () => Object.entries(load().recipes).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.name.localeCompare(b.name)),
-    get(id) { const r = load().recipes[id]; return r ? { id, ...r } : null; },
+    all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
+    get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
     cooked: () => Object.entries(load().cooked.items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).reverse().sort((a, b) => b.day.localeCompare(a.day)),
     // The cookbooks by name, each with the ids of its recipes. A recipe that was deleted no longer counts.

@@ -1,7 +1,7 @@
-// Finding recipes from one box. Everything a recipe says about itself is a tag: whether it's cooking or baking, its type, style,
+// Finding recipes from one box. Everything a recipe says about itself is a tag: the cookbooks it's in, its style,
 // ingredients, time and where it's from. Every chosen tag has to fit.
 const Find = (() => {
-  const MEALS = ["breakfast", "meal", "snack", "dessert"], TIMES = [15, 30, 60, 120];
+  const TIMES = [15, 30, 60, 120];
   const plain = text => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
   // One name for one thing: "2 eggs" and "1 egg", "tomatoes" and "tomato".
   const same = name => plain(name).replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^su])s$/, "$1");
@@ -15,7 +15,7 @@ const Find = (() => {
   // What a recipe says about itself: key → the word to show.
   function tagsOf(r) {
     const minutes = Format.minutes(r.time), source = Format.link(r.from);
-    const words = [...r.meals, ...list(r.style), ...Format.read(r).map(l => l.name).filter(n => !isWater(n)), r.kind, ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
+    const words = [...(r.books || []), ...list(r.style), ...Format.read(r).map(l => l.name).filter(n => !isWater(n)), ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
     const tags = new Map();
     for (const w of words) if (w && !tags.has(same(w))) tags.set(same(w), w);
     return tags;
@@ -46,6 +46,6 @@ const Find = (() => {
   }
   // The word to show for a key, or undefined when no recipe has it any more.
   const nameOf = (recipes, key) => { for (const r of recipes) { const name = tagsOf(r).get(key); if (name) return name; } };
-  return { MEALS, list, styles, search, nameOf };
+  return { list, styles, search, nameOf };
 })();
 if (typeof module !== "undefined") module.exports = Find;

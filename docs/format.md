@@ -32,11 +32,11 @@ updated: 2026-12-24T07:00:00.000Z
 
 | Line | What it says |
 | --- | --- |
-| kind | `cooking` or `baking`. Only baking uses baker's math. |
-| ratio | In baking, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
-| flour_used | In baking, the flour that `makes` goes with. Optional. |
+| kind | `baking` if the recipe uses baker's math, otherwise `cooking`. |
+| ratio | With baker's math, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
+| flour_used | With baker's math, the flour that `makes` goes with. Optional. |
 | makes | A number and a word, such as `4 servings`. Scaling counts from it. |
-| meal | The type, in the app: any of `breakfast`, `meal`, `snack`, `dessert`, or your own. `lunch` and `dinner` are read as `meal`. Optional. |
+| meal | The type a recipe had before 0.8.0. Rasoi turns each into a cookbook of that name, and takes the line out. |
 | time | From start to table, such as `1 h 30 min`. Optional. |
 | style | One or more words, such as `french`. Optional. |
 | from | A web address, or the name of a book or magazine. Optional. |

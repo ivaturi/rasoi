@@ -72,15 +72,15 @@ assert.deepEqual(["45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15", "1h30", "2 
 assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "1 h", "1 h 30 min", ""]);
 globalThis.Find = require("../js/find.js");
 const box = [
-  { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", meals: ["breakfast", "dessert"], time: "20 min", style: "french" },
-  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", meals: ["meal"], time: "40 min", style: "italian" },
-  { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", meals: ["breakfast"], time: "", style: "" }
+  { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert"], time: "20 min", style: "french" },
+  { name: "tomato soup", kind: "cooking", ingredients: "2 tins tomatoes\n1 onion\n500 ml water", books: ["meal"], time: "40 min", style: "italian" },
+  { name: "omelette", kind: "cooking", ingredients: "1 egg\n1 tomato\n50 ml milk", books: ["breakfast"], time: "", style: "" }
 ].map(r => ({ from: "", steps: "", ...r }));
 const find = asked => { const { found, tags } = Find.search(box, asked); return [found.map(r => r.name).join(), tags.map(t => t.name).join()]; };
 assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""], "no tags until something is typed");
 assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), find({ text: "FRENCH" }), find({ text: "zebra" })], [["crêpes", ""], ["tomato soup", "onion"], ["crêpes", "french"], ["", ""]]);
 assert.deepEqual([find({ text: "egg" }), find({ text: "m" }), find({ text: "an" })], [["crêpes,omelette", "eggs"], ["crêpes,tomato soup,omelette", "milk,meal"], ["tomato soup", "italian"]], "one letter only finds beginnings, and eggs are one tag");
-assert.deepEqual([find({ text: "30" }), find({ text: "bak" }), find({ text: "water" })], [["crêpes", "30 min or less"], ["crêpes", "baking"], ["tomato soup", ""]]);
+assert.deepEqual([find({ text: "30" }), find({ text: "bre" }), find({ text: "water" })], [["crêpes", "30 min or less"], ["crêpes,omelette", "breakfast"], ["tomato soup", ""]]);
 assert.deepEqual([find({ chosen: ["egg"] }), find({ chosen: ["egg", "breakfast"], text: "fr" }), find({ chosen: ["meal", "dessert"] })], [["crêpes,omelette", ""], ["crêpes", "french"], ["", ""]], "every chosen tag has to fit");
 assert.deepEqual([Find.styles(box), Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], [["french", "italian"], "tomatoes", undefined]);
 
@@ -179,6 +179,14 @@ pad.removeBook("sweet"); await both(); assert.equal(books(phone), "week:crepes")
 const gone = phone.remove("crepes"); assert.equal(books(phone), "week:"); gone(); assert.equal(books(phone), "week:crepes");
 assert.ok(files["cookbooks.md"] && files["cooked.md"], "each has its own file");
 await both(); calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
+
+// Types from before 0.8.0 become cookbooks, also when they arrive from an older version
+files["recipes/porridge.md"] = Buffer.from("---\nkind: cooking\nmeal: breakfast, lunch\n---\n\n# porridge\n\n## ingredients\n- 1 dl oats\n"); await both();
+assert.deepEqual([phone, pad].map(s => [s.get("porridge").books.join(), s.get("porridge").meals.length]), Array(2).fill(["breakfast,meal", 0]));
+assert.ok(!String(files["recipes/porridge.md"]).includes("meal:") && String(files["cookbooks.md"]).includes("## breakfast"));
+phone.shelve("breakfast", "porridge", "porridge", false); await both(); assert.equal(pad.get("porridge").books.join(), "meal", "and stay out once taken out");
+disks.old = { "rasoi.data.v1": JSON.stringify({ recipes: { soup: fields("soup", { meals: ["dinner"] }) } }) };
+assert.deepEqual(device("old").get("soup").books, ["meal"], "without GitHub too");
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

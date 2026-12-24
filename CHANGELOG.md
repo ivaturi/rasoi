@@ -2,6 +2,27 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.8.0 · Fewer fields (2026-12-24)
+
+**What's new for you**
+
+- A recipe no longer asks for a type, or whether it's cooking or baking. Cookbooks do that job.
+- The types you had already chosen are now cookbooks, such as "breakfast", with the same recipes in them.
+- Adding a title takes one tap.
+- Choose a recipe's cookbooks while you edit it, and see them on its page.
+- The recipes page also lists the recipes that aren't in any cookbook.
+- The search bar finds cookbooks, and the tabs in the cooking log are your cookbooks.
+- Any recipe can switch to baker's math while you edit it. If it's written in grams, the percentages appear beside them.
+
+**What we're testing**
+
+- Is a recipe quicker to fill in, and do you miss anything?
+
+**Known gaps**
+
+- With many cookbooks, the tabs in the cooking log take more than one line.
+- Checked in a simulated phone only.
+
 ## 0.7.0 · Cookbooks (2026-12-24)
 
 **What's new for you**
