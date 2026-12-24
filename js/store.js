@@ -173,8 +173,8 @@ const Store = (() => {
     REPO, save, remove, cook, sync,
     all: () => Object.entries(load().recipes).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.name.localeCompare(b.name)),
     get(id) { const r = load().recipes[id]; return r ? { id, ...r } : null; },
-    // Newest day first, and within a day in the order it was logged.
-    cooked: () => Object.entries(load().cooked.items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).sort((a, b) => b.day.localeCompare(a.day)),
+    // Newest first, also within a day.
+    cooked: () => Object.entries(load().cooked.items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11), name })).reverse().sort((a, b) => b.day.localeCompare(a.day)),
     draft: id => read(DRAFTS, {})[id] || null,
     keepDraft(id, draft) { const all = read(DRAFTS, {}); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS, JSON.stringify(all)); },
     photo: name => gh(file("photos", name), { raw: true }),

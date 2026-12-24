@@ -154,7 +154,7 @@ pad.cook("2026-12-23", "dal", "dal"); pad.cook("2026-12-22", "rice", "rice");
 await phone.sync(); await pad.sync(); await phone.sync();
 assert.deepEqual([dishes(phone), dishes(pad)], ["24 crepes,23 dal,22 rice", "24 crepes,23 dal,22 rice"], "both devices' entries are kept");
 phone.cook("2026-12-23", "dal", "dal", false); pad.cook("2026-12-24", "soup", "soup"); await phone.sync(); await pad.sync(); await phone.sync();
-assert.deepEqual([dishes(phone), dishes(pad)], ["24 crepes,24 soup,22 rice", "24 crepes,24 soup,22 rice"], "taken off on both");
+assert.deepEqual([dishes(phone), dishes(pad)], ["24 soup,24 crepes,22 rice", "24 soup,24 crepes,22 rice"], "taken off on both");
 calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
 // GitHub's list a little behind: what was just sent isn't undone
 const before = files["cooked.md"]; phone.cook("2026-12-25", "crepes", "crêpes"); await phone.sync();

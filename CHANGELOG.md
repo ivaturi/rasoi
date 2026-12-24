@@ -8,8 +8,9 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 - Home has a cooking log. Type the first letters of what you cooked, tap the recipe, and it's logged for today.
 - If you don't have the recipe yet, type its title and tap cook or bake. It's logged and added in one go, and waits under "to fill in".
-- Forgot to log it? Choose yesterday or another day first.
-- The page shows the last week only, so it stays short. Type a dish to see when you last cooked it, or choose another day to see that day.
+- Forgot to log it? While you type, choose yesterday or another day.
+- The log is a diary by month, like Fairbairn's activity: the day, and what you cooked. It shows the latest month or two, and "earlier" brings up the ones before.
+- Typing a dish also tells you how often you've cooked it, and when you last did.
 - The log is saved in your private repository with your recipes.
 
 **What we're testing**
@@ -19,6 +20,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 **Known gaps**
 
 - A recipe can be logged once a day.
+- To take something off later, type the dish and choose its day. That doesn't work for a recipe you have deleted.
 - There's no place yet for notes, such as how it turned out.
 - Checked in a simulated phone only.
 
