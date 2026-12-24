@@ -313,12 +313,14 @@
   const EXAMPLES = { cooking: "onions 2, sliced&#10;tomatoes 400 g&#10;salt", percent: "flour 100&#10;milk 200&#10;salt 1&#10;eggs 3 pcs", parts: "flour 1&#10;milk 2&#10;eggs 3 pcs", weight: "flour 250 g&#10;milk 500 g&#10;eggs 3" };
   const HINTS = { percent: "A number on its own is a percentage. For things you count, write eggs 3 pcs.", parts: "A number on its own is a part. For things you count, write eggs 3 pcs." };
   const PROBLEMS = { "too much": "The flour percentages leave no room for the flour in grams.", "no weight": "Give the flour an amount.", mixed: "Give all the flour in parts. How many grams you used goes below." };
+  // A choice of several, ticked as on the page where a cookbook's recipes are chosen.
+  const tick = (key, name, on) => `<button type="button" class="tick" role="checkbox" aria-checked="${on}" data-${key}="${esc(name)}"><i aria-hidden="true"></i><span>${esc(name)}</span></button>`;
   // Under the ingredients while you type them: with baker's math what they come to, and what is still needed for it.
   function reading(d) {
     if (d.kind !== "baking" || !d.ingredients.trim()) return "";
     const w = Format.work(d), weighed = w.list.filter(l => ["g", "%", "part"].includes(l.unit));
-    const ask = w.problem === "no flour" || d.flours.length ? `<p class="label">which of these is flour?</p><div class="chips">${weighed.map(l => `<button type="button" data-flour="${esc(l.name)}" aria-pressed="${!!l.flour}">${esc(l.name)}</button>`).join("")}</div>`
-      : w.problem === "volume" ? `<p class="label">baker's math needs the flour by weight</p><div class="chips"><button type="button" data-weigh>count 1 dl as 60 g</button></div>`
+    const ask = w.problem === "no flour" || d.flours.length ? `<p class="label">which of these is flour?</p>${weighed.map(l => tick("flour", l.name, !!l.flour)).join("")}`
+      : w.problem === "volume" ? `<p class="label">baker's math needs the flour by weight</p><button type="button" class="plus" data-weigh>count 1 dl as 60 g</button>`
       : w.problem === "not 100" ? `<p class="message">The flours add up to ${Format.percent(w.shares)}. Together they should be 100%.</p>` : w.problem ? `<p class="message">${PROBLEMS[w.problem]}</p>` : "";
     return `<p class="label">comes to</p>${amounts(d.kind, w.list)}${ask}`;
   }
@@ -389,7 +391,7 @@
       const add = names => names.filter(n => missing[n]).map(n => `<button type="button" ${n === "photo" ? `id="add"` : `data-open="${n}"`}>${{ makes: "servings", books: "cookbook", from: "source", photo: x.photos.length ? "another photo" : "photo" }[n] || n}</button>`).join("");
       app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
         ${part("name", `<h1 class="title">${esc(x.name)}</h1>`, field("name", "name", "", x.name))}
-        <div class="meta">${facts}${part("books", esc(x.books.join(", ")), `<p class="label" id="in-books">cookbooks</p><div class="chips" id="shelves" role="group" aria-labelledby="in-books"></div>`)}
+        <div class="meta">${facts}${part("books", esc(x.books.join(", ")), `<p class="label" id="in-books">cookbooks</p><div id="shelves" role="group" aria-labelledby="in-books"></div>`)}
           ${past(id) ? editing ? `<section>${past(id)}</section>` : `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}
           ${part("from", from, field("from", "source <small>a link, or the book or magazine</small>", `autocapitalize="off" placeholder="https://youtube.com/…"`, x.from))}</div>${flour}
         ${part("ingredients", w.list.length ? `<h2>ingredients</h2><div id="amounts">${amounts(x.kind, w.list)}</div>` : "", `<label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="${Math.max(6, x.ingredients.split("\n").length + 1)}" autocapitalize="off" placeholder="${EXAMPLES[bake ? x.ratio : "cooking"]}">${esc(x.ingredients)}</textarea>
@@ -439,7 +441,7 @@
       if (!was) { editing = false; history.replaceState(null, "", to("recipe", id)); }
       again();
     }
-    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" data-book="${esc(b)}" aria-pressed="${d.books.includes(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ new cookbook</button>`; };
+    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => tick("book", b, d.books.includes(b))).join("") + `<button type="button" class="plus" data-newbook>+ new cookbook</button>`; };
     const nameBook = () => {
       $("[data-newbook]").outerHTML = `<input id="bookname" placeholder="name it" aria-label="name the new cookbook" autocapitalize="off" enterkeyhint="done">`;
       const field = $("#bookname"), add = () => {
@@ -506,7 +508,7 @@
         keep(); again(); return $(`[data-bakers="${bakers}"]`).focus({ preventScroll: true });
       }
       if (ratio && ratio !== d.ratio) { d.ingredients = Format.nameFirst(Format.reratio(d, ratio)); d.ratio = ratio; keep(); again(); return $(`[data-ratio="${ratio}"]`).focus({ preventScroll: true }); }
-      if (b.dataset.book) { const s = b.dataset.book, on = !d.books.includes(s); d.books = shelves.filter(x => x === s ? on : d.books.includes(x)); b.setAttribute("aria-pressed", on); return keep(); }
+      if (b.dataset.book) { const s = b.dataset.book, on = !d.books.includes(s); d.books = shelves.filter(x => x === s ? on : d.books.includes(x)); b.setAttribute("aria-checked", on); return keep(); }
       if ("newbook" in b.dataset) return nameBook();
       if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); return reread(); }
       if ("weigh" in b.dataset) { d.ingredients = Format.nameFirst(Format.weigh(d)); keep(); return again(); }

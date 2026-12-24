@@ -143,6 +143,9 @@ button.row { width: 100%; text-align: left; }
 .dish :is(input, textarea, label small) { font-weight: 300; }
 .dish :is(input, textarea):focus-visible { outline: 0; }   /* the only thing that isn't faded */
 .dish .open > :is(input, textarea) { width: calc(100% + 2rem); margin-inline: -1rem; }
+.dish .tick { font: 300 1.05rem/1.3 var(--text); }
+.dish .plus { display: block; margin: 0; font-size: 1.05rem; }
+#bookname { margin-top: .3rem; }
 .dish .tabs { margin: .3rem 0 0; font-size: .95rem; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .4rem; }
 .two input { margin-top: .3rem; font-variant-numeric: tabular-nums; }
@@ -171,10 +174,6 @@ label, .label { display: block; margin: 1.3rem 0 .4rem; font-weight: 500; }
 input:not([type=file], .vh), textarea { display: block; width: 100%; padding: .75rem 1rem; border-radius: 14px; background: var(--card); font-size: 1.05rem; }
 textarea { line-height: 1.6; resize: vertical; }
 ::placeholder { color: var(--soft); opacity: 1; }
-.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
-.chips button { min-height: 44px; padding: .4rem .9rem; border-radius: 12px; background: var(--card); font-weight: 500; }
-.chips input { width: 11rem; min-height: 44px; padding: .4rem .9rem; border-radius: 12px; font-size: 1rem; }
-.chips [aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .message { margin: 1rem 0; color: var(--accent); }
 .message:empty { margin: .6rem 0; }
 
