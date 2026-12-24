@@ -45,23 +45,37 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .later { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, var(--paper)); }
 .later b { color: var(--soft); }
 
-.whole { display: grid; place-items: center; }
-.fill { display: flex; justify-content: space-between; align-items: center; margin-top: 1.2rem; }
 .fill-in { margin-top: 1.2rem; }
-#quick a { text-decoration: underline; text-underline-offset: .25em; }
 
-/* Search and filters */
-.search { margin-top: 1.2rem; }
+/* The recipes: plain rows, so that only the names stand out */
 input[type=search] { -webkit-appearance: none; appearance: none; }
-.tabs { display: flex; flex-wrap: wrap; gap: .1rem .9rem; margin-top: .4rem; font-size: .95rem; }
-.tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; text-align: left; }
-.tabs button::after { content: ""; display: inline-block; width: .4em; height: .4em; margin: 0 .1em .2em .45em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.tabs [aria-expanded=true] { color: var(--ink); }
-.tabs [aria-expanded=true]::after { margin-bottom: -.05em; transform: rotate(225deg); }
-.tabs .on { color: var(--ink); font-weight: 600; }
-.choices { margin: .3rem 0 .4rem; }
+.goto { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; font-size: .9rem; }
+.goto span { overflow-wrap: anywhere; }
+.goto span:last-child { flex: none; color: var(--soft); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 1.15rem; margin-bottom: .3rem; }
+.tabs button { min-height: 44px; color: var(--soft); overflow-wrap: anywhere; }
+.tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
+#box { margin: .2rem 0 0; }
+#said { margin: 0; }
+#said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.count { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: .3rem; font-size: .9rem; color: var(--soft); }
+.count button { min-height: 44px; margin-left: 1.2rem; }
+#filter { color: var(--ink); }
+#filter::after { content: ""; display: inline-block; width: .4em; height: .4em; margin: 0 .1em .2em .5em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#filter[aria-expanded=true]::after { margin-bottom: -.05em; transform: rotate(225deg); }
+#filters:not(:empty) { margin-bottom: 1.4rem; }
+#filters .label { margin-top: .7rem; font-size: .9rem; }
 .chips .more { background: none; color: var(--soft); text-decoration: underline; text-underline-offset: .25em; }
+.rows { margin-top: .2rem; }
+.row { display: block; padding: .55rem 0; }
+.row b { display: block; font: 600 1.15rem/1.3 var(--title); overflow-wrap: anywhere; }
+.row small { display: block; margin-top: .1rem; }
+.unfilled b { color: var(--soft); font-weight: 500; }
+.new { margin-top: 1rem; }
+.new p { overflow-wrap: anywhere; }
+.new .two { margin-top: .5rem; }
 .under { margin-top: .5rem; }
+p.under { margin-bottom: .8rem; }
 .unsaid { margin-top: 1.2rem; }
 .unsaid a { display: inline-block; padding: .3rem 0; color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .about { margin-top: .3rem; color: var(--soft); }

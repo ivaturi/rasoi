@@ -1,6 +1,6 @@
 // The screens: home, the recipes, the ones to fill in, a recipe, logging or editing one, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.4.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.5.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -22,96 +22,89 @@
   // A part that has its place in the menu before what it does is decided.
   const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
-  // ---- Finding a recipe: a search and four filters. What was chosen stays until the app is closed. ----
+  // ---- The recipes, laid out like Fairbairn's library: the types as tabs, one box to search or add, and plain rows. ----
+  // What was chosen stays until the app is closed.
   const wanted = { text: "", ingredients: [], meals: [], time: 0, styles: [] };
-  let open = "", everything = false;   // the filter whose choices show, and whether all ingredients do
-  const FILTERS = [["ingredients", "ingredients"], ["meals", "type"], ["time", "time"], ["styles", "style"]];
-  const about = r => [makes(r, 1), ...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
+  let filtering = false, everything = false, cameFrom = "#recipes";   // whether the filters show, whether all ingredients do, and the list a recipe was opened from
+  const about = r => [...r.meals, r.time, ...Find.list(r.style)].filter(Boolean).join(", ");
+  const started = r => Store.draft(r.id) || r.from || r.steps || about(r);
+  const entry = (r, to) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : [r.kind === "baking" && "baking", about(r)].filter(Boolean).join(", ") || makes(r, 1))}</small></a></li>`;
+  const goTo = (href, text, action) => `<a class="goto" href="${href}"><span>${esc(text)}</span><span>${action} ›</span></a>`;
 
-  // ---- The recipes. A title and "cook" or "bake" is enough to add one; it is empty until it's filled in. ----
-  let title = "", cameFrom = "#recipes";   // what is typed in the title field, and the list a recipe was opened from
-  const card = (r, to) => `<li><a class="card${Format.empty(r) ? " later" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${r.kind === "baking" ? "baking, " : ""}${esc(Format.empty(r) ? (Store.draft(r.id) || r.from || r.steps || r.meals.length || r.time || r.style ? "started" : "empty") : about(r))}</small></a></li>`;
   function recipes() {
-    const draft = Store.draft("new");
     cameFrom = "#recipes";
-    app.innerHTML = `${top("")}<h1 class="title">recipes</h1>
-      <form id="quick" autocomplete="off"><label for="title">add a recipe</label><input id="title" placeholder="its title" enterkeyhint="done" value="${esc(title)}">
-        <div class="two"><button type="button" class="go" data-add="cooking">cook</button><button type="button" class="go" data-add="baking">bake</button></div>
-        <p class="message" role="alert"></p></form>
-      <a class="quiet whole" href="#new">${draft ? `carry on with ${esc(draft.name.trim() || "your recipe")}` : "write a whole recipe"}</a>
-      <div id="list"></div>`;
-    const field = $("#title"), say = html => { $("#quick .message").innerHTML = html; };
-    field.oninput = () => { title = field.value; say(""); };
-    $("#quick").onsubmit = e => { e.preventDefault(); say(title.trim() ? "Tap cook or bake to add it." : ""); };
-    $$("[data-add]").forEach(b => b.onclick = () => {
-      const name = Format.title(title), twin = name && Store.all().find(r => r.name.toLowerCase() === name);
-      // The field keeps the cursor, so that several can be added in a row.
+    app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
+      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search, or add a recipe" aria-label="search, or add a recipe" autocapitalize="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
+      <p class="message" id="said" role="alert"></p>
+      <div class="count"><span id="count" role="status"></span><span id="tools"></span></div><div id="filters"></div><div id="list"></div>`;
+    const field = $("#search"), say = html => { $("#said").innerHTML = html; };
+    field.oninput = () => { wanted.text = field.value; say(""); list(); };
+    $("#box").onsubmit = e => { e.preventDefault(); field.blur(); };
+    const add = kind => {
+      const name = Format.title(wanted.text);
+      // The box keeps the cursor, so that several can be added in a row.
       field.focus({ preventScroll: true });
-      if (!name) return say("Type its title first.");
-      if (twin) return say(`You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.`);
       let id;
-      try { id = Store.save("new", { name, kind: b.dataset.add, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] }); }
+      try { id = Store.save("new", { name, kind, ratio: "percent", flourUsed: 0, makes: "", ingredients: "", steps: "", meals: [], time: "", style: "", from: "", flours: [], photos: [] }); }
       catch (e) { return say("This browser is out of room, so it couldn't be added."); }
-      title = field.value = "";
-      say("");
+      wanted.text = field.value = "";
+      say(`<a href="${to("edit", id)}">fill in ${esc(name)} now</a>`);
       list();
       quietly();
       toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
-    });
+    };
+    const toggle = (f, v) => { wanted[f] = wanted[f].includes(v) ? wanted[f].filter(x => x !== v) : [...wanted[f], v]; };
+    for (const q of ["#above", "#tools", "#filters", "#list"]) $(q).onclick = e => {
+      const b = e.target.closest("button"), { type, add: kind, ingredients, time, styles } = b?.dataset || {};
+      if (!b) return;
+      if (kind) return add(kind);
+      if (type !== undefined) wanted.meals = type ? [type] : [];
+      else if (b.id === "filter") filtering = !filtering;
+      else if (b.id === "more") everything = true;
+      else if (b.id === "clear") { Object.assign(wanted, { ingredients: [], time: 0, styles: [] }); filtering = false; }
+      else if (time) wanted.time = wanted.time === Number(time) ? 0 : Number(time);
+      else if (ingredients) toggle("ingredients", ingredients);
+      else if (styles) toggle("styles", styles);
+      list();
+      const same = b.id ? "#" + b.id : Object.entries(b.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)[0];
+      ($(same) || $("#filter"))?.focus({ preventScroll: true });
+    };
     list();
   }
-  // Drawn on its own, so that a sync doesn't disturb the title being typed.
+  // Everything around the box is drawn on its own, so that neither typing nor a sync disturbs what is being typed.
   function list() {
-    const all = Store.all(), empty = all.filter(Format.empty).length, options = Find.options(all);
+    const all = Store.all(), empty = all.filter(Format.empty).length, options = Find.options(all), draft = Store.draft("new");
     // A choice that no recipe has any more would hide everything.
     wanted.ingredients = wanted.ingredients.filter(k => options.ingredients.some(o => o.key === k));
     for (const f of ["meals", "styles"]) wanted[f] = wanted[f].filter(x => options[f].includes(x));
-    $("#list").innerHTML = all.length ? `${empty ? `<a class="card fill" href="#empty"><b>to fill in</b><span>${empty} &nbsp;→</span></a>` : ""}
-      <input id="search" type="search" class="search" placeholder="search" aria-label="search recipes" autocomplete="off" autocapitalize="off" enterkeyhint="search" value="${esc(wanted.text)}">
-      <div id="filters"></div><div id="found" aria-live="polite"></div>`
-      : `<p class="lead">Your recipes gather here. Start with the titles you know by heart, and fill them in later.</p>`;
-    if (!all.length) return;
+    const [type = ""] = wanted.meals, tab = (value, name) => `<button type="button" data-type="${esc(value)}" aria-pressed="${type === value}">${esc(name)}</button>`;
+    $("#above").innerHTML = `${draft ? goTo("#new", draft.name.trim() || "your recipe", "carry on") : ""}${empty ? goTo("#empty", `${empty} to fill in`, "show") : ""}
+      ${options.meals.length ? `<div class="tabs" role="group" aria-label="type">${tab("", "all")}${options.meals.map(m => tab(m, m)).join("")}</div>` : ""}`;
 
-    const chip = (value, name, on) => `<button type="button" data-pick="${esc(value)}" aria-pressed="${on}">${esc(name)}</button>`;
-    const none = text => `<p class="hint">No recipe says its ${text} yet. Add it with “edit recipe”.</p>`;
-    const choices = {
-      ingredients: () => { const shown = options.ingredients.filter((o, i) => everything || i < 12 || wanted.ingredients.includes(o.key));
-        return shown.map(o => chip(o.key, o.name, wanted.ingredients.includes(o.key))).join("") + (shown.length < options.ingredients.length ? `<button type="button" class="more" id="more">all ${options.ingredients.length}</button>` : ""); },
-      meals: () => options.meals.map(m => chip(m, m, wanted.meals.includes(m))).join("") || none("type"),
-      time: () => all.some(r => r.time) ? Find.TIMES.map(t => chip(t, "up to " + Format.duration(t), wanted.time === t)).join("") : none("time"),
-      styles: () => options.styles.map(s => chip(s, s, wanted.styles.includes(s))).join("") || none("style")
-    };
-    const chosen = f => f === "time" ? (wanted.time ? ["up to " + Format.duration(wanted.time)] : []) : f === "ingredients" ? wanted.ingredients.map(k => options.ingredients.find(o => o.key === k).name) : wanted[f];
-    function filters() {
-      const at = document.activeElement?.dataset, focus = at?.pick !== undefined ? `[data-pick="${CSS.escape(at.pick)}"]` : at?.filter ? `[data-filter="${at.filter}"]` : "";
-      const any = FILTERS.some(([f]) => chosen(f).length);
-      $("#filters").innerHTML = `<div class="tabs">${FILTERS.map(([f, name]) => { const c = chosen(f); return `<button type="button" data-filter="${f}" aria-expanded="${open === f}" class="${c.length ? "on" : ""}">${esc(c.length > 1 ? `${name} (${c.length})` : c[0] || name)}</button>`; }).join("")}</div>
-        ${open ? `<div class="chips choices">${choices[open]()}</div>` : ""}${any ? `<button type="button" class="quiet" id="clear">clear filters</button>` : ""}`;
-      if (focus) $(focus)?.focus({ preventScroll: true });
-    }
-    function found() {
-      const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r)), asked = [["meals", "type"], ["time", "time"], ["styles", "style"]].filter(([f]) => chosen(f).length).map(x => x[1]).join(" or ");
-      $("#found").innerHTML = (found.length ? `<ul class="stack">${found.map(r => card(r, to("recipe", r.id))).join("")}</ul>` : `<p class="lead">No recipe fits.</p>`)
-        + (unsaid.length ? `<p class="hint unsaid">Left out, because they don't say their ${asked}: ${unsaid.map(r => `<a href="${to("edit", r.id)}">${esc(r.name)}</a>`).join(", ")}</p>` : "");
-    }
-    $("#search").oninput = e => { wanted.text = e.target.value; found(); };
-    $("#filters").onclick = e => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      if (b.dataset.filter) open = open === b.dataset.filter ? "" : b.dataset.filter;
-      else if (b.id === "more") everything = true;
-      else if (b.id === "clear") { Object.assign(wanted, { ingredients: [], meals: [], time: 0, styles: [] }); open = ""; }
-      else if (open === "time") wanted.time = wanted.time === Number(b.dataset.pick) ? 0 : Number(b.dataset.pick);
-      else { const v = b.dataset.pick; wanted[open] = wanted[open].includes(v) ? wanted[open].filter(x => x !== v) : [...wanted[open], v]; }
-      filters(); found();
-    };
-    filters(); found();
+    const chosen = wanted.ingredients.length + wanted.styles.length + (wanted.time ? 1 : 0), chip = (f, value, name, on) => `<button type="button" data-${f}="${esc(value)}" aria-pressed="${on}">${esc(name)}</button>`;
+    const group = (name, chips) => chips ? `<p class="label">${name}</p><div class="chips" role="group" aria-label="${name}">${chips}</div>` : "";
+    const { found, unsaid: silent } = Find.search(all, wanted), unsaid = silent.filter(r => !Format.empty(r));
+    const canFilter = options.ingredients.length || options.styles.length || all.some(r => r.time);
+    $("#count").textContent = !all.length ? "" : found.length < all.length ? `${found.length} of ${all.length}` : all.length === 1 ? "1 recipe" : `${all.length} recipes`;
+    $("#tools").innerHTML = canFilter ? `${chosen ? `<button type="button" id="clear">clear</button>` : ""}<button type="button" id="filter" aria-expanded="${filtering}">${chosen ? `filter (${chosen})` : "filter"}</button>` : "";
+    const shown = options.ingredients.filter((o, i) => everything || i < 8 || wanted.ingredients.includes(o.key));
+    $("#filters").innerHTML = filtering && canFilter ? group("ingredients", shown.map(o => chip("ingredients", o.key, o.name, wanted.ingredients.includes(o.key))).join("") + (shown.length < options.ingredients.length ? `<button type="button" class="more" id="more">all ${options.ingredients.length}</button>` : ""))
+      + group("time", all.some(r => r.time) ? Find.TIMES.map(t => chip("time", t, "up to " + Format.duration(t), wanted.time === t)).join("") : "")
+      + group("style", options.styles.map(s => chip("styles", s, s, wanted.styles.includes(s))).join("")) : "";
+
+    const name = Format.title(wanted.text), twin = name && all.find(r => r.name.toLowerCase() === name);
+    const asked = [type && "type", wanted.time && "time", wanted.styles.length && "style"].filter(Boolean).join(" or ");
+    $("#list").innerHTML = (found.length ? `<ul class="rows">${found.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : "")
+      + (!name ? "" : twin ? (found.includes(twin) ? "" : `<p class="hint unsaid">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
+        : `<div class="new"><p>add “${esc(name)}”</p><div class="two"><button type="button" class="add" data-add="cooking">cook</button><button type="button" class="add" data-add="baking">bake</button></div></div>`)
+      + (unsaid.length ? `<p class="hint unsaid">Left out, because they don't say their ${asked}: ${unsaid.map(r => `<a href="${to("edit", r.id)}">${esc(r.name)}</a>`).join(", ")}</p>` : "")
+      + (all.length ? (found.length || name || unsaid.length ? "" : `<p class="lead">No recipe fits.</p>`) : name ? "" : `<p class="lead">Your recipes gather here. Type the title of one you know by heart, and fill it in later.</p>`);
   }
   function toFill() {
     const all = Store.all().filter(Format.empty);
     cameFrom = "#empty";
     app.innerHTML = `${top("", "#recipes")}<h1 class="title">to fill in</h1>
-      ${all.length ? `<p>${all.length === 1 ? "This recipe has" : "These recipes have"} no ingredients yet. Tap one to fill it in.</p><ul class="stack">${all.map(r => card(r, to("edit", r.id))).join("")}</ul>`
+      ${all.length ? `<p class="under">${all.length === 1 ? "This recipe has" : "These recipes have"} no ingredients yet. Tap one to fill it in.</p><ul class="rows">${all.map(r => entry(r, to("edit", r.id))).join("")}</ul>`
         : `<p class="lead">Nothing to fill in. A recipe you add by its title waits here.</p>`}`;
   }
 
@@ -391,7 +384,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes") { if (document.activeElement?.id !== "search") list(); } else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes") list(); else if (/^#?(home|empty)?$/.test(location.hash)) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

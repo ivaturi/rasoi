@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.5.0 · Calmer recipes (2026-12-24)
+
+**What's new for you**
+
+- The recipes page is laid out like Fairbairn's library: plain rows instead of boxes, and only the names stand out.
+- One box searches and adds. Type a title; if it isn't there yet, tap cook or bake below to add it.
+- The types are tabs at the top: one tap shows only the breakfasts, for example.
+- Ingredients, time and style wait behind "filter".
+
+**What we're testing**
+
+- Do you find and add a recipe without having to think about where to tap?
+
+**Known gaps**
+
+- To write a whole recipe at once, add its title first, then tap "fill in now".
+- You can choose one type at a time.
+- Checked in a simulated phone only.
+
 ## 0.4.1 · One meal (2026-12-24)
 
 **What's new for you**
