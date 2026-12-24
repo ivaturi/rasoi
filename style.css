@@ -23,12 +23,23 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: .9rem; color: var(--soft); }
 .top a { padding: .7rem 0 .7rem 1rem; }
-.home-top { display: flex; gap: .4rem; margin-bottom: 3rem; }
-.home-top div { flex: 1; }
-.home-top h1 { font-size: 2.2rem; color: var(--name); }
-.home-top p { margin-top: .2rem; font-size: .9rem; color: var(--soft); }
-.home-top :is(a, button) { display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
-.home-top svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Home, with the same places, sizes and weights as in Agora, Flux and Circuits */
+.home-top { justify-content: flex-end; }
+#mode { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.6rem; color: var(--soft); }
+#mode svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#app:has(> .home) { display: flex; flex-direction: column; padding-inline: 1.75rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-weight: 300; }
+.home { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 1rem 0; font-size: .95rem; color: var(--soft); }
+.home h1 { font-size: 1.9rem; letter-spacing: -.03em; color: var(--name); }
+.home h1 small { margin-left: .3rem; font: 300 1.05rem var(--text); letter-spacing: 0; }
+.home h1 + p { margin-top: .4rem; }
+.start { display: block; margin-top: 3.2rem; }
+.start small { font-size: .95rem; font-weight: 300; overflow-wrap: anywhere; }
+.start b { display: block; margin: .1rem 0 .3rem; font: 600 clamp(2.6rem, 13.5vw, 3.2rem)/1.15 var(--title); letter-spacing: -.03em; color: var(--ink); }
+.start span { font-size: 1rem; }
+.also { display: flex; align-items: center; min-height: 44px; margin-top: .8rem; }
+.foot { display: flex; justify-content: space-between; font-size: .95rem; color: var(--soft); }
+.foot span { display: flex; gap: 1.75rem; }
+.foot a { display: flex; align-items: center; min-height: 44px; }
 [data-mode=dark] #mode circle { fill: currentColor; }
 .title { margin: .2rem 0 .8rem; font-size: 2rem; }
 
@@ -38,12 +49,6 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .add { width: 100%; min-height: 50px; border-radius: 14px; background: var(--card); font-weight: 500; }
 .lead { margin-top: 2rem; font-size: 1.1rem; color: var(--soft); text-wrap: balance; }
 .trouble { display: block; margin-bottom: 1rem; padding: .7rem 0; color: var(--accent); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
-
-/* The menu: only type, like the other apps */
-.part { display: block; padding: .9rem 0; }
-.part b { display: block; font: 600 1.6rem/1.25 var(--title); }
-.part small { display: block; margin-top: .15rem; overflow-wrap: anywhere; }
-.later b { font-weight: 500; color: var(--soft); }
 
 .fill-in { margin-top: 1.2rem; }
 

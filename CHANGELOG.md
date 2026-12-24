@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.8.3 · Home like the others (2026-12-24)
+
+**What's new for you**
+
+- Home is laid out like your other apps: the cooking log in large, your recipes under it, and planner, shopping and settings in small words at the bottom.
+
+**What we're testing**
+
+- Does Rasoi now feel like one of the family?
+
+**Known gaps**
+
+- Checked in a simulated phone only.
+
 ## 0.8.2 · A shorter recipe form (2026-12-24)
 
 **What's new for you**
