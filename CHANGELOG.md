@@ -2,6 +2,17 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.16.1 · Room at the top of a recipe (2026-12-25)
+
+**What's new for you**
+
+- A recipe opened from a cookbook with a long name no longer has the pen and "edit" under Rasoi's name on a phone. The long name is cut short instead.
+- The pen and "edit" are back at the right, beside Rasoi's name, instead of in the middle.
+
+**Known gaps**
+
+- Checked in a simulated phone and iPad only.
+
 ## 0.16.0 · The name on every screen (2026-12-25)
 
 **What's new for you**

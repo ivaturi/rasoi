@@ -31,8 +31,6 @@ small { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
 .top > a:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* a recipe or a cookbook with a long name */
 /* The sun, last in every header. What stands before it stays beside it, at the right. */
 .top > :first-child:not(#mode, .app-mark) { margin-right: auto; }
-.top > :is(a, button):first-child:has(+ span) { flex: none; margin-right: 0; }
-.top > :is(a, button):first-child + span { margin-right: auto; }
 .top > span { line-height: 1.25; }
 /* The small icon and name, which go home; the gear beside the large name on the home screen, out of the flow so that the name stays where it is; the title of a page. */
 .top .app-mark.app-mark { display: flex; flex: none; align-items: center; gap: .4rem; min-height: 44px; margin: 0 0 0 auto; padding: 0 0 0 .6rem; font: 600 1rem/1 var(--title, inherit); letter-spacing: -.02em; text-transform: none; color: var(--ink); }
@@ -137,7 +135,7 @@ button.row { width: 100%; text-align: left; }
 .dish { --size-title: 2.125rem; --size-read: 1rem; --size-note: .8125rem; }
 .dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
 .dish .top button:not(#mode) { min-height: 44px; padding: .7rem .4rem; }
-.dish .top .acts { display: flex; }
+.dish .top .acts { display: flex; flex: none; }   /* a long name of a cookbook gives way to it */
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
 .dish .title { margin: 1rem 0 .4rem; line-height: 1.1; }
