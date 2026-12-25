@@ -199,9 +199,12 @@
     picker({ title: "choose recipes", from: esc(name), back: to("book", name), chosen: () => bookOf(name).ids, set: (r, on) => Store.shelve(name, r.id, r.name, on) });
   }
   // add: what to do with a title that is new. Without it, only what you have can be ticked.
-  function picker({ title, from, back, chosen, set, add }) {
-    app.innerHTML = `${top(from, back)}<h1 class="title">${esc(title)}</h1>
-      <form id="box" autocomplete="off"><input id="pick" type="search" placeholder="${add ? "search, or add a dish" : "search your recipes"}" aria-label="${add ? "search your recipes, or add a dish" : "search your recipes"}" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
+  function picker({ title, from, back, ...how }) {
+    app.innerHTML = `${top(from, back)}<h1 class="title">${esc(title)}</h1><div id="picking"></div>`;
+    picking($("#picking"), how);
+  }
+  function picking(at, { chosen, set, add }) {
+    at.innerHTML = `<form id="box" autocomplete="off"><input id="pick" type="search" placeholder="${add ? "search, or add a dish" : "search your recipes"}" aria-label="${add ? "search your recipes, or add a dish" : "search your recipes"}" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
       <p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
     const field = $("#pick"), full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
     const show = () => {
@@ -244,50 +247,104 @@
     plusNamed("occasion", name => { Store.plan(name); return to("pick", name); });
   }
 
-  let landing = "";   // the meal that was just chosen for, to come back to its place in the week
+  // A week is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in.
+  // On an iPad held sideways, or a computer, the shopping list stands beside the plan, and gives way to the recipes for one meal while a day is open.
+  const roomy = matchMedia("(min-width: 60rem) and (orientation: landscape)");   // the same as in style.css
+  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the week are for
+  let weekly = null;   // draws the open plan again, and nothing you may be typing in
   function plan(name) {
-    const monday = Plan.monday(name), known = Store.plans().some(p => p.name === name);
-    if (!monday && !known) return location.replace("#planner");
+    const monday = Plan.monday(name);
+    if (!monday && !Store.plans().some(p => p.name === name)) return location.replace("#planner");
     cameFrom = shopFrom = to("plan", name);
-    const p = planOf(name), left = needs(p).items.filter(i => !i.got).length;
-    const dish = d => `<li><button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>${Store.get(d.id) ? `<a href="${to("recipe", d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}</li>`;
-    const dishes = list => `<ul class="planned">${list.map(dish).join("")}</ul>`;
-    const shop = p.dishes.length ? `<a class="goto" href="${to("shop", name)}"><span>shopping list</span><span>${left ? left + " to buy" : "all bought"} ›</span></a>` : "";
-    const slot = (day, meal) => { const at = `${day} ${meal}`, list = p.dishes.filter(d => d.slot === at), href = to("pick", `${name}\t${at}`); return `<div class="slot" data-at="${at}"><a href="${href}" tabindex="-1" aria-hidden="true">${meal}</a>${dishes(list)}<a href="${href}" aria-label="choose ${at}">+</a></div>`; };
-    app.innerHTML = monday ? `${top("meal planner", "#planner")}<h1 class="title">${esc(planName(name))}</h1>${shop}
-        ${Format.DAYS.map(day => `<section class="day"><h2>${day} <small>${short(Plan.dayOf(name, day))}</small></h2>${Format.MEALS.map(meal => slot(day, meal)).join("")}</section>`).join("")}`
-      : `${top("meal planner", "#planner")}${named(name, "occasion")}${shop}${p.dishes.length ? dishes(p.dishes) : ""}<a class="plus" href="${to("pick", name)}">+ choose dishes</a>`;
+    if (opened.plan !== name) Object.assign(opened, { plan: name, day: "", meal: "" });
+    app.innerHTML = `${top("meal planner", "#planner")}<div class="beside"><div>${monday ? `<h1 class="title">${esc(planName(name))}</h1>` : named(name, "occasion")}<div id="plan"></div></div><div id="side"></div></div>`;
     if (!monday) manage(name, { list: "plans", what: "occasion", screen: "plan", taken: next => Store.plans().some(p => p.name === next), home: "#planner" });
-    if (landing) { $(`[data-at="${landing}"]`)?.scrollIntoView({ block: "center" }); landing = ""; }
-    // A tick says it's made, and puts it in the cooking log: for the day it was planned, or today when that day is still to come.
+
+    const tick = d => `<button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-made data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>`;
+    const dish = (d, after = "") => `<li>${tick(d)}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${after}</li>`;
+    const place = slot => to("pick", `${name}\t${slot}`);
+    function dayRow(p, day) {
+      const list = p.dishes.filter(d => d.slot.startsWith(day)), open = opened.day === day, date = Plan.dayOf(name, day);
+      const meal = m => {
+        const slot = `${day} ${m}`, mine = list.filter(d => d.slot === slot), on = roomy.matches && opened.meal === m;
+        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${slot}">×</button>`)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${slot}">+ ${mine.length ? "another dish" : "choose a dish"}</a></div>`;
+      };
+      const said = list.map((d, n) => { const m = d.slot.split(" ")[1]; return dish(d, `<small>${n && list[n - 1].slot === d.slot ? "" : m}</small>`); }).join("");
+      return `<section class="day${open ? " opened" : ""}${date === dayOf() ? " today" : ""}" data-at="${day}"><button type="button" class="which-day" data-day="${day}" aria-expanded="${open}"><b>${open ? day : day.slice(0, 3)}</b><small>${date === dayOf() ? "today" : open ? short(date) : Number(date.slice(8))}</small></button>
+        ${open ? "" : `<ul class="planned">${said}</ul>`}<button type="button" class="fill" data-day="${day}" aria-label="${open ? `close ${day}` : `plan ${day}`}">${open ? "done" : "+"}</button>${open ? `<div class="meals">${Format.MEALS.map(meal).join("")}</div>` : ""}</section>`;
+    }
+    const draw = () => {
+      const p = planOf(name), left = needs(p).items.filter(i => !i.got).length;
+      const shop = p.dishes.length ? `<a class="goto" href="${to("shop", name)}"><span>shopping list</span><span>${left ? left + " to buy" : "all bought"} ›</span></a>` : "";
+      $("#plan").innerHTML = shop + (monday ? `<div class="week">${Format.DAYS.map(day => dayRow(p, day)).join("")}</div>`
+        : `${p.dishes.length ? `<ul class="planned">${p.dishes.map(d => dish(d)).join("")}</ul>` : ""}<a class="plus" href="${to("pick", name)}">+ choose dishes</a>`);
+    };
+    // What stands beside the plan, when there is room.
+    function aside() {
+      const at = $("#side");
+      if (!roomy.matches) { at.innerHTML = ""; return; }
+      if (!opened.day) { at.innerHTML = `<h2>shopping list</h2><div id="list"></div>`; return listing($("#list"), name); }
+      const slot = `${opened.day} ${opened.meal}`;
+      at.innerHTML = `<h2>${slot}</h2><div id="picking"></div>`;
+      picking($("#picking"), choosing(name, slot, draw));
+    }
+    weekly = () => { draw(); if ($("#left")) stock(name); };
+    draw();
+    aside();
+    roomy.onchange = () => { if ($("#plan")) { draw(); aside(); } };
+    if (opened.day) $(`[data-at="${opened.day}"]`)?.scrollIntoView({ block: "nearest" });
+
     app.onclick = e => {
-      const b = e.target.closest(".planned .tick");
+      const b = e.target.closest("#plan button, #plan .choose");
       if (!b) return;
-      const find = () => planOf(name).dishes.find(d => d.slot === b.dataset.slot && d.id === b.dataset.id), d = find(), on = !d.done.length;
-      const day = on ? [monday ? Plan.dayOf(name, d.slot) : dayOf(), dayOf()].sort()[0] : d.done[0], again = () => { const y = scrollY; route(); scrollTo(0, y); };
+      const { day, meal, slot, id } = b.dataset, refocus = q => $(q)?.focus({ preventScroll: true });
+      if (day) {
+        const open = opened.day !== day, free = open && Format.MEALS.find(m => !planOf(name).dishes.some(d => d.slot === `${day} ${m}`));
+        Object.assign(opened, { day: open ? day : "", meal: open ? free || "dinner" : "" });
+        draw(); aside();
+        refocus(`.${b.classList[0]}[data-day="${day}"]`);
+        // The day before closed above it, so it may have moved out of sight.
+        const top = $(`[data-at="${day}"]`).getBoundingClientRect().top;
+        if (open && top < 0) scrollTo(0, scrollY + top - 10);
+        return;
+      }
+      // With the recipes beside it there is no page to go to.
+      if (meal) { opened.meal = meal; if (roomy.matches) { e.preventDefault(); draw(); aside(); refocus(`[data-meal="${meal}"]`); } return; }
+      const find = () => planOf(name).dishes.find(d => d.slot === slot && d.id === id), d = find(), full = () => toast("This browser is out of room, so it couldn't be changed.", null, () => {});
+      if (!d) return;
+      const again = () => { if ($("#plan") && location.hash === to("plan", name)) { weekly(); if ($("#picking")) aside(); } else route(); soon(); };
+      if ("off" in b.dataset) {
+        let undo;
+        try { undo = Store.plan(name, slot, id, d.name, false); } catch (err) { return full(); }
+        again();
+        return toast(`${called(d)} taken out`, () => { undo(); again(); }, () => {});
+      }
+      // A tick says it's made, and puts it in the cooking log: for the day it was planned, or today when that day is still to come.
+      const on = !d.done.length, when = on ? [monday ? Plan.dayOf(name, d.slot) : dayOf(), dayOf()].sort()[0] : d.done[0];
       let logged;
-      try { logged = Store.made(name, d, day, on); } catch (err) { return toast("This browser is out of room, so it couldn't be ticked.", null, () => {}); }
+      try { logged = Store.made(name, d, when, on); } catch (err) { return full(); }
       again();
-      $(`.tick[data-slot="${b.dataset.slot}"][data-id="${CSS.escape(b.dataset.id)}"]`)?.focus({ preventScroll: true });
-      soon();
-      if (logged) toast(on ? `${called(d)} logged for ${dayName(day)}` : `${called(d)} taken off ${dayName(day)}`, () => { const now = find(); if (now) Store.made(name, now, day, !on); again(); soon(); }, () => {});
+      refocus(`.tick[data-slot="${slot}"][data-id="${CSS.escape(id)}"]`);
+      if (logged) toast(on ? `${called(d)} logged for ${dayName(when)}` : `${called(d)} taken off ${dayName(when)}`, () => { const now = find(); if (now) Store.made(name, now, when, !on); again(); }, () => {});
     };
   }
-  // Choosing the dishes of an occasion, or of one meal. One tap is enough for a meal, so it goes straight back to the week.
+  // Choosing the dishes of an occasion, or of one meal. `then` runs after each change.
+  function choosing(name, slot, then) {
+    const set = (r, on) => { Store.plan(name, slot, r.id, r.name, on); then(on); };
+    const add = title => {
+      const id = addTitle(title);
+      set({ id, name: title }, true);
+      toast(`${title} added`, () => { Store.plan(name, slot, id, title, false); if (Store.get(id)) Store.remove(id); route(); quietly(); }, () => {});
+    };
+    return { set, add, chosen: () => planOf(name).dishes.filter(d => d.slot === slot).map(d => d.id) };
+  }
+  // On a page of its own. One tap is enough for a meal, so it goes straight back to the week.
   function pick(at) {
     const [name, slot = ""] = at.split("\t"), back = to("plan", name);
     if (!Plan.monday(name) && !Store.plans().some(p => p.name === name)) return location.replace("#planner");
-    landing = slot;
+    if (slot) { const [day, meal] = slot.split(" "); Object.assign(opened, { plan: name, day, meal }); }
     unsent = true;
-    const set = (r, on) => { Store.plan(name, slot, r.id, r.name, on); if (on && slot) location.replace(back); };
-    picker({
-      title: slot || "choose dishes", from: esc(planName(name)), back, set, chosen: () => planOf(name).dishes.filter(d => d.slot === slot).map(d => d.id),
-      add(title) {
-        const id = addTitle(title);
-        set({ id, name: title }, true);
-        toast(`${title} added`, () => { Store.plan(name, slot, id, title, false); if (Store.get(id)) Store.remove(id); route(); quietly(); }, () => {});
-      }
-    });
+    picker({ title: slot || "choose dishes", from: esc(planName(name)), back, ...choosing(name, slot, on => { if (on && slot) location.replace(back); }) });
   }
 
   // ---- The shopping list of a plan: what its dishes need together, without those already made. ----
@@ -307,7 +364,11 @@
   function shop(name, back = shopFrom) {
     if (!planOf(name).dishes.length) return location.replace("#shopping");
     cameFrom = location.hash;
-    app.innerHTML = `${back ? top(back === "#shopping" ? "shopping list" : esc(planName(name)), back) : top()}<h1 class="title">shopping list</h1><p class="count between"><span id="left" role="status"></span></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul><div id="unknown"></div>`;
+    app.innerHTML = `${back ? top(back === "#shopping" ? "shopping list" : esc(planName(name)), back) : top()}<h1 class="title">shopping list</h1><div id="list"></div>`;
+    listing($("#list"), name);
+  }
+  function listing(at, name) {
+    at.innerHTML = `<p class="count between"><span id="left" role="status"></span></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul><div id="unknown"></div>`;
     listOf = name;
     under = null;
     stock(name);
@@ -316,7 +377,7 @@
       if (!b) return;
       const on = b.getAttribute("aria-checked") !== "true";
       try { Store.buy(name, b.dataset, on); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be ticked."; return; }
-      stock(name);
+      if ($("#plan")) weekly(); else stock(name);
       [...$$("#ticks button")].find(x => x.dataset.key === b.dataset.key)?.focus({ preventScroll: true });
       soon();
     };
@@ -324,7 +385,7 @@
   function stock(name) {
     const { items, unknown } = needs(planOf(name)), left = items.filter(i => !i.got).length;
     under ||= new Set(items.filter(i => i.got).map(i => i.key));
-    $("#left").textContent = `${planName(name)}, ${left ? left + " to buy" : items.length ? "that's everything" : "nothing to buy"}`;
+    $("#left").textContent = `${$("#plan") ? "" : planName(name) + ", "}${left ? left + " to buy" : items.length ? "that's everything" : "nothing to buy yet"}`;
     $("#ticks").innerHTML = [...items].sort((a, b) => under.has(a.key) - under.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}" data-need="${esc(i.need)}"><i aria-hidden="true"></i><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></button></li>`).join("");
     // A dish that was only added by its title can't say what it needs.
     $("#unknown").innerHTML = unknown.length ? `<h2>no ingredients yet</h2><ul class="rows">${unknown.map(d => { const r = Store.get(d.id); return `<li>${r ? `<a class="row" href="${to("edit", d.id)}"><b>${esc(r.name)}</b><small>fill in</small></a>` : `<div class="row"><b>${esc(d.name)}</b><small>its recipe was deleted</small></div>`}</li>`; }).join("")}</ul>` : "";
@@ -866,7 +927,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#left")) stock(listOf); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

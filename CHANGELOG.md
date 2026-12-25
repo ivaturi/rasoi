@@ -6,7 +6,9 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **What's new for you**
 
-- The meal planner. Plan next week, Monday to Saturday, with breakfast, lunch and dinner, or name an occasion and choose its dishes.
+- The meal planner. Next week, Monday to Saturday, is a list of days with their dishes. Tap a day to fill in its breakfast, lunch and dinner.
+- Or name an occasion and choose its dishes.
+- On an iPad held sideways, the shopping list is beside the plan, and your recipes are there while you fill in a day.
 - A dish you don't have yet can be added by its title.
 - Each plan has its shopping list, added up from the ingredients of its dishes. Tick things off as you buy them.
 - Tick a dish when it's made, and it goes in the cooking log.
