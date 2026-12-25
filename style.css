@@ -214,7 +214,7 @@ button.row { width: 100%; text-align: left; }
 .editing { padding-bottom: 4rem; }
 .editing :is(input:not([type=file]), textarea) { padding: .45rem 0; border-radius: 0; background: none; font-size: var(--size-read); }   /* any smaller, and an iPhone zooms in */
 .editing input.title:not([type=file]) { padding: 0; font: 600 var(--size-title)/1.2 var(--title); }
-.dish.editing h2 { margin-bottom: .2rem; }
+.dish.editing h2 { margin: 1.7rem 0 .2rem; }
 .editing textarea { min-height: 6rem; overflow: hidden; resize: none; line-height: 1.75; }
 .editing .tabs button { min-height: 40px; }
 #photos { margin-top: .2rem; }

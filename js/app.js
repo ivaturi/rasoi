@@ -744,8 +744,8 @@
           ${field("makes", "servings", `placeholder="servings"`, d.makes)}
           ${field("time", "cooking time in minutes", `inputmode="numeric" placeholder="time in minutes"`, Format.duration(Format.minutes(d.time)) || d.time)}
           ${field("from", "source", `placeholder="source, a link or a book"`, d.from)}
-          <div id="shelves" class="tabs" role="group" aria-label="cookbooks"></div>
           <div id="photos"></div><input type="file" id="file" accept="image/*" multiple hidden>
+          <h2>cookbooks</h2><div id="shelves" class="tabs" role="group" aria-label="cookbooks"></div>
           <button type="button" id="away">delete recipe</button>
         </div></div>
         <div class="bar"><p class="message" id="message" role="alert"></p><button type="button" id="done">done</button></div></div>`;
@@ -852,7 +852,7 @@
       draw();
       scrollTo(0, 0);
     }
-    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" role="checkbox" aria-checked="${d.books.includes(b)}" data-book="${esc(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ ${shelves.length ? "new" : "cookbook"}</button>`; };
+    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" role="checkbox" aria-checked="${d.books.includes(b)}" data-book="${esc(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ new</button>`; };
     const nameBook = () => {
       $("[data-newbook]").outerHTML = `<input id="bookname" placeholder="name it" aria-label="name the new cookbook" autocapitalize="off" enterkeyhint="done">`;
       const field = $("#bookname"), add = () => {
