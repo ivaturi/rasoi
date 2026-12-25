@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -256,8 +256,10 @@
   // ---- The meal planner: next week, Monday to Saturday, or the days you pick. ----
   const LIST = "list: ", isList = name => name.startsWith(LIST);   // a shopping list of your own, without dishes
   const blank = name => ({ name, dishes: [], own: [], bought: {} }), isPlan = name => Store.plans().some(p => p.name === name), planOf = name => Store.plans().find(p => p.name === name) || blank(name);
+  // The plans for the same days. The one without a name comes first, since that is the one still being set up.
+  const sameDays = ({ from, to }) => Store.plans().filter(p => { const r = Plan.range(p.name); return r && r.from === from && r.to === to; }).sort((a, b) => !!Plan.range(a.name).called - !!Plan.range(b.name).called);
   // This week (0) or next week (1), also when it has a name of its own.
-  const weekOf = ahead => { const { from } = Plan.range(Plan.week(dayOf(), ahead)); return Store.plans().find(p => { const r = Plan.range(p.name); return r?.week && r.from === from; }) || blank(Plan.week(dayOf(), ahead)); };
+  const weekOf = ahead => { const name = Plan.week(dayOf(), ahead); return sameDays(Plan.range(name))[0] || blank(name); };
   const inWords = (day, how) => new Date(day + "T12:00").toLocaleDateString("en-GB", how).toLowerCase();
   const short = day => inWords(day, { day: "numeric", month: "short" }), weekday = day => inWords(day, { weekday: "long" });
   const span = (from, to) => to <= from ? short(from) : `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : short(from)} to ${short(to)}`;
@@ -279,7 +281,7 @@
     app.innerHTML = `${top()}<h1 class="title">meal planner</h1><ul class="rows shelves">${all.map(row).join("")}${undated().map(p => line(to("plan", p.name), p.name, "pick its days")).join("")}</ul><div id="newplan"></div>`;
     plusDays();
   }
-  // The line that makes a plan for other days. The same days again open the plan you have.
+  // The line that makes a plan for other days. The same days again open the plan you have, or start another one if it has a name.
   function plusDays() {
     const at = $("#newplan");
     at.innerHTML = `<button type="button" class="plus">+ plan other days</button>`;
@@ -291,8 +293,8 @@
       say();
       $("#never").onclick = plusDays;
       go.onclick = () => {
-        const have = Store.plans().find(p => { const r = Plan.range(p.name); return r && r.from === days.from && r.to === days.to; }), name = have?.name || Plan.heading(days.from, days.to);
-        try { if (!have) Store.plan(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
+        const name = Plan.heading(days.from, days.to);
+        try { if (!isPlan(name)) Store.plan(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
         soon();
         location.hash = to("plan", name);
       };

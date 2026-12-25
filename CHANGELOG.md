@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.20.1 · Several plans for the same days (2026-12-25)
+
+**What's new for you**
+
+- The same days can have more than one plan. Name the first with "edit", then pick its days again under "+ plan other days", and a new plan opens.
+
+**What we're testing**
+
+- Is a plan with a name enough to keep separate menus for one week apart?
+
+**Known gaps**
+
+- A plan without a name opens again when you pick its days, so name it before you start another.
+
 ## 0.20.0 · New recipes in a cookbook (2026-12-25)
 
 **What's new for you**
