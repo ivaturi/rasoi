@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.3";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.4";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -732,6 +732,8 @@
   }
   document.addEventListener("click", awake);
   document.addEventListener("visibilitychange", awake);
+  // A screen that is drawn again gives the focus back to what was tapped, and Safari then outlines it. So the outline is only for when a key was used last.
+  for (const [event, tapped] of [["pointerdown", true], ["keydown", false]]) addEventListener(event, () => document.documentElement.classList.toggle("tapped", tapped), true);
   addEventListener("hashchange", route);
   route();
 

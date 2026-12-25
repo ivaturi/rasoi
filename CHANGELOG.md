@@ -2,6 +2,16 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.16.4 · No box around the pen (2026-12-25)
+
+**What's new for you**
+
+- Tapping the pen, or any other button, no longer leaves an orange box around it. With a keyboard, the box still shows where you are.
+
+**Known gaps**
+
+- Checked in a simulated phone and iPad only.
+
 ## 0.16.3 · Only the recipe on the card (2026-12-25)
 
 **What's new for you**
