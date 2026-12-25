@@ -1,12 +1,35 @@
-// The weeks of the meal planner, and the shopping list that a plan comes to.
+// The days of a meal plan, and the shopping list that a plan comes to.
 const Plan = (() => {
   const at = day => new Date(day + "T12:00");
   const iso = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
   const plus = (day, n) => { const d = at(day); d.setDate(d.getDate() + n); return iso(d); };
   // A week is planned under its Monday, as "week of 2026-12-28". Sunday belongs to the week before it.
   const week = (today, ahead = 0) => "week of " + plus(today, -((at(today).getDay() + 6) % 7) + 7 * ahead);
-  const monday = plan => (plan.match(/^week of (\d{4}-\d\d-\d\d)$/) || [])[1];
-  const dayOf = (plan, slot) => plus(monday(plan), Format.DAYS.indexOf(slot.split(" ")[0]));
+  // The days a plan is for, which its heading says, with the name you gave it: "week of 2026-12-28", "2026-12-31: new year's eve", "2027-02-01 to 2027-02-05". Null for a list, or a plan without dates.
+  function range(plan) {
+    const [, monday, called = ""] = plan.match(/^week of (\d{4}-\d\d-\d\d)(?:: (.+))?$/) || [];
+    if (monday) return { from: monday, to: plus(monday, 5), called, week: true };
+    const [, from, to = from, name = ""] = plan.match(/^(\d{4}-\d\d-\d\d)(?: to (\d{4}-\d\d-\d\d))?(?:: (.+))?$/) || [];
+    return from ? { from, to: to < from ? from : to, called: name, week: false } : null;
+  }
+  // The heading for these days. Monday to Saturday is a week, however it was chosen.
+  const heading = (from, to, called = "") => (at(from).getDay() === 1 && to === plus(from, 5) ? `week of ${from}` : to > from ? `${from} to ${to}` : from) + (called && `: ${called}`);
+  // Each day of a plan, with what its meals start with in the file: "monday" in a week, the date in other plans.
+  function days(plan) {
+    const r = range(plan), all = [];
+    if (r) for (let date = r.from; date <= r.to; date = plus(date, 1)) all.push({ date, day: r.week ? Format.DAYS[all.length] : date });
+    return all;
+  }
+  const dayOf = (plan, slot) => days(plan).find(d => d.day === slot.split(" ")[0])?.date || range(plan).from;
+  // Where a meal goes when its plan gets other days: it keeps its date if it can, and otherwise its place in the plan, or the last day.
+  function moved(old, next) {
+    const was = range(old), now = range(next), to = days(next), apart = !was || was.to < now.from || was.from > now.to;
+    return slot => {
+      const date = was ? dayOf(old, slot) : now.from, far = Math.round((at(date) - at(was ? was.from : date)) / 864e5);
+      const { day } = (apart ? to[far] : to.find(d => d.date === date)) || (!apart && date < now.from ? to[0] : to.at(-1));
+      return `${day} ${slot.split(" ")[1] || "dinner"}`;
+    };
+  }
 
   // ---- Shopping ----
   const WHOLE = ["", "clove", "tin", "bunch", "slice"];   // half an onion is still one to buy
@@ -43,6 +66,6 @@ const Plan = (() => {
   };
   // Whether one of the amounts bought is enough. A dish added later can need more than was bought.
   const enough = (bought, need) => (bought || []).some(b => { const got = read(b); return Object.entries(read(need)).every(([unit, q]) => got[unit] >= q - .01); });
-  return { week, monday, dayOf, plus, shopping, enough };
+  return { week, range, heading, days, dayOf, moved, plus, shopping, enough };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

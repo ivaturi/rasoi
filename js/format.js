@@ -233,7 +233,8 @@ const Format = (() => {
   // In the app every line is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
   // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner"];
-  const SLOTS = DAYS.flatMap(d => MEALS.map(m => `${d} ${m}`));
+  const SLOT = `(?:${DAYS.join("|")}|\\d{4}-\\d\\d-\\d\\d) (?:${MEALS.join("|")})`;
+  const inOrder = slot => { const [day, meal] = slot.split(" "), n = DAYS.indexOf(day); return (n < 0 ? day : n) + " " + MEALS.indexOf(meal); };
   // [{ name, dishes: [{ slot, id, name, done }], own, bought }], where done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
   function plans(items) {
     const all = new Map(), rows = Object.entries(items).map(([key, name]) => ({ key: key.split("\t"), name }));
@@ -246,7 +247,7 @@ const Format = (() => {
       if (what === "done") all.get(plan).dishes.find(d => d.slot === a && d.id === b)?.done.push(day);
       if (what === "bought") (all.get(plan).bought[a] ||= []).push(b);
     }
-    for (const p of all.values()) p.dishes.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+    for (const p of all.values()) p.dishes.sort((a, b) => inOrder(a.slot) < inOrder(b.slot) ? -1 : inOrder(a.slot) > inOrder(b.slot) ? 1 : 0);
     return [...all.values()];
   }
   const toPlans = items => `# plans\n${plans(items).map(({ name, dishes, own, bought }) => {
@@ -263,7 +264,7 @@ const Format = (() => {
       else if (rest && plan && part === "to buy") { const own = line(rest); items[`${plan}\titem\t${tidy(own)}`] = own.name; }
       else if (rest && plan && part === "bought") { const [, key, amount = ""] = rest.match(/^(.+?)(?:: (\d.*))?$/); items[`${plan}\tbought\t${key}\t${amount}`] = key; }
       else if (rest && plan) {
-        const [, slot = "", dish, days] = rest.match(new RegExp(`^(?:(${SLOTS.join("|")}):\\s*)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
+        const [, slot = "", dish, days] = rest.match(new RegExp(`^(?:(${SLOT}):\\s*)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
         items[`${plan}\tdish\t${key}`] = name;
         for (const day of days.trim().split(/\s+/).filter(Boolean)) items[`${plan}\tdone\t${key}\t${day}`] = name;
       }

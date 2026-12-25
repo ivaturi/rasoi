@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.18.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.19.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -129,21 +129,20 @@
     return `<ul class="rows shelves">${shelf("#all", howMany(all.length))}${empty.length ? shelf("#empty", `${empty.length} to fill in`, some(empty)) : ""}${fresh ? shelf("#uncooked", `${fresh} not cooked yet`) : ""}${books.length && out.length ? shelf("#loose", `${out.length} not in a cookbook`, some(out)) : ""}</ul>
       <h2 class="yours">your cookbooks</h2><ul class="rows">${books.map(b => shelf(to("book", b.name), b.name, howMany(b.ids.length))).join("")}</ul>`;
   }
-  // The line that makes a new cookbook or occasion. It opens straight on choosing its recipes. The name of one you have opens that one.
-  const plusBook = () => plusNamed("cookbook", name => { Store.shelve(name); return to("choose", name); });
-  function plusNamed(what, make) {
+  // The line that makes a new cookbook. It opens straight on choosing its recipes. The name of one you have opens that one.
+  function plusBook() {
     const at = $("#newbook");
-    at.innerHTML = `<button type="button" class="plus">+ new ${what}</button>`;
+    at.innerHTML = `<button type="button" class="plus">+ new cookbook</button>`;
     at.querySelector("button").onclick = () => {
-      at.innerHTML = `<form autocomplete="off"><input id="bookname" placeholder="name the ${what}" aria-label="name the ${what}" autocapitalize="off" enterkeyhint="done"><p class="message" role="alert"></p></form>`;
+      at.innerHTML = `<form autocomplete="off"><input id="bookname" placeholder="name the cookbook" aria-label="name the cookbook" autocapitalize="off" enterkeyhint="done"><p class="message" role="alert"></p></form>`;
       const field = $("#bookname"), done = () => {
         const name = Format.title(field.value);
-        if (!name) return plusNamed(what, make);
-        try { location.hash = make(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; }
+        if (!name) return plusBook();
+        try { Store.shelve(name); location.hash = to("choose", name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; }
       };
       field.focus();
       at.querySelector("form").onsubmit = e => { e.preventDefault(); done(); };
-      field.onkeydown = e => { if (e.key === "Escape") plusNamed(what, make); };
+      field.onkeydown = e => { if (e.key === "Escape") plusBook(); };
       // Closing the keyboard is enough too, but not leaving by a link, or for another app.
       field.onblur = () => setTimeout(() => { if (field.isConnected && document.hasFocus() && document.activeElement !== field) done(); }, 200);
     };
@@ -170,18 +169,21 @@
       ${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to("recipe", r.id), name)).join("")}</ul>` : `<p class="lead">Nothing in this cookbook yet.</p>`}`;
     manage(name, { list: "books", what: "cookbook", screen: "book", taken: bookOf, home: "#recipes" });
   }
-  // The name of a cookbook, an occasion or a list of your own. "edit" at the top turns it into a line to type on, with what removes it under it.
+  // The name of a cookbook, a plan or a list of your own. "edit" at the top turns it into a line to type on, with what removes it under it.
   const EDIT = `<span class="acts"><button type="button" id="manage">edit</button></span>`;
-  const named = (name, what, note = ", keep its recipes") => `<h1 class="title" id="name">${esc(name)}</h1>
-      <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the ${what}" autocapitalize="off" enterkeyhint="done" value="${esc(name)}"><p class="message" role="alert"></p><button type="button" id="unbook">remove ${what}${note}</button></form>`;
-  function manage(name, { list, what, screen, taken, home, before = "" }) {   // before: what the name starts with, but doesn't show
+  // typed: the name to change, when it isn't what the title says. dates: what else can be changed.
+  const named = (name, what, { note = ", keep its recipes", typed = name, dates = "" } = {}) => `<h1 class="title" id="name">${esc(name)}</h1>
+      <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the ${what}" autocapitalize="off" enterkeyhint="done" value="${esc(typed)}" placeholder="${esc(name)}"><p class="message" role="alert"></p>${dates}<button type="button" id="unbook">remove ${what}${note}</button></form>`;
+  // keyOf: what it is kept under with this name, or "" when something is missing. rename: does it. shown: the name without what isn't shown of it.
+  function manage(name, { list, what, screen, taken, home, shown = name, blank = false, keyOf = typed => typed, rename = Store.rename }) {
     const form = $("#managing"), say = text => { form.querySelector(".message").textContent = text; };
     const save = () => {
-      const typed = Format.title($("#rename").value), next = before + typed;
-      if (!typed) return $("#rename").focus();
+      const typed = Format.title($("#rename").value), next = keyOf(typed);
+      if (!typed && !blank) return $("#rename").focus();
+      if (!next) return say("Tap the day it's for, or the first and the last.");
       if (next === name) return route();
-      if (taken(next)) return say(`You already have ${what === "occasion" ? "an" : "a"} ${what} called ${typed}.`);
-      try { Store.rename(list, name, next); } catch (err) { return say("This browser is out of room, so the name couldn't be changed."); }
+      if (taken(next)) return say(typed ? `You already have a ${what} called ${typed}.` : "You already have a plan for those days.");
+      try { rename(list, name, next); } catch (err) { return say("This browser is out of room, so it couldn't be changed."); }
       quietly();
       location.replace(to(screen, next));
     };
@@ -197,7 +199,7 @@
     $("#unbook").onclick = () => {
       const undo = Store.removeNamed(list, name);
       location.replace(home);
-      toast(`${name.slice(before.length)} removed`, () => { undo(); route(); quietly(); }, quietly);
+      toast(`${shown} removed`, () => { undo(); route(); quietly(); }, quietly);
     };
   }
   // Every recipe with a tick for those in the cookbook, or in a plan. A tap is kept at once, and sent when you leave the page.
@@ -243,67 +245,133 @@
     show();
   }
 
-  // ---- The meal planner: next week, Monday to Saturday, or an occasion with a set of dishes. ----
-  const weekOf = ahead => Plan.week(dayOf(), ahead), planOf = name => Store.plans().find(p => p.name === name) || { name, dishes: [], own: [], bought: {} };
-  const short = day => new Date(day + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  // ---- The meal planner: next week, Monday to Saturday, or the days you pick. ----
   const LIST = "list: ", isList = name => name.startsWith(LIST);   // a shopping list of your own, without dishes
-  const planName = name => name === weekOf(1) ? "next week" : name === weekOf(0) ? "this week" : isList(name) ? name.slice(LIST.length) : name;
-  // The plans that still matter, those with something in them: this week, next week and the occasions, and then your own lists. Weeks gone by are only in the file.
-  const occasions = () => Store.plans().filter(p => !Plan.monday(p.name) && !isList(p.name));
-  const plansAhead = () => [...[planOf(weekOf(0)), planOf(weekOf(1)), ...occasions()].filter(p => p.dishes.length || p.own.length), ...Store.plans().filter(p => isList(p.name))];
+  const blank = name => ({ name, dishes: [], own: [], bought: {} }), isPlan = name => Store.plans().some(p => p.name === name), planOf = name => Store.plans().find(p => p.name === name) || blank(name);
+  // This week (0) or next week (1), also when it has a name of its own.
+  const weekOf = ahead => { const { from } = Plan.range(Plan.week(dayOf(), ahead)); return Store.plans().find(p => { const r = Plan.range(p.name); return r?.week && r.from === from; }) || blank(Plan.week(dayOf(), ahead)); };
+  const inWords = (day, how) => new Date(day + "T12:00").toLocaleDateString("en-GB", how).toLowerCase();
+  const short = day => inWords(day, { day: "numeric", month: "short" }), weekday = day => inWords(day, { weekday: "long" });
+  const span = (from, to) => to <= from ? short(from) : `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : short(from)} to ${short(to)}`;
+  // What a plan is called when you haven't named it, and what it's called.
+  const daysName = ({ from, to, week }) => { const n = week ? [0, 1].find(n => Plan.range(Plan.week(dayOf(), n)).from === from) : undefined; return n === undefined ? span(from, to) : ["this week", "next week"][n]; };
+  const planName = name => { const r = Plan.range(name); return r ? r.called || daysName(r) : isList(name) ? name.slice(LIST.length) : name; };
+  // The plans that still matter: until the day after their last one, and then they are only in the file. Those from before plans had dates wait for theirs.
+  const undated = () => Store.plans().filter(p => !Plan.range(p.name) && !isList(p.name));
+  const coming = () => Store.plans().filter(p => Plan.range(p.name)?.to >= dayOf(1)).sort((a, b) => a.name.replace("week of ", "") < b.name.replace("week of ", "") ? -1 : 1);
+  const plansAhead = () => [...[...coming(), ...undated()].filter(p => p.dishes.length || p.own.length), ...Store.plans().filter(p => isList(p.name))];
   const dishCount = n => n === 1 ? "1 dish" : `${n} dishes`;
   const dishesIn = p => { const n = p.dishes.length, done = p.dishes.filter(d => d.done.length).length; return !n ? "nothing planned yet" : dishCount(n) + (done ? `, ${done} done` : ""); };
   const line = (href, name, note) => `<li><a class="row" href="${href}"><b>${esc(name)}</b><small>${esc(note)}</small></a></li>`;
 
   function planner() {
-    if (!Plan.monday(opened.plan)) opened.plan = "";   // an occasion opens on its shopping list
-    const now = planOf(weekOf(0)), planned = p => line(to("plan", p.name), planName(p.name), dishesIn(p));
-    app.innerHTML = `${top()}<h1 class="title">meal planner</h1><ul class="rows shelves">${now.dishes.length ? planned(now) : ""}${planned(planOf(weekOf(1)))}</ul>
-      <h2 class="yours">occasions</h2><ul class="rows">${occasions().map(planned).join("")}</ul><div id="newbook"></div>`;
-    plusNamed("occasion", name => { Store.plan(name); Object.assign(opened, { plan: name, day: "", meal: "dishes" }); return to(roomy.matches ? "plan" : "pick", name); });
+    if (Plan.days(opened.plan).length < 2) opened.plan = "";   // one day opens on its shopping list
+    const next = weekOf(1), all = [...coming().filter(p => p.name !== next.name && (p.dishes.length || p.own.length || !Plan.range(p.name).week || Plan.range(p.name).called)), next].sort((a, b) => Plan.range(a.name).from < Plan.range(b.name).from ? -1 : 1);
+    const row = p => { const r = Plan.range(p.name); return line(to("plan", p.name), planName(p.name), (r.called ? daysName(r) + ", " : "") + dishesIn(p)); };
+    app.innerHTML = `${top()}<h1 class="title">meal planner</h1><ul class="rows shelves">${all.map(row).join("")}${undated().map(p => line(to("plan", p.name), p.name, "pick its days")).join("")}</ul><div id="newplan"></div>`;
+    plusDays();
+  }
+  // The line that makes a plan for other days. The same days again open the plan you have.
+  function plusDays() {
+    const at = $("#newplan");
+    at.innerHTML = `<button type="button" class="plus">+ plan other days</button>`;
+    at.querySelector("button").onclick = () => {
+      at.innerHTML = `<div id="calendar"></div><p class="message" role="alert"></p><p class="count between"><button type="button" id="planit" disabled></button><button type="button" id="never">cancel</button></p>`;
+      let days = {};
+      const go = $("#planit"), say = () => { go.disabled = !days.from; go.textContent = days.from ? `plan ${span(days.from, days.to)}` : "tap a day, or the first and the last"; };
+      calendar($("#calendar"), days, picked => { days = picked; say(); });
+      say();
+      $("#never").onclick = plusDays;
+      go.onclick = () => {
+        const have = Store.plans().find(p => { const r = Plan.range(p.name); return r && r.from === days.from && r.to === days.to; }), name = have?.name || Plan.heading(days.from, days.to);
+        try { if (!have) Store.plan(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
+        soon();
+        location.hash = to("plan", name);
+      };
+    };
+  }
+  // A month to tap days in: one tap is that day, and a second, later one makes it all the days up to there. then: gets { from, to }.
+  const LONGEST = 31;
+  function calendar(at, { from = "", to = from }, then) {
+    const first = [dayOf(), from || dayOf()].sort()[0], step = (month, n) => { const d = new Date(month + "-01T12:00"); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+    let month = (from || first).slice(0, 7), open = false;   // open: the next tap can make it longer. A plan you change starts over, so that one tap moves it.
+    const draw = () => {
+      const start = month + "-01", lead = (new Date(start + "T12:00").getDay() + 6) % 7, days = [];
+      for (let d = start; d.startsWith(month); d = Plan.plus(d, 1)) days.push(d);
+      at.innerHTML = `<div class="months"><button type="button" data-step="-1" aria-label="the month before" ${month <= first.slice(0, 7) ? "disabled" : ""}>‹</button><b aria-live="polite">${inWords(start, { month: "long", year: "numeric" })}</b><button type="button" data-step="1" aria-label="the month after">›</button></div>
+        <div class="dates">${["mo", "tu", "we", "th", "fr", "sa", "su"].map(d => `<small aria-hidden="true">${d}</small>`).join("")}${days.map((d, n) => `<button type="button" data-date="${d}" ${n ? "" : `style="grid-column: ${lead + 1}"`} aria-label="${weekday(d)} ${short(d)}" aria-pressed="${!!from && d >= from && d <= to}" class="${d === from || d === to ? "end" : ""}${d === dayOf() ? " now" : ""}" ${d < first ? "disabled" : ""}>${n + 1}</button>`).join("")}</div>`;
+    };
+    at.onclick = e => {
+      const b = e.target.closest("button"), { step: by, date } = b?.dataset || {};
+      if (!b) return;
+      if (by) month = step(month, Number(by));
+      else {
+        if (open && date > from && date <= Plan.plus(from, LONGEST - 1)) { to = date; open = false; } else { from = to = date; open = true; }
+        then({ from, to });
+      }
+      draw();
+      at.querySelector(by ? `[data-step="${by}"]` : `[data-date="${date}"]`)?.focus({ preventScroll: true });
+    };
+    draw();
   }
 
-  // A week is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in.
+  // A plan is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in. A plan for one day is only the meals.
   // On an iPad held sideways, or a computer, the shopping list stands beside the plan, and gives way to the recipes for one meal while a day is open.
   const roomy = matchMedia("(min-width: 60rem) and (orientation: landscape)");   // the same as in style.css
-  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the week are for, or "dishes" while they are for an occasion
+  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the plan are for
   let weekly = null;   // draws the open plan again, and nothing you may be typing in
   function plan(name) {
-    const monday = Plan.monday(name);
-    if (!monday && !Store.plans().some(p => p.name === name) || isList(name)) return location.replace("#planner");
+    const range = Plan.range(name), days = Plan.days(name), single = days.length === 1;
+    if (isList(name) || !isPlan(name) && !range?.week) return location.replace("#planner");
     cameFrom = shopFrom = to("plan", name);
     if (opened.plan !== name) Object.assign(opened, { plan: name, day: "", meal: "" });
-    app.innerHTML = `${top("meal planner", "#planner", monday ? "" : EDIT)}<div class="beside"><div>${monday ? `<h1 class="title">${esc(planName(name))}</h1>` : named(name, "occasion")}<div id="plan"></div></div><div id="side"></div></div>`;
-    if (!monday) manage(name, { list: "plans", what: "occasion", screen: "plan", taken: next => Store.plans().some(p => p.name === next), home: "#planner" });
+    if (single && !roomy.matches) opened.meal = "";
+    const usual = range ? daysName(range) : name, when = !range ? "" : single ? weekday(range.from) + (range.called ? " " + short(range.from) : "") : range.called ? span(range.from, range.to) : "";
+    app.innerHTML = `${top("meal planner", "#planner", EDIT)}<div class="beside"><div>${named(planName(name), "plan", { typed: range ? range.called : name, dates: range?.week ? "" : `<button type="button" id="dates">change the days</button><div id="calendar" hidden></div>` })}${when ? `<p class="count">${when}</p>` : ""}<div id="plan"></div></div><div id="side"></div></div>`;
+    let picked = range;
+    manage(name, { list: "plans", what: "plan", screen: "plan", taken: isPlan, home: "#planner", shown: planName(name), blank: !!range, keyOf: typed => picked ? Plan.heading(picked.from, picked.to, typed) : "", rename: (list, old, next) => Store.replan(old, next, Plan.moved(old, next)) });
+    $("#rename").placeholder = usual;
+    $("#unbook").hidden = !isPlan(name);
+    if ($("#dates")) {
+      $("#dates").onclick = () => { $("#dates").hidden = true; $("#calendar").hidden = false; };
+      calendar($("#calendar"), range || {}, d => { picked = d; $("#rename").placeholder = daysName(Plan.range(Plan.heading(d.from, d.to))); });
+    }
+    // An occasion from before plans had days: it asks for them, and its dishes are kept.
+    if (!range) {
+      weekly = () => {};
+      $("#plan").innerHTML = `<p class="lead">${esc(planOf(name).dishes.map(called).join(", ") || "Nothing planned yet.")}</p>`;
+      $("#manage").click();
+      $("#dates").click();
+      return $("#rename").blur();
+    }
 
     const tick = d => `<button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-made data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>`;
     const dish = (d, after = "") => `<li>${tick(d)}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${after}</li>`;
     const place = slot => to("pick", `${name}\t${slot}`);
-    function dayRow(p, day) {
-      const list = p.dishes.filter(d => d.slot.startsWith(day)), open = opened.day === day, date = Plan.dayOf(name, day);
-      const meal = m => {
-        const slot = `${day} ${m}`, mine = list.filter(d => d.slot === slot), on = roomy.matches && opened.meal === m;
-        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${slot}">×</button>`)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${slot}">+ ${mine.length ? "another dish" : "choose a dish"}</a></div>`;
-      };
+    const meals = (p, day, date) => `<div class="meals">${Format.MEALS.map(m => {
+        const slot = `${day} ${m}`, mine = p.dishes.filter(d => d.slot === slot), on = roomy.matches && opened.meal === m;
+        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${m}">×</button>`)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${weekday(date)} ${m}">${single && on ? "done" : mine.length ? "+ another dish" : "+ choose a dish"}</a></div>`;
+      }).join("")}</div>`;
+    function dayRow(p, { day, date }) {
+      const list = p.dishes.filter(d => d.slot.startsWith(day)), open = opened.day === day, name = weekday(date);
       const said = list.map((d, n) => { const m = d.slot.split(" ")[1]; return dish(d, `<small>${n && list[n - 1].slot === d.slot ? "" : m}</small>`); }).join("");
-      return `<section class="day${open ? " opened" : ""}${date === dayOf() ? " today" : ""}" data-at="${day}"><button type="button" class="which-day" data-day="${day}" aria-expanded="${open}"><b>${open ? day : day.slice(0, 3)}</b><small>${date === dayOf() ? "today" : open ? short(date) : Number(date.slice(8))}</small></button>
-        ${open ? "" : `<ul class="planned">${said}</ul>`}<button type="button" class="fill" data-day="${day}" aria-label="${open ? `close ${day}` : `plan ${day}`}">${open ? "done" : "+"}</button>${open ? `<div class="meals">${Format.MEALS.map(meal).join("")}</div>` : ""}</section>`;
+      return `<section class="day${open ? " opened" : ""}${date === dayOf() ? " today" : ""}" data-at="${day}"><button type="button" class="which-day" data-day="${day}" aria-expanded="${open}"><b>${open ? name : name.slice(0, 3)}</b><small>${date === dayOf() ? "today" : open ? short(date) : Number(date.slice(8))}</small></button>
+        ${open ? "" : `<ul class="planned">${said}</ul>`}<button type="button" class="fill" data-day="${day}" aria-label="${open ? "close" : "plan"} ${name} ${short(date)}">${open ? "done" : "+"}</button>${open ? meals(p, day, date) : ""}</section>`;
     }
     const draw = () => {
       const p = planOf(name), left = needs(p).items.filter(i => !i.got).length;
       const shop = p.dishes.length || p.own.length ? `<a class="goto" href="${to("shop", name)}"><span>shopping list</span><span>${left ? left + " to buy" : "all bought"} ›</span></a>` : "";
-      // An occasion is laid out like a cookbook: how many and what changes them, the dishes, and then its shopping list.
-      $("#plan").innerHTML = monday ? `${shop}<div class="week">${Format.DAYS.map(day => dayRow(p, day)).join("")}</div>`
-        : `<div class="count between"><span>${dishesIn(p)}</span><a href="${to("pick", name)}" data-meal="dishes">${roomy.matches && opened.meal ? "done" : "choose dishes"}</a></div>
-          ${p.dishes.length ? `<ul class="planned menu">${p.dishes.map(d => dish(d)).join("")}</ul>` : ""}${shop && `<ul class="rows bag">${line(to("shop", name), "shopping list", left ? left + " to buy" : "all bought")}</ul>`}`;
+      // One day has its dishes first, and then their shopping list.
+      $("#plan").innerHTML = single ? `${meals(p, days[0].day, days[0].date)}${shop && `<ul class="rows bag">${line(to("shop", name), "shopping list", left ? left + " to buy" : "all bought")}</ul>`}`
+        : `${shop}<div class="week">${days.map(d => dayRow(p, d)).join("")}</div>`;
     };
     // What stands beside the plan, when there is room.
     function aside() {
       const at = $("#side");
       if (!roomy.matches) { at.innerHTML = ""; return; }
-      if (!(monday ? opened.day : opened.meal)) { at.innerHTML = `<h2>shopping list</h2><div id="list"></div>`; return listing($("#list"), name); }
-      const slot = monday ? `${opened.day} ${opened.meal}` : "";
-      at.innerHTML = `<h2>${slot || "choose dishes"}</h2><div id="picking"></div>`;
+      if (!opened.meal) { at.innerHTML = `<h2>shopping list</h2><div id="list"></div>`; return listing($("#list"), name); }
+      const slot = `${single ? days[0].day : opened.day} ${opened.meal}`;
+      at.innerHTML = `<h2>${slotName(name, slot)}</h2><div id="picking"></div>`;
       picking($("#picking"), choosing(name, slot, draw));
     }
     weekly = () => { draw(); if ($("#left")) stock(name); };
@@ -327,7 +395,7 @@
         return;
       }
       // With the recipes beside it there is no page to go to.
-      if (meal) { opened.meal = !monday && opened.meal ? "" : meal; if (roomy.matches) { e.preventDefault(); draw(); aside(); refocus(`[data-meal="${meal}"]`); } return; }
+      if (meal) { opened.meal = single && opened.meal === meal ? "" : meal; if (roomy.matches) { e.preventDefault(); draw(); aside(); refocus(`[data-meal="${meal}"]`); } return; }
       const find = () => planOf(name).dishes.find(d => d.slot === slot && d.id === id), d = find(), full = () => toast("This browser is out of room, so it couldn't be changed.", null, () => {});
       if (!d) return;
       const again = () => { if ($("#plan") && location.hash === to("plan", name)) { weekly(); if ($("#picking")) aside(); } else route(); soon(); };
@@ -338,7 +406,7 @@
         return toast(`${called(d)} taken out`, () => { undo(); again(); }, () => {});
       }
       // A tick says it's made, and puts it in the cooking log: for the day it was planned, or today when that day is still to come.
-      const on = !d.done.length, when = on ? [monday ? Plan.dayOf(name, d.slot) : dayOf(), dayOf()].sort()[0] : d.done[0];
+      const on = !d.done.length, when = on ? [Plan.dayOf(name, d.slot), dayOf()].sort()[0] : d.done[0];
       let logged;
       try { logged = Store.made(name, d, when, on); } catch (err) { return full(); }
       again();
@@ -346,7 +414,8 @@
       if (logged) toast(on ? `${called(d)} logged for ${dayName(when)}` : `${called(d)} taken off ${dayName(when)}`, () => { const now = find(); if (now) Store.made(name, now, when, !on); again(); }, () => {});
     };
   }
-  // Choosing the dishes of an occasion, or of one meal. `then` runs after each change.
+  const slotName = (name, slot) => `${weekday(Plan.dayOf(name, slot))} ${slot.split(" ")[1]}`;
+  // Choosing the dishes of one meal. `then` runs after each change.
   function choosing(name, slot, then) {
     const set = (r, on) => { Store.plan(name, slot, r.id, r.name, on); then(on); };
     const add = title => {
@@ -356,13 +425,14 @@
     };
     return { set, add, chosen: () => planOf(name).dishes.filter(d => d.slot === slot).map(d => d.id) };
   }
-  // On a page of its own. One tap is enough for a meal, so it goes straight back to the week.
+  // On a page of its own. One tap is enough for a meal, so it goes straight back to the plan. In a plan for one day you can tick several.
   function pick(at) {
-    const [name, slot = ""] = at.split("\t"), back = to("plan", name);
-    if (!Plan.monday(name) && !Store.plans().some(p => p.name === name)) return location.replace("#planner");
-    if (slot) { const [day, meal] = slot.split(" "); Object.assign(opened, { plan: name, day, meal }); }
+    const [name, slot = ""] = at.split("\t"), back = to("plan", name), range = Plan.range(name), [day, meal] = slot.split(" ");
+    if (!meal || !range || !isPlan(name) && !range.week) return location.replace(isPlan(name) ? back : "#planner");
+    const single = range.from === range.to;
+    Object.assign(opened, { plan: name, day: single ? "" : day, meal });
     unsent = true;
-    picker({ title: slot || "choose dishes", from: esc(planName(name)), back, count: slot ? null : dishCount, ...choosing(name, slot, on => { if (on && slot) location.replace(back); }) });
+    picker({ title: slotName(name, slot), from: esc(planName(name)), back, count: single ? dishCount : null, ...choosing(name, slot, on => { if (on && !single) location.replace(back); }) });
   }
 
   // ---- The shopping list of a plan: what its dishes need together, without those already made. ----
@@ -375,7 +445,7 @@
     shopFrom = "#shopping";
     const say = p => { const { items, unknown } = needs(p), left = items.filter(i => !i.got).length; return left ? left + " to buy" : items.length ? "all bought" : isList(p.name) ? "nothing on it yet" : unknown.length ? "no ingredients yet" : "nothing to buy"; };
     app.innerHTML = `${top()}<h1 class="title">shopping list</h1><ul class="rows shelves">${plansAhead().map(p => line(to("shop", p.name), planName(p.name), say(p))).join("")}</ul>
-      <button type="button" class="plus" id="newlist">+ new list</button><p class="hint">Type your own, or <a href="#planner">plan</a> a week or an occasion and its list writes itself.</p><p class="message" role="alert"></p>`;
+      <button type="button" class="plus" id="newlist">+ new list</button><p class="hint">Type your own, or <a href="#planner">plan</a> some days and their list writes itself.</p><p class="message" role="alert"></p>`;
     // It opens straight on typing. The name can wait.
     $("#newlist").onclick = () => {
       const names = new Set(Store.plans().map(p => p.name));
@@ -389,8 +459,8 @@
     const own = isList(name), p = Store.plans().find(p => p.name === name);
     if (!p || !own && !p.dishes.length && !p.own.length) return location.replace("#shopping");
     cameFrom = location.hash;
-    app.innerHTML = `${own || shopFrom === "#shopping" ? top("shopping list", "#shopping", own ? EDIT : "") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", "") : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
-    if (own) manage(name, { list: "plans", what: "list", screen: "shop", taken: next => Store.plans().some(p => p.name === next), home: "#shopping", before: LIST });
+    app.innerHTML = `${own || shopFrom === "#shopping" ? top("shopping list", "#shopping", own ? EDIT : "") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", { note: "" }) : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
+    if (own) manage(name, { list: "plans", what: "list", screen: "shop", taken: isPlan, home: "#shopping", shown: planName(name), keyOf: typed => LIST + typed });
     listing($("#list"), name);
     if (own && !p.own.length) $("#thing").focus();
   }
@@ -982,7 +1052,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && !$("#calendar") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

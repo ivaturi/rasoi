@@ -2,20 +2,26 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
-## 0.18.1 · Occasions look like the rest (2026-12-25)
+## 0.19.0 · Plan any days (2026-12-25)
 
 **What's new for you**
 
-- An occasion is laid out like a cookbook: how many dishes and "choose dishes", the dishes, and then its shopping list.
-- To name an occasion, just type it. The big button and "cancel" are gone.
-- "edit" at the top changes a name right where it stands, or removes the occasion. Cookbooks and your own shopping lists work the same way.
-- While you choose dishes or recipes, you see how many you have, with "done" beside it.
-- On an iPad held sideways, you choose an occasion's dishes beside it, as in a week.
+- "+ plan other days" on the meal planner opens a month. Tap one day, or the first and the last, up to 31 days.
+- Every plan can have a name, next week too: tap "edit" at the top of it. You can also change its days there, and its dishes move along.
+- A plan for one day shows its three meals at once, and you can choose several dishes for each.
+- Occasions are gone. One you already made waits in the planner until you pick its day, and keeps its dishes.
+- To name a cookbook, just type it. "edit" at the top renames or removes a cookbook or a list of your own.
+- While you choose recipes for a cookbook, you see how many you have, with "done" beside it.
 - No more lines between the days of a week.
 
 **What we're testing**
 
-- Does it feel like your other apps now?
+- Do dates cover everything you'd plan for?
+
+**Known gaps**
+
+- Update Rasoi on all your devices before you plan other days: older versions can't read those plans.
+- A plan leaves the planner two days after its last day. It stays in the file.
 
 ## 0.18.0 · A list without recipes (2026-12-25)
 

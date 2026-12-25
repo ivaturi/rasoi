@@ -94,7 +94,7 @@ Here too, a line you write by hand can do without the link.
 
 ## Plans
 
-The meal planner is in one file, `plans.md`, with a heading for each week or occasion and a line for each dish. `[x]` is a dish that was made, with the day after it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
+The meal planner is in one file, `plans.md`, with a heading for each plan and a line for each dish. `[x]` is a dish that was made, with the day after it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
 
 ```
 # plans
@@ -112,11 +112,15 @@ The meal planner is in one file, `plans.md`, with a heading for each week or occ
 
 - rice: 300 g
 
-## diwali
+## 2026-12-31: new year's eve
 
-- [ ] [dal](recipes/dal.md)
+- [ ] 2026-12-31 dinner: [dal](recipes/dal.md)
+
+## 2027-02-01 to 2027-02-04
+
+- [ ] 2027-02-01 lunch: [risotto](recipes/risotto.md)
 ```
 
 "To buy" is what you added to the shopping list yourself. A list without dishes has a heading such as `## list: party`, and only those lines.
 
-A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Here too, a line you write by hand can do without the link and the box.
+A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Any other plan goes by its day, or its first and last, and its dishes by their date. The name you give a plan comes after a colon. A heading that is neither, such as `## diwali`, is an occasion from before 0.19: the app keeps its dishes and asks for its days. Here too, a line you write by hand can do without the link and the box.

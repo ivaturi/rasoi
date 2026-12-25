@@ -223,9 +223,19 @@ assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("04rice,03rice,01dal"));
 
 // ---- The meal planner ----
 const Plan = require("../js/plan.js");
-assert.deepEqual([["2026-12-25", 1], ["2026-12-27", 1], ["2026-12-27", 0], ["2026-12-28", 0], ["2026-12-28", 1]].map(a => Plan.monday(Plan.week(...a))), ["2026-12-28", "2026-12-28", "2026-12-21", "2026-12-28", "2027-01-04"], "Sunday belongs to the week before");
+assert.deepEqual([["2026-12-25", 1], ["2026-12-27", 1], ["2026-12-27", 0], ["2026-12-28", 0], ["2026-12-28", 1]].map(a => Plan.range(Plan.week(...a)).from), ["2026-12-28", "2026-12-28", "2026-12-21", "2026-12-28", "2027-01-04"], "Sunday belongs to the week before");
 const wk = "week of 2026-12-28";
 assert.equal(Plan.dayOf(wk, "saturday dinner"), "2027-01-02");
+// Plans for other days, with or without a name
+const nye = "2026-12-31: new year's eve", trip = "2026-12-30 to 2027-01-02";
+assert.deepEqual([wk + ": skiing", nye, trip, "2027-01-02 to 2027-01-01", "list: x", "diwali"].map(p => { const r = Plan.range(p); return r && [r.from, r.to, r.called, r.week].join(); }), ["2026-12-28,2027-01-02,skiing,true", "2026-12-31,2026-12-31,new year's eve,false", "2026-12-30,2027-01-02,,false", "2027-01-02,2027-01-02,,false", null, null]);
+assert.deepEqual([["2026-12-28", "2027-01-02"], ["2026-12-31", "2026-12-31", "new year's eve"], ["2026-12-30", "2027-01-02"]].map(a => Plan.heading(...a)), [wk, nye, trip]);
+assert.deepEqual([Plan.days(trip).map(d => d.day).join(), Plan.dayOf(nye, "2026-12-31 dinner")], ["2026-12-30,2026-12-31,2027-01-01,2027-01-02", "2026-12-31"]);
+assert.deepEqual([["diwali", nye, ""], [trip, "2026-12-31 to 2027-01-05", "2027-01-01 lunch"], [trip, "2026-12-31 to 2027-01-05", "2026-12-30 lunch"], [trip, "2027-02-01 to 2027-02-02", "2026-12-31 lunch"], [trip, "2027-02-01", "2027-01-02 lunch"], [wk, wk + ": skiing", "friday lunch"], [trip, wk, "2027-01-01 lunch"]].map(([a, b, slot]) => Plan.moved(a, b)(slot)),
+  ["2026-12-31 dinner", "2027-01-01 lunch", "2026-12-31 lunch", "2027-02-02 lunch", "2027-02-01 lunch", "friday lunch", "friday lunch"], "a dish keeps its date, or its place");
+const dated = { [nye]: nye, [`${nye}\tdish\t2026-12-31 dinner\tdal`]: "dal", [`${nye}\tdone\t2026-12-31 dinner\tdal\t2026-12-31`]: "dal", [trip]: trip, [`${trip}\tdish\t2026-12-31 lunch\tdal`]: "dal", [`${trip}\tdish\t2027-01-01 breakfast\tdal`]: "dal" };
+assert.deepEqual(Format.fromPlans(Format.toPlans(dated)), dated);
+assert.deepEqual(Format.plans(Object.fromEntries(Object.entries(dated).reverse())).find(p => p.name === trip).dishes.map(d => d.slot), ["2026-12-31 lunch", "2027-01-01 breakfast"], "in the order of the days");
 const planned = { [wk]: wk, [`${wk}\tdish\tmonday dinner\tdal`]: "dal", [`${wk}\tdish\tmonday dinner\tदाल`]: "दाल [hot] (x)", [`${wk}\tdone\tmonday dinner\tdal\t2026-12-28`]: "dal", [`${wk}\tbought\trice\t300 g + 2 clove`]: "rice", [`${wk}\tbought\tsalt\t`]: "salt", "diwali": "diwali", "diwali\tdish\t\trisotto": "risotto" };
 assert.deepEqual(Format.fromPlans(Format.toPlans(planned)), planned);
 assert.deepEqual(Format.fromPlans("# plans\r\n## Week of 2026-12-28\r\n* Monday lunch: Tomato soup\r\n"), { [wk]: wk, [`${wk}\tdish\tmonday lunch\ttomato-soup`]: "Tomato soup" }, "by hand");
@@ -256,7 +266,8 @@ const back = phone.plan("feast", "", "rice", "rice", false); assert.ok(!dishOn(p
 phone.plan("picnic", "", "rice", "rice"); phone.buy("rice", [{ name: "feast", need: "300 g" }, { name: "picnic", need: "100 g" }]);
 assert.deepEqual(phone.plans().map(p => p.bought.rice), [["300 g"], ["100 g"]], "bought for every plan that needs it");
 phone.buy("rice", [{ name: "feast" }, { name: "picnic" }], false); assert.ok(phone.plans().every(p => !p.bought.rice)); phone.removeNamed("plans", "picnic"); phone.rename("plans", "feast", "big feast"); await both(); assert.equal(pad.plans()[0].name, "big feast");
-phone.removeNamed("plans", "big feast"); await both(); assert.equal(pad.plans().length, 0);
+phone.replan("big feast", nye, Plan.moved("big feast", nye)); await both(); assert.deepEqual(pad.plans().map(p => [p.name, p.dishes.map(d => d.slot + (d.done.length ? "!" : "")).sort().join()]), [[nye, "2026-12-31 dinner,2026-12-31 dinner!"]], "an occasion gets its day, and keeps its dishes and ticks");
+phone.removeNamed("plans", nye); await both(); assert.equal(pad.plans().length, 0);
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

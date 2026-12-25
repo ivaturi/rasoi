@@ -78,7 +78,7 @@ const Store = (() => {
   }
   // A cookbook goes by its name. Without an id, it's the cookbook itself.
   const shelve = (book, id, name, on = true) => mark("books", [{ key: id ? `${book}\t${id}` : book, name: id ? name : book, on }]);
-  // Everything under one name: a cookbook in "books", an occasion in "plans".
+  // Everything under one name: a cookbook in "books", a plan or a list in "plans".
   const under = (list, name) => Object.entries(load()[list].items).filter(([key]) => key === name || key.startsWith(name + "\t"));
   // Gives back a function that undoes it.
   function drop(list, entries) {
@@ -87,6 +87,11 @@ const Store = (() => {
   }
   const removeNamed = (list, name) => drop(list, under(list, name));
   const rename = (list, old, next) => mark(list, under(list, old).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(old.length), name: key === old ? next : name, on: true }]));
+  // A plan with another name or other days. slotOf says where each meal goes.
+  function replan(old, next, slotOf) {
+    const all = under("plans", old), move = key => key.split("\t").map((part, i, [, what]) => i === 0 ? next : i === 2 && (what === "dish" || what === "done") ? slotOf(part) : part).join("\t");
+    return mark("plans", [...all.map(([key, name]) => ({ key, name, on: false })), { key: next, name: next, on: true }, ...all.filter(([key]) => key !== old).map(([key, name]) => ({ key: move(key), name, on: true }))]);
+  }
 
   // A dish in a plan. Without an id, it's the plan itself. Taking a dish out takes its tick too, but it stays in the cooking log.
   function plan(name, slot, id, dish, on = true) {
@@ -248,7 +253,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, plan, made, want, unwant, buy, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, made, want, unwant, buy, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
