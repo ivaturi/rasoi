@@ -230,20 +230,22 @@ const Format = (() => {
 
   // ---- Plans ----
   // One file, a heading for each week, occasion or list of your own ("list: party"), a line for each dish in it, what you added to its shopping list, and what was bought for it.
-  // In the app every line is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
+  // In the app every line is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
   // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner"];
   const SLOT = `(?:${DAYS.join("|")}|\\d{4}-\\d\\d-\\d\\d) (?:${MEALS.join("|")})`;
   const inOrder = slot => { const [day, meal] = slot.split(" "), n = DAYS.indexOf(day); return (n < 0 ? day : n) + " " + MEALS.indexOf(meal); };
-  // [{ name, dishes: [{ slot, id, name, done }], own, bought }], where done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
+  // [{ name, dishes: [{ slot, id, name, times, done }], own, bought }], where times is how many times the recipe, done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
   function plans(items) {
     const all = new Map(), rows = Object.entries(items).map(([key, name]) => ({ key: key.split("\t"), name }));
     for (const { key: [plan, what, slot, id], name } of rows) {
       if (!all.has(plan)) all.set(plan, { name: plan, dishes: [], own: [], bought: {} });
-      if (what === "dish") all.get(plan).dishes.push({ slot, id, name, done: [] });
+      if (what === "dish") all.get(plan).dishes.push({ slot, id, name, times: 1, done: [] });
       if (what === "item") all.get(plan).own.push(slot);
     }
     for (const { key: [plan, what, a, b, day] } of rows) {
+      const dish = what === "times" && all.get(plan).dishes.find(d => d.slot === a && d.id === b);
+      if (dish) dish.times = Number(day);
       if (what === "done") all.get(plan).dishes.find(d => d.slot === a && d.id === b)?.done.push(day);
       if (what === "bought") (all.get(plan).bought[a] ||= []).push(b);
     }
@@ -252,7 +254,7 @@ const Format = (() => {
   }
   const toPlans = items => `# plans\n${plans(items).map(({ name, dishes, own, bought }) => {
     const got = Object.entries(bought).flatMap(([key, amounts]) => amounts.map(a => `- ${key}${a && ": " + a}\n`)).join("");
-    return `\n## ${name}\n\n${dishes.map(d => `- [${d.done.length ? "x" : " "}] ${d.slot && d.slot + ": "}${linkTo(d.id, d.name)}${d.done.map(day => " " + day).join("")}\n`).join("")}${own.length ? `\n### to buy\n\n${own.map(l => `- ${l}\n`).join("")}` : ""}${got && `\n### bought\n\n${got}`}`;
+    return `\n## ${name}\n\n${dishes.map(d => `- [${d.done.length ? "x" : " "}] ${d.slot && d.slot + ": "}${d.times === 1 ? "" : d.times + " × "}${linkTo(d.id, d.name)}${d.done.map(day => " " + day).join("")}\n`).join("")}${own.length ? `\n### to buy\n\n${own.map(l => `- ${l}\n`).join("")}` : ""}${got && `\n### bought\n\n${got}`}`;
   }).join("")}`;
   function fromPlans(text) {
     const items = {};
@@ -264,8 +266,10 @@ const Format = (() => {
       else if (rest && plan && part === "to buy") { const own = line(rest); items[`${plan}\titem\t${tidy(own)}`] = own.name; }
       else if (rest && plan && part === "bought") { const [, key, amount = ""] = rest.match(/^(.+?)(?:: (\d.*))?$/); items[`${plan}\tbought\t${key}\t${amount}`] = key; }
       else if (rest && plan) {
-        const [, slot = "", dish, days] = rest.match(new RegExp(`^(?:(${SLOT}):\\s*)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
+        const [, slot = "", times, dish, days] = rest.match(new RegExp(`^(?:(${SLOT}):\\s*)?(?:(\\d+(?:\\.5)?|½)\\s*[×x]\\s+)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
         items[`${plan}\tdish\t${key}`] = name;
+        const many = times === "½" ? .5 : Number(times);
+        if (many && many !== 1) items[`${plan}\ttimes\t${key}\t${many}`] = name;
         for (const day of days.trim().split(/\s+/).filter(Boolean)) items[`${plan}\tdone\t${key}\t${day}`] = name;
       }
     }

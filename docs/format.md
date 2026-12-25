@@ -94,7 +94,7 @@ Here too, a line you write by hand can do without the link.
 
 ## Plans
 
-The meal planner is in one file, `plans.md`, with a heading for each plan and a line for each dish. `[x]` is a dish that was made, with the day after it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
+The meal planner is in one file, `plans.md`, with a heading for each plan and a line for each dish. `[x]` is a dish that was made, with the day after it. `2 ×` before a dish is twice its recipe, and `0.5 ×` half of it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
 
 ```
 # plans
@@ -102,7 +102,7 @@ The meal planner is in one file, `plans.md`, with a heading for each plan and a 
 ## week of 2026-12-28
 
 - [x] monday dinner: [dal](recipes/dal.md) 2026-12-28
-- [ ] tuesday lunch: [risotto](recipes/risotto.md)
+- [ ] tuesday lunch: 2 × [risotto](recipes/risotto.md)
 
 ### to buy
 

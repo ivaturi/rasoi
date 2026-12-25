@@ -47,7 +47,7 @@ const Plan = (() => {
     for (const dish of dishes) {
       const recipe = recipeOf(dish.id), list = recipe ? Format.work(recipe).list : [];
       if (!list.length) { if (!unknown.some(d => d.id === dish.id)) unknown.push(dish); continue; }
-      for (const l of list) if (!Find.isWater(l.name)) put(l);
+      for (const l of list) if (!Find.isWater(l.name)) put({ ...l, q: l.q && l.q * (dish.times || 1) });
     }
     for (const text of own) put(Format.line(text)).own.push(text);
     const items = [...found.values()].map(({ key, name, sums, own }) => {

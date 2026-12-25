@@ -133,6 +133,8 @@ p.under { margin-bottom: .8rem; }
 .planned li { display: flex; align-items: flex-start; font-size: var(--size-read); }
 .planned .tick { flex: none; width: 2.1rem; min-height: 42px; }
 .planned .tick + * { flex: 1; padding: .58rem 0; line-height: 1.35; overflow-wrap: anywhere; }
+.planned div small { padding: 0; }
+.planned div > :is(.times, .size) { display: flex; width: fit-content; min-height: 44px; margin: -.3rem 0 -.7rem; align-items: center; font-size: var(--size-note); color: var(--soft); text-decoration: none; }
 .planned small { flex: none; padding: .7rem 0 0 .5rem; }
 .opened { grid-template-columns: 1fr auto; padding-bottom: 1rem; }
 .opened .which-day { display: flex; align-items: baseline; gap: .6rem; }

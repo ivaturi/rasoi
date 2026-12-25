@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.2";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -328,13 +328,14 @@
   // A plan is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in. A plan for one day is only the meals.
   // On an iPad held sideways, or a computer, the shopping list stands beside the plan, and gives way to the recipes for one meal while a day is open.
   const roomy = matchMedia("(min-width: 60rem) and (orientation: landscape)");   // the same as in style.css
-  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the plan are for
+  const opened = { plan: "", day: "", meal: "", size: "" };   // meal: the one the recipes beside the plan are for. size: the dish whose number can be changed now
   let weekly = null;   // draws the open plan again, and nothing you may be typing in
   function plan(name) {
     const range = Plan.range(name), days = Plan.days(name), single = days.length === 1;
     if (isList(name) || !isPlan(name) && !range?.week) return location.replace("#planner");
     cameFrom = shopFrom = to("plan", name);
     if (opened.plan !== name) Object.assign(opened, { plan: name, day: "", meal: "" });
+    opened.size = "";
     if (single && !roomy.matches) opened.meal = "";
     const usual = range ? daysName(range) : name, when = !range ? "" : single ? weekday(range.from) + (range.called ? " " + short(range.from) : "") : range.called ? span(range.from, range.to) : "";
     app.innerHTML = `${top("meal planner", "#planner", EDIT)}<div class="beside"><div>${named(planName(name), "plan", { typed: range ? range.called : name, dates: range?.week ? "" : `<button type="button" id="dates">change the days</button><div id="calendar" hidden></div>` })}${when ? `<p class="count">${when}</p>` : ""}<div id="plan"></div></div><div id="side"></div></div>`;
@@ -356,11 +357,18 @@
     }
 
     const tick = d => `<button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-made data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>`;
-    const dish = (d, after = "") => `<li>${tick(d)}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${after}</li>`;
+    const many = d => Format.count(d.times) + "×";
+    // Under a dish of the open day is how many times the recipe it is, which a tap opens to change, as on the recipe's own page.
+    function size(d) {
+      const r = Store.get(d.id), at = `data-slot="${d.slot}" data-id="${esc(d.id)}"`, m = Format.makes(r?.makes || ""), note = r?.makes && m.n !== 1 ? `, ${esc(makes(r, d.times))}` : "";
+      return opened.size === `${d.slot}\t${d.id}` ? `<span class="size"><button type="button" data-more="" ${at} aria-label="less ${esc(called(d))}">−</button><span role="status">${many(d)}${note}</span><button type="button" data-more="1" ${at} aria-label="more ${esc(called(d))}">+</button></span>`
+        : `<button type="button" class="times" data-size ${at} aria-label="${esc(called(d))}, ${many(d)}${note}, change how much">${many(d)}${note}</button>`;
+    }
+    const dish = (d, after = "", open = false) => `<li>${tick(d)}<div>${open || d.times === 1 ? "" : `<small>${many(d)}</small> `}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}" data-slot="${d.slot}" data-id="${esc(d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${open ? size(d) : ""}</div>${after}</li>`;
     const place = slot => to("pick", `${name}\t${slot}`);
     const meals = (p, day, date) => `<div class="meals">${Format.MEALS.map(m => {
         const slot = `${day} ${m}`, mine = p.dishes.filter(d => d.slot === slot), on = roomy.matches && opened.meal === m;
-        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${m}">×</button>`)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${weekday(date)} ${m}">${single && on ? "done" : mine.length ? "+ another dish" : "+ choose a dish"}</a></div>`;
+        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${m}">×</button>`, true)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${weekday(date)} ${m}">${single && on ? "done" : mine.length ? "+ another dish" : "+ choose a dish"}</a></div>`;
       }).join("")}</div>`;
     function dayRow(p, { day, date }) {
       const list = p.dishes.filter(d => d.slot.startsWith(day)), open = opened.day === day, name = weekday(date);
@@ -391,12 +399,14 @@
     if (opened.day) $(`[data-at="${opened.day}"]`)?.scrollIntoView({ block: "nearest" });
 
     app.onclick = e => {
-      const b = e.target.closest("#plan button, #plan [data-meal]");
+      const link = e.target.closest("#plan .planned a"), b = e.target.closest("#plan button, #plan [data-meal]");
+      // The recipe opens with the amounts for this meal.
+      if (link) { const d = planOf(name).dishes.find(d => d.slot === link.dataset.slot && d.id === link.dataset.id); if (d) scaled(d.id, d.times); }
       if (!b) return;
       const { day, meal, slot, id } = b.dataset, refocus = q => $(q)?.focus({ preventScroll: true });
       if (day) {
         const open = opened.day !== day, free = open && Format.MEALS.find(m => !planOf(name).dishes.some(d => d.slot === `${day} ${m}`));
-        Object.assign(opened, { day: open ? day : "", meal: open ? free || "dinner" : "" });
+        Object.assign(opened, { day: open ? day : "", meal: open ? free || "dinner" : "", size: "" });
         draw(); aside();
         refocus(`.${b.classList[0]}[data-day="${day}"]`);
         // The day before closed above it, so it may have moved out of sight.
@@ -409,6 +419,12 @@
       const find = () => planOf(name).dishes.find(d => d.slot === slot && d.id === id), d = find(), full = () => toast("This browser is out of room, so it couldn't be changed.", null, () => {});
       if (!d) return;
       const again = () => { if ($("#plan") && location.hash === to("plan", name)) { weekly(); if ($("#picking")) aside(); } else route(); soon(); };
+      if ("size" in b.dataset || "more" in b.dataset) {
+        try { if ("more" in b.dataset) Store.times(name, d, stepped(d.times, b.dataset.more)); else opened.size = `${slot}\t${id}`; } catch (err) { return full(); }
+        weekly();
+        if ("more" in b.dataset) soon();
+        return refocus(`[data-more="${b.dataset.more ?? 1}"][data-slot="${slot}"][data-id="${CSS.escape(id)}"]`);
+      }
       if ("off" in b.dataset) {
         let undo;
         try { undo = Store.plan(name, slot, id, d.name, false); } catch (err) { return full(); }
@@ -633,6 +649,12 @@
   const share = l => l.part !== undefined ? Format.amount(l.part, "part") : l.pct !== undefined ? Format.percent(l.pct) : "";
   const amounts = (kind, list) => `<ul class="amounts${kind === "baking" ? " shares" : ""}">${list.map(l => `<li><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span>${kind === "baking" ? `<b>${share(l)}</b>` : ""}<b>${esc(Format.amount(l.q, l.unit))}</b></li>`).join("")}</ul>`;
   const scales = {}, using = {};   // how many times each recipe, or how much flour, until the app is closed
+  function scaled(id, times) {
+    const r = Store.get(id), w = r && Format.work(r);
+    delete scales[id]; delete using[id];
+    if (!r || times === 1) return;
+    if (r.kind === "baking" && w.base > 0) using[id] = w.flour * times; else scales[id] = times;
+  }
 
   // One more or one less of what it makes; below one, by halves.
   function stepped(n, more) {

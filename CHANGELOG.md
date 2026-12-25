@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.20.2 · How many of each dish (2026-12-25)
+
+**What's new for you**
+
+- Choose how many times the recipe each planned dish is: open its day, tap "1×" under the dish, then + or −. Two omelettes for breakfast is 2×, and half a recipe is ½×.
+- The shopping list counts it, and the recipe shows those amounts when you open it from the plan.
+
+**What we're testing**
+
+- Does the shopping list match what you cook when each dish has its own number?
+
+**Known gaps**
+
+- However many you make, it's one line in the cooking log.
+
 ## 0.20.1 · Several plans for the same days (2026-12-25)
 
 **What's new for you**
