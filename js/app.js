@@ -545,8 +545,7 @@
           ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`);
       const method = part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`);
       if (hand && !editing) {
-        const notes = [[shown && !(counts && !w.base) && makes(x, size), time].filter(Boolean).join(", "), x.books.join(", "), source ? source.site : x.from && `from ${x.from}`].filter(Boolean);
-        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1><div class="meta">${notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>${list}`, method]);
+        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1>${shown && !(counts && !w.base) ? `<p class="meta">${esc(makes(x, size))}</p>` : ""}${list}`, method]);
         return;
       }
       app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
@@ -581,11 +580,11 @@
       }, () => {});
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back.
-    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. The amounts are for the servings chosen in plain type.
+    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the pen. The amounts are for the servings chosen in plain type.
     const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}><button type="button" class="pen" aria-label="back to plain type">${PEN}</button>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div></div>`;
     async function turn() {
       const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (sides.length < 2 || card.getAnimations().length) return;
+      if (sides.every(s => s.offsetWidth) || card.getAnimations().length) return;   // all of it shows, on a bigger screen or without steps
       // It turns around the middle of what is on screen, with a glimpse of the table behind it.
       card.style.transformOrigin = `50% ${innerHeight / 2 - card.getBoundingClientRect().top}px`;
       if (!still) document.documentElement.classList.add("turning");
@@ -859,6 +858,8 @@
   }
   document.addEventListener("click", awake);
   document.addEventListener("visibilitychange", awake);
+  // A screen that is drawn again gives the focus back to what was tapped, and Safari then outlines it. So the outline is only for when a key was used last.
+  for (const [event, tapped] of [["pointerdown", true], ["keydown", false]]) addEventListener(event, () => document.documentElement.classList.toggle("tapped", tapped), true);
   addEventListener("hashchange", route);
   route();
 

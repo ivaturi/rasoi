@@ -21,6 +21,52 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - You can't add your own things to the list, such as coffee.
 - Checked in a simulated phone and iPad only.
 
+## 0.16.4 · No box around the pen (2026-12-25)
+
+**What's new for you**
+
+- Tapping the pen, or any other button, no longer leaves an orange box around it. With a keyboard, the box still shows where you are.
+
+**Known gaps**
+
+- Checked in a simulated phone and iPad only.
+
+## 0.16.3 · Only the recipe on the card (2026-12-25)
+
+**What's new for you**
+
+- The handwritten card has only the name, the servings, the ingredients and the steps. The time, the cookbooks and the source are in plain type.
+
+**Known gaps**
+
+- Checked in a simulated phone, iPad and computer only.
+
+## 0.16.2 · The whole card on a bigger screen (2026-12-25)
+
+**What's new for you**
+
+- On an iPad or a computer, the handwritten card shows the ingredients and the steps together, so there is nothing to turn over. Upright, the steps are under the ingredients; sideways, they are beside them.
+- A phone keeps the front, the back and the flip.
+
+**What we're testing**
+
+- Can you cook from the card on an iPad without touching it?
+
+**Known gaps**
+
+- Checked in a simulated phone, iPad and computer only.
+
+## 0.16.1 · Room at the top of a recipe (2026-12-25)
+
+**What's new for you**
+
+- A recipe opened from a cookbook with a long name no longer has the pen and "edit" under Rasoi's name on a phone. The long name is cut short instead.
+- The pen and "edit" are back at the right, beside Rasoi's name, instead of in the middle.
+
+**Known gaps**
+
+- Checked in a simulated phone and iPad only.
+
 ## 0.16.0 · The name on every screen (2026-12-25)
 
 **What's new for you**

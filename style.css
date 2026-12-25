@@ -21,6 +21,7 @@ button { cursor: pointer; touch-action: manipulation; }
 a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:root.tapped :is(a, button, [data-open]):focus-visible { outline: 0; }   /* it shows where a keyboard is, not what was tapped */
 #app { max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1.25rem calc(5rem + env(safe-area-inset-bottom)); }
 h1, h2 { font-family: var(--title); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 h2 { margin: 2rem 0 .6rem; font-size: var(--size-heading); }
@@ -31,8 +32,6 @@ small { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
 .top > a:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* a recipe or a cookbook with a long name */
 /* The sun, last in every header. What stands before it stays beside it, at the right. */
 .top > :first-child:not(#mode, .app-mark) { margin-right: auto; }
-.top > :is(a, button):first-child:has(+ span) { flex: none; margin-right: 0; }
-.top > :is(a, button):first-child + span { margin-right: auto; }
 .top > span { line-height: 1.25; }
 /* The small icon and name, which go home; the gear beside the large name on the home screen, out of the flow so that the name stays where it is; the title of a page. */
 .top .app-mark.app-mark { display: flex; flex: none; align-items: center; gap: .4rem; min-height: 44px; margin: 0 0 0 auto; padding: 0 0 0 .6rem; font: 600 1rem/1 var(--title, inherit); letter-spacing: -.02em; text-transform: none; color: var(--ink); }
@@ -155,7 +154,7 @@ button.row { width: 100%; text-align: left; }
 .dish { --size-title: 2.125rem; --size-read: 1rem; --size-note: .8125rem; }
 .dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
 .dish .top button:not(#mode) { min-height: 44px; padding: .7rem .4rem; }
-.dish .top .acts { display: flex; }
+.dish .top .acts { display: flex; flex: none; }   /* a long name of a cookbook gives way to it */
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
 .dish .title { margin: 1rem 0 .4rem; line-height: 1.1; }
@@ -242,6 +241,19 @@ button.row { width: 100%; text-align: left; }
 .index ol li { margin-bottom: .5rem; padding-left: 1.9rem; }
 .index ol li::before { color: var(--red); }
 .turn { align-self: flex-end; min-height: 44px; margin: auto -.4rem 0 0; padding: .8rem .4rem 0; font-size: var(--size-note); color: var(--soft); }
+/* A bigger screen has room for all of it, so nothing turns: the steps under the ingredients, or beside them when it's wider than it's high. A phone held sideways is wide but too low. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .index { --zoom: 1.2; position: relative; zoom: var(--zoom); max-width: 40rem; min-height: calc(100dvh / var(--zoom)); margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(1.6rem + env(safe-area-inset-bottom)); cursor: auto; }
+  .index > div, .index > div[hidden] { position: static; display: block !important; zoom: 1; max-width: none; min-height: 0; padding: 0; }
+  .index > div + div { margin-top: 1.5rem; }
+  .index :is(.turn, div + div > .pen) { display: none; }
+  .index .pen + section h2 { margin-bottom: .5rem; }
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .index:has(> div + div) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; align-items: start; max-width: 64rem; }
+  .index > div + div { margin-top: .9rem; padding-right: 1.5rem; }
+}
+@media (min-width: 1000px) and (min-height: 800px) { .index { --zoom: 1.35; } }
 
 .shots { display: flex; gap: .7rem; overflow-x: auto; margin-bottom: .7rem; }
 .shots li { flex: none; max-width: 85%; }
