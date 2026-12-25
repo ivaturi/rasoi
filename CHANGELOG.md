@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.21.1 · Levels you can tell apart (2026-12-25)
+
+**What's new for you**
+
+- On the recipes page, your cookbooks stand out. The lists that fill themselves, such as "to fill in", are plain lines with their number at the right.
+- Headings are small capitals on every page, as on a recipe, so they no longer look like one more name in the list.
+
+**What we're testing**
+
+- Can you tell a heading, a list and a cookbook apart at a glance?
+
+**Known gaps**
+
+- The lists on the recipes page no longer name the recipes in them. Open one to see them.
+
 ## 0.21.0 · A recipe on one page (2026-12-25)
 
 **What's new for you**

@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -122,10 +122,10 @@
   const uncooked = all => { const cooked = new Set(Store.cooked().map(c => c.id)); return all.filter(r => !cooked.has(r.id)); };
   const loose = all => all.filter(r => !r.books.length);
   function overview(all) {
-    const some = list => list.slice(0, 2).map(r => r.name).join(", ") + (list.length > 2 ? ` and ${list.length - 2} more` : "");
     const empty = all.filter(Format.empty), fresh = uncooked(all).length, books = Store.books(), out = loose(all);
     const shelf = (href, name, note = "") => `<li><a class="row" href="${href}"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</a></li>`;
-    return `<ul class="rows shelves">${shelf("#all", howMany(all.length))}${empty.length ? shelf("#empty", `${empty.length} to fill in`, some(empty)) : ""}${fresh ? shelf("#uncooked", `${fresh} not cooked yet`) : ""}${books.length && out.length ? shelf("#loose", `${out.length} not in a cookbook`, some(out)) : ""}</ul>
+    const quick = (href, name, n) => n ? `<li><a href="${href}"><span>${name}</span><span>${n}</span></a></li>` : "";
+    return `<ul class="quick">${quick("#all", "all recipes", all.length)}${quick("#empty", "to fill in", empty.length)}${quick("#uncooked", "not cooked yet", fresh)}${quick("#loose", "not in a cookbook", books.length && out.length)}</ul>
       <h2 class="yours">your cookbooks</h2><ul class="rows">${books.map(b => shelf(to("book", b.name), b.name, howMany(b.ids.length))).join("")}</ul>`;
   }
   // The line that makes a new cookbook. It opens straight on choosing its recipes. The name of one you have opens that one.

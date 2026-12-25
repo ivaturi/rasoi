@@ -2,6 +2,12 @@
 
 Tried, learned, next. Newest first.
 
+## 2026-12-25 · Levels on the recipes page
+
+- **Tried:** 0.11.0, where a heading was only a little larger than the names under it, and the lists that fill themselves looked the same as the cookbooks.
+- **Learned:** Abhi couldn't see that there are different levels of information. A small step in size reads as no step.
+- **Next:** 0.21.1, where each level differs in more than size: capitals, weight, typeface or where the number stands.
+
 ## 2026-12-25 · Adding a recipe
 
 - **Tried:** 0.9.0, where each part of a recipe opened on its own and "done", at the top, closed it.
