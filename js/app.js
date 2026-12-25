@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.13.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.13.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -320,9 +320,7 @@
     return Math.max(.5, more ? Math.floor(n / step + 1e-6) * step + step : Math.ceil(n / step - 1e-6) * step - step);
   }
 
-  // The handwritten look of a recipe, kept on this device. The pen beside "edit" switches it.
-  const HAND = "rasoi.hand.v1";
-  const byHand = () => { try { return localStorage.getItem(HAND) === "1"; } catch (e) { return false; } };
+  // The pen beside "edit" shows a recipe by hand, and takes you back.
   const PEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16.3 4.5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5zM14.2 6.6l3.2 3.2"/></svg>`;
 
   const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "from"];
@@ -348,7 +346,7 @@
     if (!Store.get(id)) return location.replace("#recipes");
     const inOrder = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
     const draft = Store.draft(id);
-    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), open = draft?.open || "", sizing = false, hand = byHand(), back = false;
+    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), open = draft?.open || "", sizing = false, hand = false, back = false;
     // What is saved now, with what was typed on top of it.
     const start = typed => {
       r = Store.get(id);
@@ -398,7 +396,7 @@
       const w = Format.work(x, editing ? {} : { k, flour: using[id] }), counts = !editing && bake && w.perFlour > 0;
       const size = counts && w.base ? w.flour / w.base : k, source = Format.link(x.from), steps = Format.steps(x.steps), time = Format.duration(Format.minutes(x.time)), shown = x.makes || (!editing && w.list.length);
       const field = (name, label, attributes, value) => `<label for="${name}">${label}</label><input id="${name}" autocomplete="off" enterkeyhint="done" ${attributes} value="${esc(value)}">`;
-      const head = `<header class="top">${editing ? `<span>${open || empty ? "" : "tap what you want to change"}</span>${open || !empty ? `<button type="button" id="done">done</button>` : `<a href="${cameFrom}">close</a>`}` : `<span></span><span><button type="button" id="pen" aria-pressed="${hand}" aria-label="handwritten">${PEN}</button><button type="button" id="edit">edit</button><a href="${cameFrom}">close</a></span>`}</header>`;
+      const head = `<header class="top">${editing ? `<span>${open || empty ? "" : "tap what you want to change"}</span>${open || !empty ? `<button type="button" id="done">done</button>` : `<a href="${cameFrom}">close</a>`}` : `<span></span><span><button type="button" class="pen" aria-label="show it handwritten">${PEN}</button><button type="button" id="edit">edit</button><a href="${cameFrom}">close</a></span>`}</header>`;
       const from = source ? (editing ? esc(source.site) : `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>`) : x.from ? `from ${esc(x.from)}` : "";
       // While reading, the servings open what changes the amounts.
       const facts = editing ? `<div class="facts">${part("makes", x.makes && esc(x.makes), field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, x.makes))}${x.makes && time && open !== "makes" && open !== "time" ? ", " : ""}${part("time", time, field("time", "cooking time <small>in minutes, from start to table</small>", `inputmode="numeric" placeholder="45"`, Format.minutes(x.time) || x.time))}</div>`
@@ -416,8 +414,13 @@
           <div id="reading">${reading(x)}</div>
           ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`);
       const method = part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`);
+      if (hand && !editing) {
+        const notes = [[shown && !(counts && !w.base) && makes(x, size), time].filter(Boolean).join(", "), x.books.join(", "), source ? source.site : x.from && `from ${x.from}`].filter(Boolean);
+        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1><div class="meta">${notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>${list}`, method]);
+        return;
+      }
       app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
-        ${hand && !editing ? indexCard(front + list, method) : front + list + method}
+        ${front + list + method}
         ${x.photos.length ? `<section><h2>${x.photos.length > 1 ? "photos" : "photo"}</h2>${shots(x.photos, editing && !open)}</section>` : ""}
         <p class="message" id="message" role="alert"></p>
         ${editing && !open ? `<div class="add"><p>add</p>${x.ingredients.trim() || steps.length ? `<div>${add(Object.keys(missing))}</div>` : `<div class="first">${add(["ingredients", "steps", "photo"])}</div><div class="rest">${add(["makes", "time", "books", "from"])}</div>`}</div><button type="button" id="away">delete recipe</button>` : ""}
@@ -427,20 +430,23 @@
       if (counts && $("#flour")) sizes(w);
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back.
-    const indexCard = (front, method) => !method ? `<div class="index"><div>${front}</div></div>`
-      : `<div class="index">${[front, method].map((side, n) => `<div${back === !!n ? "" : " hidden"}>${side}<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button></div>`).join("")}</div>`;
+    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. The amounts are for the servings chosen in plain type.
+    const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}><button type="button" class="pen" aria-label="back to plain type">${PEN}</button>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div></div>`;
     async function turn() {
       const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (sides.length < 2 || card.getAnimations().length) return;
+      // It turns around the middle of what is on screen, with a glimpse of the table behind it.
+      card.style.transformOrigin = `50% ${innerHeight / 2 - card.getBoundingClientRect().top}px`;
+      if (!still) document.documentElement.classList.add("turning");
       const swing = (from, to, easing) => still ? null : card.animate([from, to].map(a => ({ transform: `perspective(60rem) rotateY(${a}deg)` })), { duration: 170, easing, fill: "forwards" });
       const away = swing(0, 90, "ease-in");
       await away?.finished.catch(() => {});
       back = !back;
       sides.forEach((s, n) => { s.hidden = back !== !!n; });
       // The new side is read from its top.
-      const edge = card.getBoundingClientRect().top;
-      if (edge < 0) scrollTo(0, scrollY + edge - 12);
-      swing(-90, 0, "ease-out")?.finished.then(a => a.cancel(), () => {});
+      scrollTo(0, 0);
+      card.style.transformOrigin = `50% ${innerHeight / 2}px`;
+      swing(-90, 0, "ease-out")?.finished.then(a => { a.cancel(); document.documentElement.classList.remove("turning"); }, () => {});
       away?.cancel();
       card.querySelector(":scope > :not([hidden]) > .turn").focus({ preventScroll: true });
     }
@@ -519,14 +525,10 @@
     page.onclick = e => {
       const b = e.target.closest("button, [data-open]");
       // The whole card turns, except where there is something else to tap.
-      if (b ? b.classList.contains("turn") : e.target.closest(".index") && !e.target.closest("a, label, .size") && getSelection().isCollapsed) return turn();
+      if (b ? b.classList.contains("turn") : e.target.closest(".index") && getSelection().isCollapsed) return turn();
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
-      if (b.id === "pen") {
-        hand = !hand; back = false;
-        try { if (hand) localStorage.setItem(HAND, "1"); else localStorage.removeItem(HAND); } catch (err) {}   // it still changes, until you leave the page
-        again(); return $("#pen").focus({ preventScroll: true });
-      }
+      if (b.classList.contains("pen")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".pen").focus({ preventScroll: true }); }
       if (b.id === "edit") { editing = true; start(); return again(); }
       if (b.id === "done") return done();
       if (b.id === "size") { sizing = true; return again(); }
@@ -686,6 +688,7 @@
     const [, screen, id] = name.match(/^(recipe|edit|book|choose|log)-(.+)$/) || [];
     scrollTo(0, 0);
     app.classList.remove("finding");
+    document.documentElement.classList.remove("turning");
     app.onclick = app.oninput = app.onkeydown = app.onchange = null;   // a recipe listens to the whole page
     if (unsent && screen !== "choose") { unsent = false; quietly(); }
     if (screen) return ({ recipe, edit: id => recipe(id, true), book, choose, log })[screen](id);

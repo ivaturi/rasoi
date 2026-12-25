@@ -26,10 +26,11 @@
       root.dataset.font = Looks.font(own.font) || Looks.font(launchpad.font) || "space";
     }
     root.dataset.mode = own.mode || followedMode();
-    // The bar around the page on a phone.
-    document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--paper").trim();
+    bar();
     checked();
   }
+  // The bar around the page on a phone. A handwritten recipe has a paper of its own.
+  function bar() { document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--paper").trim(); }
 
   // The sun, at the top right of every screen, switches between light and dark: hollow in light, filled in dark.
   // A screen draws only its own <header class="top">, and the sun is added as the last thing in it, so a new screen has it too.
@@ -52,7 +53,7 @@
   }
   document.addEventListener("DOMContentLoaded", () => {
     sun();
-    new MutationObserver(sun).observe(document.getElementById("app"), { childList: true });
+    new MutationObserver(() => { sun(); bar(); }).observe(document.getElementById("app"), { childList: true });
   });
 
   read();

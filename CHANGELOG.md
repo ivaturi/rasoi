@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.13.1 · The card fills the screen (2026-12-25)
+
+**What's new for you**
+
+- The handwritten card is the whole screen now, edge to edge.
+- Only two things to tap: the pen, back to plain type, and the card, to turn it over.
+- A recipe always opens in plain type, since that is where the way back to your recipes is.
+
+**What we're testing**
+
+- Does it feel like holding a card?
+
+**Known gaps**
+
+- Photos, links and changing the servings are only in plain type. The card shows the amounts for the servings you chose there.
+- Checked in a simulated phone and iPad only.
+
 ## 0.13.0 · A recipe by hand (2026-12-25)
 
 **What's new for you**

@@ -172,17 +172,21 @@ button.row { width: 100%; text-align: left; }
 .add .rest button { color: var(--soft); }
 #away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
 
-/* The pen, and the recipe as a handwritten index card. The card is cream paper and dark ink in every theme, a little dimmer in the dark. */
-#pen svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#pen[aria-pressed=true] { color: var(--ink); }
-#pen[aria-pressed=true] path { fill: color-mix(in srgb, currentColor 35%, transparent); }
-.index { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --card: #fffaf0; --hand: "Hand", var(--text); margin: .9rem -.75rem 0; border-radius: 6px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px #0003, 0 6px 18px #0002; }
-[data-mode=dark] .index { --paper: #ecdfc3; --soft: #5f5646; --card: #f8efda; color-scheme: light; }
-.index > div { display: flex; flex-direction: column; min-height: 15rem; padding: 1.4rem 1.4rem 1.6rem; }
-.index > div:has(> .turn) { padding-bottom: .6rem; }
-.index .title { margin: 0 0 .6rem; padding-bottom: .6rem; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
+/* The pen, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
+.pen svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+:root:root:has(.index) { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --hand: "Hand", var(--text); color-scheme: light; }
+:root:root[data-mode=dark]:has(.index) { --paper: #ecdfc3; --soft: #5f5646; }
+:root.turning { background: color-mix(in srgb, #3a2c1c 45%, var(--paper)); overflow-x: clip; }
+.turning body::before { display: none; }
+#app:has(> .hand) { max-width: none; padding: 0; }
+.index { background: var(--paper); color: var(--ink); cursor: pointer; }
+.index > div { position: relative; display: flex; flex-direction: column; max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(.8rem + env(safe-area-inset-bottom)); }
+.index .pen { position: absolute; top: calc(1rem + env(safe-area-inset-top)); right: 1rem; display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
+.index .pen path { fill: color-mix(in srgb, currentColor 35%, transparent); }
+@media (min-width: 700px) { .index > div { zoom: 1.35; min-height: calc(100dvh / 1.35); } }
+.index .title { margin: 0 0 .6rem; padding: 0 2rem .6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
 .index h2 { margin: 1.5rem 0 .5rem; }
-.index section:first-child h2 { margin-top: 0; }
+.index .pen + section h2 { margin: 0 0 1.4rem; }   /* clear of the pen */
 .index .meta { font: 1.25rem/1.35 var(--hand); word-spacing: -.22em; }
 .index :is(.amounts, ol) { font: 1.4rem/1.35 var(--hand); word-spacing: -.22em; }
 .index .amounts { gap: .15rem 1.2rem; }
