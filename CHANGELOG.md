@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.12.0 · Search like Fairbairn (2026-12-25)
+
+**What's new for you**
+
+- Tap the search box on the recipes page and it moves to the top, with what fits right under it as you type. "cancel" takes you back.
+- The page with all your recipes has the same search box.
+- Recipes with your words in their name come first, then those that have them among the ingredients or cookbooks.
+- When no recipe has the name you typed, the last line adds it as a new recipe.
+
+**What we're testing**
+
+- Do you find a recipe, or add one, without thinking about which page you are on?
+
+**Known gaps**
+
+- Checked in a simulated phone only.
+
 ## 0.11.0 · Easier to read (2026-12-25)
 
 **What's new for you**

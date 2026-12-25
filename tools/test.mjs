@@ -89,6 +89,7 @@ const find = asked => { const { found, tags } = Find.search(box, asked); return 
 assert.deepEqual(find({}), ["crêpes,tomato soup,omelette", ""], "no tags until something is typed");
 assert.deepEqual([find({ text: "crepes" }), find({ text: "tomato  onion" }), find({ text: "FRENCH" }), find({ text: "zebra" })], [["crêpes", ""], ["tomato soup", "onion"], ["crêpes", "french"], ["", ""]]);
 assert.deepEqual([find({ text: "egg" }), find({ text: "m" }), find({ text: "an" })], [["crêpes,omelette", "eggs"], ["crêpes,tomato soup,omelette", "milk,meal"], ["tomato soup", "italian"]], "one letter only finds beginnings, and eggs are one tag");
+assert.equal(Find.search([{ ...box[2], name: "a stew", ingredients: "1 crepe" }, box[0]], { text: "crepe" }).found.map(r => r.name).join(), "crêpes,a stew", "names come before ingredients");
 assert.deepEqual([find({ text: "30" }), find({ text: "bre" }), find({ text: "water" })], [["crêpes", "30 min or less"], ["crêpes,omelette", "breakfast"], ["tomato soup", ""]]);
 assert.deepEqual([find({ chosen: ["egg"] }), find({ chosen: ["egg", "breakfast"], text: "fr" }), find({ chosen: ["meal", "dessert"] })], [["crêpes,omelette", ""], ["crêpes", "french"], ["", ""]], "every chosen tag has to fit");
 assert.deepEqual([Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], ["tomatoes", undefined]);

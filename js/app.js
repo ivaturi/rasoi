@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.11.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.12.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -29,7 +29,9 @@
 
   // ---- The recipes, laid out like Fairbairn's shelves: one box to search everything or add a title, the lists that fill themselves, and your cookbooks. ----
   // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
-  const wanted = { text: "", chosen: [] };
+  // The page with every recipe has the same box, and each of the two remembers its own search, so that coming back from a recipe finds it as it was.
+  const searches = { "#recipes": { text: "", chosen: [] }, "#all": { text: "", chosen: [] } };
+  let wanted = searches["#recipes"];
   let cameFrom = "#recipes";   // the list a recipe was opened from
   const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time))].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || r.time;
@@ -41,15 +43,22 @@
   // The name of a cookbook is a search, not a new recipe.
   const offer = (name, what) => bookOf(name) ? "" : `<div class="new"><p>“${esc(name)}” is new</p><button type="button" data-add>${what}</button></div>`;
 
-  function recipes() {
-    cameFrom = "#recipes";
-    app.innerHTML = `${top("")}<h1 class="title">recipes</h1><div id="above"></div>
-      <form id="box" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients and cookbooks, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"></form>
+  function recipes(every) {
+    cameFrom = every ? "#all" : "#recipes";
+    wanted = searches[cameFrom];
+    app.innerHTML = `${top("", every ? "#recipes" : undefined)}<h1 class="title">${every ? howMany(Store.all().length) : "recipes"}</h1><div id="above"></div>
+      <form id="box" class="find" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients and cookbooks, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"><button type="button" id="cancel" hidden>cancel</button></form>
       <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
       <p class="count" id="count" role="status"></p><div id="list"></div><div id="newbook"></div>`;
     const field = $("#search"), say = html => { $("#said").innerHTML = html; };
     field.oninput = () => { wanted.text = field.value; say(""); list(); };
     $("#box").onsubmit = e => { e.preventDefault(); field.blur(); };
+    // As in Fairbairn, tapping the box makes the page a search: the box moves to the top, with what fits right under it, until "cancel".
+    field.onfocus = () => { finding(); scrollTo(0, 0); };
+    field.onblur = () => setTimeout(() => { if (field.isConnected) finding(); }, 200);   // a moment later, so that nothing moves under the finger
+    const cancel = () => { Object.assign(wanted, { text: field.value = "", chosen: [] }); say(""); field.blur(); list(); };
+    $("#cancel").onclick = cancel;
+    field.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); cancel(); } };
     // A tapped match takes the place of what was typed, and the box keeps the cursor for the next word.
     $("#tags").onclick = e => {
       const { tag, chosen } = e.target.closest("button")?.dataset || {};
@@ -72,8 +81,14 @@
       quietly();
       toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
     };
-    plusBook();
+    if (!every) plusBook();
     list();
+  }
+  const searching = () => !!wanted.text.trim() || wanted.chosen.length > 0;
+  function finding() {
+    const on = searching() || document.activeElement === $("#search");
+    app.classList.toggle("finding", on);
+    $("#cancel").hidden = !on;
   }
   // Everything around the box is drawn on its own, so that neither typing nor a sync disturbs what is being typed.
   function list() {
@@ -84,12 +99,14 @@
     const { found, tags } = Find.search(all, wanted), name = Format.title(wanted.text), twin = name && all.find(r => r.name.toLowerCase() === name);
     $("#tags").innerHTML = wanted.chosen.map(k => { const n = esc(Find.nameOf(all, k)); return `<button type="button" class="on" data-tag="${esc(k)}" data-chosen="1" aria-label="remove ${n}">${n} <span aria-hidden="true">×</span></button>`; }).join("")
       + tags.map(t => `<button type="button" data-tag="${esc(t.key)}">${esc(t.name)}</button>`).join("");
-    const searching = !!name || wanted.chosen.length > 0;
-    $("#count").textContent = searching && all.length ? `${found.length} of ${all.length}` : "";
-    $("#newbook").hidden = searching || !all.length;
-    if (!searching && all.length) { $("#list").innerHTML = overview(all); return; }
+    const every = wanted === searches["#all"];
+    finding();
+    if (every) $(".title").textContent = howMany(all.length);
+    $("#count").textContent = searching() && all.length ? `${found.length} of ${all.length}` : "";
+    $("#newbook").hidden = searching() || !all.length;
+    if (!searching() && all.length && !every) { $("#list").innerHTML = overview(all); return; }
     $("#list").innerHTML = (found.length ? `<ul class="rows">${found.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : "")
-      + (!name ? "" : !twin ? offer(name, "add it") : found.includes(twin) ? "" : `<p class="hint">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
+      + (!name ? "" : !twin ? `<button type="button" class="plus" data-add>+ add “${esc(name)}” as a new recipe</button>` : found.includes(twin) ? "" : `<p class="hint">You already have <a href="${to("recipe", twin.id)}">${esc(twin.name)}</a>.</p>`)
       + (all.length || name ? "" : `<p class="lead">Your recipes gather here. Type the title of one you know by heart, and fill it in later.</p>`);
   }
   const howMany = n => n === 1 ? "1 recipe" : `${n} recipes`;
@@ -127,7 +144,6 @@
     cameFrom = hash;
     app.innerHTML = `${top("", "#recipes")}<h1 class="title">${title}</h1>${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to(screen, r.id))).join("")}</ul>` : `<p class="lead">${none}</p>`}`;
   }
-  const everyRecipe = () => { const all = Store.all(); listed("#all", howMany(all.length), all, "Your recipes gather here."); };
   const notCooked = () => listed("#uncooked", "not cooked yet", uncooked(Store.all()), "You've cooked them all.");
   const notInBook = () => listed("#loose", "not in a cookbook", loose(Store.all()), "Every recipe is in a cookbook.");
   const toFill = () => listed("#empty", "to fill in", Store.all().filter(Format.empty), "Nothing to fill in. A recipe you add by its title waits here.", "edit");
@@ -268,9 +284,7 @@
     let html = "", shown = log;
     $("#when").hidden = !name;
     if (name) {
-      // Those with the words in their name come before those that only have them among the ingredients.
-      const found = cooking.only ? all.filter(r => r.id === cooking.only) : Find.search(all, { text: name }).found, named = Find.search(all.map(r => ({ ...r, ingredients: "", books: [], from: "", time: "" })), { text: name }).found.map(r => r.id);
-      const fits = [...found.filter(r => named.includes(r.id)), ...found.filter(r => !named.includes(r.id))], on = cookedOn();
+      const fits = cooking.only ? all.filter(r => r.id === cooking.only) : Find.search(all, { text: name }).found, on = cookedOn();
       const line = r => {
         const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged ${done > 1 ? `${done} times ` : ""}for ${dayName(on)}` : past(r.id, log) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
         return `<li class="cooked"><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(text)}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
@@ -278,7 +292,7 @@
       html = (fits.length ? `<ul class="rows">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}` : "")
         + (cooking.only || all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
       // A dish whose recipe was deleted is found by its name.
-      const ids = new Set(found.map(r => r.id)), known = new Set(all.map(r => r.id));
+      const ids = new Set(fits.map(r => r.id)), known = new Set(all.map(r => r.id));
       shown = log.filter(c => ids.has(c.id) || !cooking.only && !known.has(c.id) && c.name.toLowerCase().includes(name));
     }
     const byId = Object.fromEntries(all.map(r => [r.id, r])), months = [...new Set(shown.map(c => c.day.slice(0, 7)))], dishes = month => shown.filter(c => c.day.startsWith(month));
@@ -640,10 +654,11 @@
     try { name = decodeURIComponent(name); } catch (e) {}
     const [, screen, id] = name.match(/^(recipe|edit|book|choose|log)-(.+)$/) || [];
     scrollTo(0, 0);
+    app.classList.remove("finding");
     app.onclick = app.oninput = app.onkeydown = app.onchange = null;   // a recipe listens to the whole page
     if (unsent && screen !== "choose") { unsent = false; quietly(); }
     if (screen) return ({ recipe, edit: id => recipe(id, true), book, choose, log })[screen](id);
-    ({ log: () => log(), recipes, all: everyRecipe, uncooked: notCooked, loose: notInBook, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
+    ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   addEventListener("hashchange", route);
   route();
@@ -651,7 +666,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes") list(); else if (onLog()) logged(); else if (/^#?(home|empty|all|uncooked|loose|book-.*)?$/.test(location.hash) && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if (/^#?(home|empty|uncooked|loose|book-.*)?$/.test(location.hash) && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();

@@ -26,6 +26,9 @@ const Find = (() => {
     const typed = plain(text).trim().replace(/\s+/g, " "), words = typed.split(" ").filter(Boolean);
     const fits = recipes.map(r => ({ r, tags: tagsOf(r) })).filter(x => chosen.every(k => x.tags.has(k)));
     const found = fits.filter(({ r, tags }) => { const all = plain([r.name, r.ingredients, r.from].join("\n")).replace(/\n/g, " "); return words.every(w => has(all, w) || [...tags.values()].some(t => shows(t, w))); });
+    // Those with the words in their name come first.
+    const named = ({ r }) => words.every(w => has(plain(r.name), w)) ? 0 : 1;
+    found.sort((a, b) => named(a) - named(b));
     const matching = word => {
       const hits = new Map();
       if (word) for (const x of found) for (const [key, name] of x.tags) if (!chosen.includes(key) && shows(name, word)) hits.set(key, { key, name: hits.get(key)?.name || name, n: (hits.get(key)?.n || 0) + 1 });

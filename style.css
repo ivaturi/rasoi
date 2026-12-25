@@ -59,6 +59,12 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .goto span { overflow-wrap: anywhere; }
 .goto span:last-child { flex: none; color: var(--soft); }
 #box { margin: .2rem 0 0; }
+/* While you search, the box is at the top and what fits is right under it. */
+.find { display: flex; align-items: center; gap: .4rem; }
+.find input { flex: 1; }
+.find input::-webkit-search-cancel-button { display: none; }
+#cancel { flex: none; min-height: 44px; margin-right: -.4rem; padding: 0 .4rem; color: var(--soft); }
+.finding > .title, .finding > #above, .finding > .top a { display: none; }
 #said { margin: 0; }
 #said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 #tags { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -83,7 +89,7 @@ p.under { margin-bottom: .8rem; }
 .shelves { margin-top: 1rem; }
 .count:empty { margin: .4rem 0 0; }
 .yours { margin: 2.4rem 0 .4rem; }
-.plus { min-height: 44px; margin-top: .4rem; font-size: var(--size-read); color: var(--soft); }
+.plus { min-height: 44px; margin-top: .4rem; text-align: left; overflow-wrap: anywhere; font-size: var(--size-read); color: var(--soft); }
 #newbook form { margin-top: 1rem; }
 .named { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
 .named button { min-height: 44px; font-size: var(--size-note); color: var(--soft); }
