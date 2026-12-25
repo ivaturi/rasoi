@@ -213,7 +213,7 @@ button.row { width: 100%; text-align: left; }
 .editing input.title { width: 100%; padding: 0; border-radius: 0; background: none; font: 600 var(--size-title)/1.2 var(--title); }
 .editing textarea { min-height: 8.5rem; overflow: hidden; resize: none; }
 .editing .two { margin-top: 0; }
-.editing label[for=steps] { margin-top: 1.4rem; }
+.dish.editing label[for=steps] { margin-top: 1.4rem; }
 #photos { margin-top: 1.1rem; }
 .bar { position: fixed; z-index: 1; inset: auto 0 0; padding: .6rem max(1.75rem, calc(50vw - 15.25rem)) calc(.9rem + env(safe-area-inset-bottom)); background: var(--paper); }
 .bar.lifted { padding-bottom: .6rem; }
