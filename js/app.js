@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.2";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -845,7 +845,7 @@
       const part = html => html ? `<section>${html}</section>` : "", title = `<h1 class="title">${esc(r.name)}</h1>`;
       const list = part(w.list.length && `<h2>ingredients</h2><div id="amounts">${amounts(r.kind, w.list)}</div>`), method = part(steps.length && `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`);
       if (hand) {
-        app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makes(r, size))}</p>` : ""}${list}`, method]);
+        app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makes(r, size))}</p>` : ""}${list}`, method && `<p class="title">${esc(r.name)}</p>${method}`]);
         return;
       }
       // The servings open what changes the amounts.
@@ -879,7 +879,7 @@
         quietly();
       }, () => {});
     }
-    // By hand it is an index card: the ingredients on the front and the steps on the back.
+    // By hand it is an index card: the ingredients on the front and the steps on the back, each under the name.
     // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the pen. The amounts are for the servings chosen in plain type.
     const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}><button type="button" class="pen" aria-label="back to plain type">${PEN}</button>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div></div>`;
     async function turn() {

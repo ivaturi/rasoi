@@ -298,7 +298,7 @@ button.row { width: 100%; text-align: left; }
 @media (min-width: 700px) { .index > div { zoom: 1.35; min-height: calc(100dvh / 1.35); } }
 .index .title { margin: 0 0 .6rem; padding: 0 2rem .6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
 .index h2 { margin: 1.5rem 0 .5rem; }
-.index .pen + section h2 { margin: 0 0 1.4rem; }   /* clear of the pen */
+.index > div + div > .title { font-size: 1.7rem; }   /* the name again, over the steps */
 .index .meta { font: 1.25rem/1.35 var(--hand); word-spacing: -.22em; }
 .index :is(.amounts, ol) { font: 1.4rem/1.35 var(--hand); word-spacing: -.22em; }
 .index .amounts { gap: .15rem 1.2rem; }
@@ -312,8 +312,8 @@ button.row { width: 100%; text-align: left; }
   .index { --zoom: 1.2; position: relative; zoom: var(--zoom); max-width: 40rem; min-height: calc(100dvh / var(--zoom)); margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(1.6rem + env(safe-area-inset-bottom)); cursor: auto; }
   .index > div, .index > div[hidden] { position: static; display: block !important; zoom: 1; max-width: none; min-height: 0; padding: 0; }
   .index > div + div { margin-top: 1.5rem; }
-  .index :is(.turn, div + div > .pen) { display: none; }
-  .index .pen + section h2 { margin-bottom: .5rem; }
+  .index :is(.turn, div + div > :is(.pen, .title)) { display: none; }
+  .index > div + div h2 { margin-top: 0; }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   .index:has(> div + div) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; align-items: start; max-width: 64rem; }

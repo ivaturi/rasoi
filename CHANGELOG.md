@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.21.2 · The name on both sides (2026-12-25)
+
+**What's new for you**
+
+- On a phone, the steps side of the handwritten card shows the recipe's name too, smaller than on the front.
+
+**What we're testing**
+
+- Can you tell which recipe you're cooking without turning the card back?
+
+**Known gaps**
+
+- Only tried on a simulated phone and iPad.
+
 ## 0.21.1 · Levels you can tell apart (2026-12-25)
 
 **What's new for you**
