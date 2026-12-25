@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.9.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.10.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -10,16 +10,14 @@
   const to = (screen, id) => `#${screen}-${encodeURIComponent(id)}`;
 
   // ---- Home: the way to each part of the kitchen ----
-  const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg>`;
   // Laid out like the other apps: the name a third of the way down, and settings in a corner. The four parts weigh the same.
   function home() {
     const all = Store.all(), empty = all.filter(Format.empty).length, part = (to, name, note, later) => `<li><a class="part${later ? " later" : ""}" href="#${to}"><b>${name}</b><small>${note}</small></a></li>`;
-    app.innerHTML = `<header class="top home-top"><button id="mode" type="button" role="switch" aria-checked="${RasoiTheme.dark()}" aria-label="dark mode">${SUN}</button></header>
+    app.innerHTML = `<header class="top"></header>
       <div class="home">${Store.trouble() ? `<a class="trouble" href="#sync">Your recipes aren't being saved to GitHub. See why</a>` : ""}
         <h1>rasoi <small>kitchen</small></h1><p>what's cooking at home?</p>
         <nav aria-label="kitchen"><ul>${part("log", "cooking log", esc(lately()))}${part("recipes", "recipes", all.length ? `${all.length} saved${empty ? `, ${empty} to fill in` : ""}` : "add your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav></div>
       <div class="foot"><a href="#settings">settings</a></div>`;
-    $("#mode").onclick = RasoiTheme.toggle;
   }
   // What was cooked last, for the menu: "dal, yesterday".
   function lately() {

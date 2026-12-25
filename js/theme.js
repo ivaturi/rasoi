@@ -28,9 +28,32 @@
     root.dataset.mode = own.mode || followedMode();
     // The bar around the page on a phone.
     document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--paper").trim();
-    const sun = document.getElementById("mode");
-    if (sun) sun.setAttribute("aria-checked", root.dataset.mode === "dark");
+    checked();
   }
+
+  // The sun, at the top right of every screen, switches between light and dark: hollow in light, filled in dark.
+  // A screen draws only its own <header class="top">, and the sun is added as the last thing in it, so a new screen has it too.
+  function sun() {
+    const top = document.querySelector("#app .top");
+    if (!top || document.getElementById("mode")) return;
+    top.insertAdjacentHTML("beforeend", `<button id="mode" type="button" role="switch" aria-label="dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg></button>`);
+    document.getElementById("mode").onclick = toggle;
+    checked();
+  }
+  function checked() {
+    const button = document.getElementById("mode");
+    if (button) button.setAttribute("aria-checked", root.dataset.mode === "dark");
+  }
+  // Back to what the launchpad has means following it again.
+  function toggle() {
+    const mode = root.dataset.mode === "dark" ? "light" : "dark";
+    if (mode === followedMode()) delete own.mode; else own.mode = mode;
+    save();
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    sun();
+    new MutationObserver(sun).observe(document.getElementById("app"), { childList: true });
+  });
 
   read();
   addEventListener("storage", read);
@@ -43,13 +66,6 @@
     own: kind => Looks[kind](own[kind]),
     pick(kind, id) {
       if (id) own[kind] = id; else { delete own[kind]; if (kind === "theme") delete own.mode; }
-      save();
-    },
-    dark: () => root.dataset.mode === "dark",
-    // Back to what the launchpad has means following it again.
-    toggle() {
-      const mode = root.dataset.mode === "dark" ? "light" : "dark";
-      if (mode === followedMode()) delete own.mode; else own.mode = mode;
       save();
     }
   };

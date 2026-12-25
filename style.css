@@ -24,8 +24,10 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: .9rem; color: var(--soft); }
 .top a { padding: .7rem 0 .7rem 1rem; }
 /* Home, with the same places, sizes and weights as in Agora, Flux and Circuits */
-.home-top { justify-content: flex-end; }
-#mode { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -.6rem; color: var(--soft); }
+/* The sun, last in every header. What stands before it stays beside it, at the right. */
+.top > :first-child:not(#mode) { margin-right: auto; }
+.top #mode { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -.6rem 0 .5rem; padding: 0; color: var(--soft); }
+.top #mode:first-child { margin-left: auto; }
 #mode svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #app:has(> .home) { display: flex; flex-direction: column; padding-inline: 1.75rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-weight: 300; }
 .home { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 1rem 0; font-size: .95rem; color: var(--soft); }
@@ -113,7 +115,7 @@ button.row { width: 100%; text-align: left; }
 #app:has(> .dish) { padding-inline: 1.75rem; }
 .dish { font-weight: 300; }
 .dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
-.dish .top span:last-child { display: flex; gap: .6rem; }
+.dish .top span:nth-child(2) { display: flex; gap: .6rem; }
 .dish .top :is(a, button) { min-height: 44px; padding: .7rem 0 .7rem 1rem; }
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
