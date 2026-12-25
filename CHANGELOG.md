@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.18.0 · A list without recipes (2026-12-25)
+
+**What's new for you**
+
+- "+ new list" on the shopping page opens an empty list. Type what you need, several things at once with commas between them.
+- Give a list a name when you want to, and clear what's bought to use it again.
+- You can add your own things, such as coffee, to the shopping list of a week or an occasion too.
+- The shopping page always shows all your lists.
+
+**What we're testing**
+
+- Is it as quick as a note on your phone?
+
+**Known gaps**
+
+- Update Rasoi on all your devices before you use it: 0.17.0 takes a list for an occasion.
+- Checked in a simulated phone and iPad only.
+
 ## 0.17.0 · Plan it, buy it, cook it (2026-12-25)
 
 **What's new for you**

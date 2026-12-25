@@ -147,6 +147,11 @@ a.plus { display: inline-block; padding: .5rem 0; }
   #side > h2 { margin: .75rem 0 .6rem; }
   #side .lead { margin-top: .5rem; }
 }
+/* What you added yourself can be taken off again, and the amounts stay in line. */
+#ticks li:has(> .off) { display: flex; align-items: center; }
+#ticks li > .tick:not(:only-child) { flex: 1; }
+#ticks:has(.off) li:not(:has(> .off)) { padding-right: calc(44px - .8rem); }
+#clear, #list .between { min-height: 44px; }
 /* What is made or bought steps back, so that what is left stands out. */
 #ticks .tick b { flex: none; max-width: 50%; margin-left: auto; font: 400 var(--size-read)/1.3 var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 #ticks .tick:has(b) { color: var(--ink); }

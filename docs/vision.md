@@ -36,7 +36,7 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 
 1. **Recipes:** log them, keep them, cook from them.
 2. **Meal planner:** next week, Monday to Saturday, or an occasion with a set of dishes. A dish ticked off goes in the cooking log. *(Abhi, 2026-12-25)*
-3. **Shopping list:** what a plan needs, ticked off in the shop. *(Abhi, 2026-12-25)*
+3. **Shopping list:** what a plan needs, or a list you type yourself, ticked off in the shop. *(Abhi, 2026-12-25)*
 4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)*
 
 ## Releases
@@ -53,5 +53,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 | 0.8 | No more type, or cooking and baking *(Abhi, 2026-12-24)*: cookbooks do that job, and baker's math is a way to write amounts | If there are fewer fields, more recipes get filled in. |
 | 0.9 | One recipe page to read and change *(Abhi, 2026-12-24)*, where only the name stands out | If nothing competes for attention, it's easier to cook from and to fill in. |
 | 0.17 | The meal planner and its shopping lists *(Abhi, 2026-12-25)* | If the shopping list writes itself, the week gets planned. |
+| 0.18 | Shopping lists without recipes *(Abhi, 2026-12-25)* | If a list is as quick as a note, all the shopping is in one place. |
 
 What comes next is agreed with Abhi, one release at a time.

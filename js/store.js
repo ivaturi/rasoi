@@ -102,6 +102,13 @@ const Store = (() => {
     mark("plans", [{ key: key + day, name: dish, on }]);
     return times <= ticks && cook(day, id, dish);
   }
+  // Lines you add to a shopping list yourself: [{ key, text }], the ingredient's key and the line as it is kept. What was bought before doesn't count for them.
+  function want(name, lines) {
+    drop("plans", lines.flatMap(({ key }) => under("plans", `${name}\tbought\t${key}`)));
+    return mark("plans", [{ key: name, name, on: true }, ...lines.map(({ text }) => ({ key: `${name}\titem\t${text}`, name: text, on: true }))]);
+  }
+  // Takes them off again. Gives back a function that undoes it.
+  const unwant = (name, items) => drop("plans", items.flatMap(({ key, own }) => [...own.flatMap(text => under("plans", `${name}\titem\t${text}`)), ...under("plans", `${name}\tbought\t${key}`)]));
   // An ingredient that was bought, in every plan that needs it: [{ name, need }], the plan and the amount.
   function buy(key, plans, on = true) {
     if (on) mark("plans", plans.map(({ name, need }) => ({ key: `${name}\tbought\t${key}\t${need}`, name: key, on }))); else drop("plans", plans.flatMap(({ name }) => under("plans", `${name}\tbought\t${key}`)));
@@ -241,7 +248,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, plan, made, buy, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, plan, made, want, unwant, buy, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.

@@ -234,6 +234,15 @@ const cook = { a: { kind: "cooking", ingredients: "300 g rice\n1 onion, sliced\n
 const toBuy = ids => { const { items, unknown } = Plan.shopping([...ids].map(id => ({ id, name: id })), id => cook[id]); return [items.map(i => `${i.name} ${i.amount}`.trim()).join(", "), unknown.map(d => d.id).join("")]; };
 assert.deepEqual([toBuy("ab"), toBuy("aa"), toBuy("ceex"), toBuy("d")], [["garlic 2 cloves, oil 1⅔ tbsp, onion 2, rice 500 g, salt 5 g, tomatoes 1 tin", ""], ["garlic 4 cloves, oil 2 tbsp, onion 2, rice 600 g, salt", ""], ["eggs 3, flour 250 g, milk 500 ml".replace("500 ml", "500 g"), "ex"], ["flour, milk", ""]]);
 assert.deepEqual([[["300 g"], "200 g"], [["300 g"], "500 g"], [["300 g", "500 g"], "500 g"], [["45 ml"], "3 tbsp"], [[""], ""], [[""], "5 g"], [undefined, ""], [["2 clove"], "2 g"]].map(a => Plan.enough(...a)), [true, false, true, true, true, false, false, false]);
+// Lines you add yourself, and lists without dishes
+const mine = { "list: my list": "list: my list", "list: my list\titem\t2000 ml milk": "milk", "list: my list\titem\tcoffee": "coffee", "list: my list\tbought\tcoffee\t": "coffee" };
+assert.deepEqual(Format.fromPlans(Format.toPlans(mine)), mine);
+assert.deepEqual(Plan.shopping([], () => null, ["2 l milk", "coffee", "1 l milk", "sparkling water"]).items.map(i => [i.name, i.amount, i.own.length]), [["milk", "3 l", 2], ["coffee", "", 1], ["sparkling water", "", 1]]);
+assert.deepEqual(Plan.shopping([{ id: "a" }], id => cook[id], ["200 g rice", "coffee"]).items.filter(i => i.own.length).map(i => `${i.name} ${i.amount}`), ["coffee ", "rice 500 g"], "added to what the dishes need");
+phone.want("list: x", [{ key: "milk", text: "milk" }]); phone.buy("milk", [{ name: "list: x", need: "" }]); await both();
+const own = s => s.plans().filter(p => p.name === "list: x").map(p => p.own.join() + "|" + Object.keys(p.bought)).join(); assert.equal(own(pad), "milk|milk");
+const unclear = pad.unwant("list: x", [{ key: "milk", own: ["milk"] }]); assert.equal(own(pad), "|"); unclear(); assert.equal(own(pad), "milk|milk");
+pad.want("list: x", [{ key: "milk", text: "milk" }]); assert.equal(own(pad), "milk|", "wanted again"); pad.removeNamed("plans", "list: x"); await both(); assert.equal(own(phone), "");
 // On two devices, with the ticks in the cooking log
 const plansOn = s => s.plans().map(p => `${p.name}: ${p.dishes.map(d => d.id + (d.done.length ? "!" : "")).join()} ${Object.keys(p.bought)}`).join("; "), feb = s => s.cooked().filter(c => c.day.startsWith("2027-02")).length, dishOn = (s, id) => s.plans().find(p => p.name === "feast").dishes.find(d => d.id === id);
 phone.plan("feast"); phone.plan("feast", "", "dal", "dal"); pad.plan("feast", "", "rice", "rice"); await both(); await both();

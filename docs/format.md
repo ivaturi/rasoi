@@ -104,6 +104,10 @@ The meal planner is in one file, `plans.md`, with a heading for each week or occ
 - [x] monday dinner: [dal](recipes/dal.md) 2026-12-28
 - [ ] tuesday lunch: [risotto](recipes/risotto.md)
 
+### to buy
+
+- coffee
+
 ### bought
 
 - rice: 300 g
@@ -112,5 +116,7 @@ The meal planner is in one file, `plans.md`, with a heading for each week or occ
 
 - [ ] [dal](recipes/dal.md)
 ```
+
+"To buy" is what you added to the shopping list yourself. A list without dishes has a heading such as `## list: party`, and only those lines.
 
 A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Here too, a line you write by hand can do without the link and the box.
