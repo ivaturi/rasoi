@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.13.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.14.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -323,6 +323,11 @@
     return Math.max(.5, more ? Math.floor(n / step + 1e-6) * step + step : Math.ceil(n / step - 1e-6) * step - step);
   }
 
+  // The handwritten look of a recipe, kept on this device. The pen beside "edit" switches it.
+  const HAND = "rasoi.hand.v1";
+  const byHand = () => { try { return localStorage.getItem(HAND) === "1"; } catch (e) { return false; } };
+  const PEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16.3 4.5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5zM14.2 6.6l3.2 3.2"/></svg>`;
+
   const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "from"];
   const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };   // with baker's math, which is kind "baking"
   const EXAMPLES = { cooking: "onions 2, sliced&#10;tomatoes 400 g&#10;salt", percent: "flour 100&#10;milk 200&#10;salt 1&#10;eggs 3 pcs", parts: "flour 1&#10;milk 2&#10;eggs 3 pcs", weight: "flour 250 g&#10;milk 500 g&#10;eggs 3" };
@@ -346,7 +351,7 @@
     if (!Store.get(id)) return location.replace("#recipes");
     const inOrder = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
     const draft = Store.draft(id);
-    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), open = draft?.open || "", sizing = false;
+    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), open = draft?.open || "", sizing = false, hand = byHand(), back = false;
     // What is saved now, with what was typed on top of it.
     const start = typed => {
       r = Store.get(id);
@@ -396,8 +401,8 @@
       const w = Format.work(x, editing ? {} : { k, flour: using[id] }), counts = !editing && bake && w.perFlour > 0;
       const size = counts && w.base ? w.flour / w.base : k, source = Format.link(x.from), steps = Format.steps(x.steps), time = Format.duration(Format.minutes(x.time)), shown = x.makes || (!editing && w.list.length);
       const field = (name, label, attributes, value) => `<label for="${name}">${label}</label><input id="${name}" autocomplete="off" enterkeyhint="done" ${attributes} value="${esc(value)}">`;
-      const back = `<a href="${cameFrom}">‹ ${esc(listName())}</a>`, tap = editing && !open && !empty;
-      const head = `<header class="top">${!editing ? `${back}<button type="button" id="edit">edit</button>` : open || !empty ? `<span></span><button type="button" id="done">done</button>` : back}</header>${tap ? `<p class="hint">tap what you want to change</p>` : ""}`;
+      const way = `<a href="${cameFrom}">‹ ${esc(listName())}</a>`, tap = editing && !open && !empty;
+      const head = `<header class="top">${!editing ? `${way}<span class="acts"><button type="button" id="pen" aria-pressed="${hand}" aria-label="handwritten">${PEN}</button><button type="button" id="edit">edit</button></span>` : open || !empty ? `<span></span><button type="button" id="done">done</button>` : way}</header>${tap ? `<p class="hint">tap what you want to change</p>` : ""}`;
       const from = source ? (editing ? esc(source.site) : `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>`) : x.from ? `from ${esc(x.from)}` : "";
       // While reading, the servings open what changes the amounts.
       const facts = editing ? `<div class="facts">${part("makes", x.makes && esc(x.makes), field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, x.makes))}${x.makes && time && open !== "makes" && open !== "time" ? ", " : ""}${part("time", time, field("time", "cooking time <small>in minutes, from start to table</small>", `inputmode="numeric" placeholder="45"`, Format.minutes(x.time) || x.time))}</div>`
@@ -405,17 +410,18 @@
       const flour = counts && (sizing || !w.base) ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : "";
       const missing = editing && !open ? { ingredients: !x.ingredients.trim(), steps: !steps.length, photo: true, makes: !x.makes, time: !time, books: !x.books.length, from: !x.from } : {};
       const add = names => names.filter(n => missing[n]).map(n => `<button type="button" ${n === "photo" ? `id="add"` : `data-open="${n}"`}>${{ makes: "servings", books: "cookbook", from: "source", photo: x.photos.length ? "another photo" : "photo" }[n] || n}</button>`).join("");
-      app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
-        ${part("name", `<h1 class="title">${esc(x.name)}</h1>`, field("name", "name", "", x.name))}
+      const front = `${part("name", `<h1 class="title">${esc(x.name)}</h1>`, field("name", "name", "", x.name))}
         <div class="meta">${facts}${part("books", esc(x.books.join(", ")), `<p class="label" id="in-books">cookbooks</p><div id="shelves" role="group" aria-labelledby="in-books"></div>`)}
           ${past(id) ? editing ? `<section>${past(id)}</section>` : `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}
-          ${part("from", from, field("from", "source <small>a link, or the book or magazine</small>", `autocapitalize="off" placeholder="https://youtube.com/…"`, x.from))}</div>${flour}
-        ${part("ingredients", w.list.length ? `<h2>ingredients</h2><div id="amounts">${amounts(x.kind, w.list)}</div>` : "", `<label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="${Math.max(6, x.ingredients.split("\n").length + 1)}" autocapitalize="off" placeholder="${EXAMPLES[bake ? x.ratio : "cooking"]}">${esc(x.ingredients)}</textarea>
+          ${part("from", from, field("from", "source <small>a link, or the book or magazine</small>", `autocapitalize="off" placeholder="https://youtube.com/…"`, x.from))}</div>${flour}`;
+      const list = part("ingredients", w.list.length ? `<h2>ingredients</h2><div id="amounts">${amounts(x.kind, w.list)}</div>` : "", `<label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="${Math.max(6, x.ingredients.split("\n").length + 1)}" autocapitalize="off" placeholder="${EXAMPLES[bake ? x.ratio : "cooking"]}">${esc(x.ingredients)}</textarea>
           <div class="tabs" role="group" aria-label="amounts">${[["", "as written"], ["1", "baker's math"]].map(([on, text]) => `<button type="button" data-bakers="${on}" aria-pressed="${bake === !!on}">${text}</button>`).join("")}</div>
           ${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${x.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[x.ratio]}</p>` : ""}
           <div id="reading">${reading(x)}</div>
-          ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`)}
-        ${part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`)}
+          ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`);
+      const method = part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`);
+      app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
+        ${hand && !editing ? indexCard(front + list, method) : front + list + method}
         ${x.photos.length ? `<section><h2>${x.photos.length > 1 ? "photos" : "photo"}</h2>${shots(x.photos, editing && !open)}</section>` : ""}
         <p class="message" id="message" role="alert"></p>
         ${editing && !open ? `<div class="add"><p>add</p>${x.ingredients.trim() || steps.length ? `<div>${add(Object.keys(missing))}</div>` : `<div class="first">${add(["ingredients", "steps", "photo"])}</div><div class="rest">${add(["makes", "time", "books", "from"])}</div>`}</div><button type="button" id="away">delete recipe</button>` : ""}
@@ -423,6 +429,24 @@
       fillShots();
       if (open === "books") reshelve();
       if (counts && $("#flour")) sizes(w);
+    }
+    // By hand it is an index card: the ingredients on the front and the steps on the back.
+    const indexCard = (front, method) => !method ? `<div class="index"><div>${front}</div></div>`
+      : `<div class="index">${[front, method].map((side, n) => `<div${back === !!n ? "" : " hidden"}>${side}<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button></div>`).join("")}</div>`;
+    async function turn() {
+      const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (sides.length < 2 || card.getAnimations().length) return;
+      const swing = (from, to, easing) => still ? null : card.animate([from, to].map(a => ({ transform: `perspective(60rem) rotateY(${a}deg)` })), { duration: 170, easing, fill: "forwards" });
+      const away = swing(0, 90, "ease-in");
+      await away?.finished.catch(() => {});
+      back = !back;
+      sides.forEach((s, n) => { s.hidden = back !== !!n; });
+      // The new side is read from its top.
+      const edge = card.getBoundingClientRect().top;
+      if (edge < 0) scrollTo(0, scrollY + edge - 12);
+      swing(-90, 0, "ease-out")?.finished.then(a => a.cancel(), () => {});
+      away?.cancel();
+      card.querySelector(":scope > :not([hidden]) > .turn").focus({ preventScroll: true });
     }
     const again = () => { const y = scrollY; draw(); scrollTo(0, y); };
 
@@ -498,8 +522,15 @@
     };
     page.onclick = e => {
       const b = e.target.closest("button, [data-open]");
+      // The whole card turns, except where there is something else to tap.
+      if (b ? b.classList.contains("turn") : e.target.closest(".index") && !e.target.closest("a, label, .size") && getSelection().isCollapsed) return turn();
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
+      if (b.id === "pen") {
+        hand = !hand; back = false;
+        try { if (hand) localStorage.setItem(HAND, "1"); else localStorage.removeItem(HAND); } catch (err) {}   // it still changes, until you leave the page
+        again(); return $("#pen").focus({ preventScroll: true });
+      }
       if (b.id === "edit") { editing = true; start(); return again(); }
       if (b.id === "done") return done();
       if (b.id === "size") { sizing = true; return again(); }
@@ -596,7 +627,7 @@
   function sources() {
     app.innerHTML = `<div class="settings">${top("settings", "#settings")}<h1 class="title">sources</h1>
       <p class="s-print">In baker's math all the flour together is 100%, and everything else is a share of it. Flour given in dl is counted as 60 g per dl when you ask for it, which fits wheat flour best.</p>
-      <p class="s-print">The <a href="https://github.com/ivaturi/rasoi" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
+      <p class="s-print">The <a href="https://github.com/ivaturi/rasoi" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a>, <a href="fonts/Inter-OFL.txt">Inter</a> and, for the handwriting, <a href="fonts/LaBelleAurore-OFL.txt">La Belle Aurore</a> by Kimberly Geswein (SIL Open Font License).</p>
       <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own private repository.</p></div>`;
   }
 

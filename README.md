@@ -28,4 +28,4 @@ A push to `main` runs the test and deploys.
 - The token is under `rasoi.repo.token`, not `rasoi.gist.token`: it opens one repository and can't read gists, so the launchpad must not use it as one. Until the launchpad knows this name, its dot for Rasoi stays hollow and "disconnect all" doesn't cover the photos.
 - Connecting never asks which side to keep. Every recipe is its own file, so nothing is replaced: recipes from both sides are added together, and if the same one was changed on both, both versions stay.
 
-MIT, see [LICENSE](LICENSE). The Inter font has [its own licence](fonts/Inter-OFL.txt).
+MIT, see [LICENSE](LICENSE). The fonts have their own licences: [Inter](fonts/Inter-OFL.txt) and [La Belle Aurore](fonts/LaBelleAurore-OFL.txt), the handwriting.
