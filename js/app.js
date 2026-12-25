@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.2";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -455,11 +455,11 @@
       }, () => {});
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back.
-    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. The amounts are for the servings chosen in plain type.
+    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the pen. The amounts are for the servings chosen in plain type.
     const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}><button type="button" class="pen" aria-label="back to plain type">${PEN}</button>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div></div>`;
     async function turn() {
       const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (sides.length < 2 || card.getAnimations().length) return;
+      if (sides.every(s => s.offsetWidth) || card.getAnimations().length) return;   // all of it shows, on a bigger screen or without steps
       // It turns around the middle of what is on screen, with a glimpse of the table behind it.
       card.style.transformOrigin = `50% ${innerHeight / 2 - card.getBoundingClientRect().top}px`;
       if (!still) document.documentElement.classList.add("turning");

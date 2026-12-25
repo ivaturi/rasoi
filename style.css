@@ -222,6 +222,19 @@ button.row { width: 100%; text-align: left; }
 .index ol li { margin-bottom: .5rem; padding-left: 1.9rem; }
 .index ol li::before { color: var(--red); }
 .turn { align-self: flex-end; min-height: 44px; margin: auto -.4rem 0 0; padding: .8rem .4rem 0; font-size: var(--size-note); color: var(--soft); }
+/* A bigger screen has room for all of it, so nothing turns: the steps under the ingredients, or beside them when it's wider than it's high. A phone held sideways is wide but too low. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .index { --zoom: 1.2; position: relative; zoom: var(--zoom); max-width: 40rem; min-height: calc(100dvh / var(--zoom)); margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(1.6rem + env(safe-area-inset-bottom)); cursor: auto; }
+  .index > div, .index > div[hidden] { position: static; display: block !important; zoom: 1; max-width: none; min-height: 0; padding: 0; }
+  .index > div + div { margin-top: 1.5rem; }
+  .index :is(.turn, div + div > .pen) { display: none; }
+  .index .pen + section h2 { margin-bottom: .5rem; }
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .index:has(> div + div) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; align-items: start; max-width: 64rem; }
+  .index > div + div { margin-top: .9rem; padding-right: 1.5rem; }
+}
+@media (min-width: 1000px) and (min-height: 800px) { .index { --zoom: 1.35; } }
 
 .shots { display: flex; gap: .7rem; overflow-x: auto; margin-bottom: .7rem; }
 .shots li { flex: none; max-width: 85%; }

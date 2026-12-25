@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.16.2 · The whole card on a bigger screen (2026-12-25)
+
+**What's new for you**
+
+- On an iPad or a computer, the handwritten card shows the ingredients and the steps together, so there is nothing to turn over. Upright, the steps are under the ingredients; sideways, they are beside them.
+- A phone keeps the front, the back and the flip.
+
+**What we're testing**
+
+- Can you cook from the card on an iPad without touching it?
+
+**Known gaps**
+
+- Checked in a simulated phone, iPad and computer only.
+
 ## 0.16.1 · Room at the top of a recipe (2026-12-25)
 
 **What's new for you**
