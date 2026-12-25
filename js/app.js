@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.2";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.3";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -42,7 +42,7 @@
   let wanted = searches["#recipes"];
   let cameFrom = "#recipes";   // the list a recipe was opened from
   const LISTS = { "#recipes": "recipes", "#all": "all recipes", "#uncooked": "not cooked yet", "#loose": "not in a cookbook", "#empty": "to fill in", "#log": "cooking log" };
-  const listName = () => LISTS[cameFrom] || (/^#shop/.test(cameFrom) ? "shopping list" : planName(decodeURIComponent(cameFrom.replace(/^#(book|plan)-/, ""))));
+  const listName = () => LISTS[cameFrom] || (/^#(shop|buying)/.test(cameFrom) ? "shopping list" : planName(decodeURIComponent(cameFrom.replace(/^#(book|plan)-/, ""))));
   const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time))].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || r.time;
   const entry = (r, to, but) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : about(r, but) || makes(r, 1))}</small></a></li>`;
@@ -462,11 +462,48 @@
     const { items, unknown } = Plan.shopping(p.dishes.filter(d => !d.done.length), Store.get, p.own);
     return { items: items.map(i => ({ ...i, got: Plan.enough(p.bought[i.key], i.need) })), unknown };
   }
+  // The lists to shop for together: all of them, except those you took the tick off, which this browser remembers.
+  const APART = "rasoi.apart";
+  const apart = () => { try { return JSON.parse(localStorage.getItem(APART)) || []; } catch (e) { return []; } };
+  const picked = () => { const not = apart(); return plansAhead().filter(p => !not.includes(p.name)); };
+  // What these plans need in all: { items, unknown }, as needs gives. What was bought for one of them is only what the others still need.
+  function together(plans) {
+    const each = plans.map(p => ({ p, items: needs(p).items })), sums = new Map();
+    const sum = some => { const names = some.map(p => p.name).join("\n"); if (!sums.has(names)) sums.set(names, Plan.shopping(some.flatMap(p => p.dishes.filter(d => !d.done.length)), Store.get, some.flatMap(p => p.own))); return sums.get(names); };
+    const all = sum(plans);
+    return { unknown: all.unknown, items: all.items.map(i => {
+      const need = each.filter(e => e.items.some(x => x.key === i.key)), left = need.filter(e => !e.items.find(x => x.key === i.key).got), got = !left.length;
+      return { ...(got || left.length === need.length ? i : sum(left.map(e => e.p)).items.find(x => x.key === i.key)), got };
+    }).sort((a, b) => a.name.localeCompare(b.name)) };
+  }
+  const toGet = items => { const left = items.filter(i => !i.got).length; return left ? left + " to buy" : items.length ? "all bought" : "nothing to buy"; };
   function shopping() {
     shopFrom = "#shopping";
-    const say = p => { const { items, unknown } = needs(p), left = items.filter(i => !i.got).length; return left ? left + " to buy" : items.length ? "all bought" : isList(p.name) ? "nothing on it yet" : unknown.length ? "no ingredients yet" : "nothing to buy"; };
-    app.innerHTML = `${top()}<h1 class="title">shopping list</h1><ul class="rows shelves">${plansAhead().map(p => line(to("shop", p.name), planName(p.name), say(p))).join("")}</ul>
-      <button type="button" class="plus" id="newlist">+ new list</button><p class="hint">Type your own, or <a href="#planner">plan</a> some days and their list writes itself.</p><p class="message" role="alert"></p>`;
+    const say = p => { const { items, unknown } = needs(p); return items.length ? toGet(items) : isList(p.name) ? "nothing on it yet" : unknown.length ? "no ingredients yet" : "nothing to buy"; };
+    const lists = plansAhead(), several = lists.length > 1;
+    const row = p => several ? `<li><button type="button" class="tick" role="checkbox" data-pick="${esc(p.name)}" aria-label="shop for ${esc(planName(p.name))}"><i aria-hidden="true"></i></button><a class="row" href="${to("shop", p.name)}"><b>${esc(planName(p.name))}</b><small>${esc(say(p))}</small></a></li>` : line(to("shop", p.name), planName(p.name), say(p));
+    app.innerHTML = `${top()}<div class="beside"><div><h1 class="title">shopping list</h1>${several ? `<p class="count">tick the ones to shop for</p>` : ""}<ul class="rows shelves${several ? " picks" : ""}">${lists.map(row).join("")}</ul>${several ? `<a class="goto" id="all" href="#buying"></a>` : ""}
+      <button type="button" class="plus" id="newlist">+ new list</button><p class="hint">Type your own, or <a href="#planner">plan</a> some days and their list writes itself.</p><p class="message" role="alert"></p></div><div id="side"></div></div>`;
+    // One list for those with a tick. When there is room, it's beside them.
+    const tally = () => {
+      const some = picked(), names = some.map(p => p.name);
+      for (const b of $$("[data-pick]")) b.setAttribute("aria-checked", names.includes(b.dataset.pick));
+      if (!several) return;
+      $("#all").hidden = !some.length;
+      $("#all").innerHTML = `<span>one list for ${some.length === lists.length ? "all" : some.length === 1 ? "this one" : `these ${some.length}`}</span><span>${toGet(together(some).items)} ›</span>`;
+      if (roomy.matches && some.length) { $("#side").innerHTML = `<h2>one list</h2><div id="list"></div>`; buyingList($("#list"), rows); } else $("#side").innerHTML = "";
+    };
+    // The numbers under the names, after a tick in the list beside them.
+    const rows = () => { for (const b of $$("[data-pick]")) b.nextElementSibling.querySelector("small").textContent = say(planOf(b.dataset.pick)); };
+    tally();
+    roomy.onchange = () => { if ($("#newlist")) tally(); };
+    app.onclick = e => {
+      const b = e.target.closest("[data-pick]");
+      if (!b) return;
+      const here = plansAhead().map(p => p.name), name = b.dataset.pick, not = apart().filter(n => here.includes(n));   // forgets plans that are over
+      try { localStorage.setItem(APART, JSON.stringify(not.includes(name) ? not.filter(n => n !== name) : [...not, name])); } catch (err) { $(".message").textContent = "This browser is out of room, so it couldn't be ticked."; return; }
+      tally();
+    };
     // It opens straight on typing. The name can wait.
     $("#newlist").onclick = () => {
       const names = new Set(Store.plans().map(p => p.name));
@@ -474,6 +511,37 @@
       for (let n = 2; names.has(name); n++) name = `${LIST}my list ${n}`;
       try { Store.want(name, []); } catch (err) { $(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
       location.hash = to("shop", name);
+    };
+  }
+  // One list for all the lists with a tick, on a page of its own.
+  function buying() {
+    if (!picked().length) return location.replace("#shopping");
+    cameFrom = location.hash;
+    app.innerHTML = `${top("shopping list", "#shopping")}<h1 class="title">one list</h1><p class="count">${esc(picked().map(p => planName(p.name)).join(", "))}</p><div id="list"></div>`;
+    buyingList($("#list"));
+  }
+  // What is bought here is bought for these lists, and not for those without a tick, since they aren't in the amounts.
+  let allAgain = null;   // draws the open list again
+  function buyingList(at, then = () => {}) {
+    at.innerHTML = `<p class="count" id="sum" role="status"></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul><div id="unknown"></div>`;
+    let last = null;   // what was already bought when the list was opened goes last, and nothing moves while you tick
+    allAgain = () => {
+      const { items, unknown } = together(picked());
+      last ||= new Set(items.filter(i => i.got).map(i => i.key));
+      $("#sum").textContent = toGet(items);
+      $("#ticks").innerHTML = [...items].sort((a, b) => last.has(a.key) - last.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></button></li>`).join("");
+      $("#unknown").innerHTML = unfilled(unknown);
+      then();
+    };
+    allAgain();
+    $("#ticks").onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const { key } = b.dataset;
+      try { Store.buy(key, picked().flatMap(p => needs(p).items.filter(i => i.key === key).map(i => ({ name: p.name, need: i.need }))), b.getAttribute("aria-checked") !== "true"); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be ticked."; return; }
+      allAgain();
+      [...$$("#ticks button")].find(x => x.dataset.key === key)?.focus({ preventScroll: true });
+      soon();
     };
   }
   function shop(name) {
@@ -521,6 +589,8 @@
       soon();
     };
   }
+  // A dish that was only added by its title can't say what it needs.
+  const unfilled = unknown => unknown.length ? `<h2>no ingredients yet</h2><ul class="rows">${unknown.map(d => { const r = Store.get(d.id); return `<li>${r ? `<a class="row" href="${to("edit", d.id)}"><b>${esc(r.name)}</b><small>fill in</small></a>` : `<div class="row"><b>${esc(d.name)}</b><small>its recipe was deleted</small></div>`}</li>`; }).join("")}</ul>` : "";
   function stock(name) {
     const { items, unknown } = needs(planOf(name)), left = items.filter(i => !i.got).length;
     const others = plansAhead().filter(p => p.name !== name).map(p => ({ name: planName(p.name), items: needs(p).items }));
@@ -533,8 +603,7 @@
     $("#left").textContent = `${$("#plan") || isList(name) ? "" : planName(name) + ", "}${left ? left + " to buy" : items.length ? "that's everything" : "nothing to buy yet"}`;
     $("#clear").hidden = !isList(name) || left === items.length;
     $("#ticks").innerHTML = [...items].sort((a, b) => under.has(a.key) - under.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}${also(i.key) ? `<small>${esc(also(i.key))}</small>` : ""}</span><b>${esc(i.amount)}</b></button>${i.own.length ? `<button type="button" class="off" data-drop="${esc(i.key)}" aria-label="take ${esc(i.name)} off">×</button>` : ""}</li>`).join("");
-    // A dish that was only added by its title can't say what it needs.
-    $("#unknown").innerHTML = unknown.length ? `<h2>no ingredients yet</h2><ul class="rows">${unknown.map(d => { const r = Store.get(d.id); return `<li>${r ? `<a class="row" href="${to("edit", d.id)}"><b>${esc(r.name)}</b><small>fill in</small></a>` : `<div class="row"><b>${esc(d.name)}</b><small>its recipe was deleted</small></div>`}</li>`; }).join("")}</ul>` : "";
+    $("#unknown").innerHTML = unfilled(unknown);
   }
   // Ticks are sent together, a moment after the last one.
   let sending;
@@ -1057,7 +1126,7 @@
     awake();
     if (unsent && screen !== "choose" && screen !== "pick") { unsent = false; quietly(); }
     if (screen) return ({ recipe, edit: id => recipe(id, true), book, choose, log, plan, pick, shop: name => shop(name) })[screen](id);
-    ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, planner, shopping, new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
+    ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, planner, shopping, buying, new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   // The screen stays on while a recipe is open. The browser lets go of it when Rasoi is in the background, and Safari first allows it after a tap.
   let lock, asking = false;
@@ -1079,7 +1148,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && !$("#calendar") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (location.hash === "#buying" && $("#sum")) allAgain(); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && !$("#calendar") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();
