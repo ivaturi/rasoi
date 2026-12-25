@@ -91,3 +91,26 @@ They are in one file, `cookbooks.md`, with a heading for each and a line for eac
 ```
 
 Here too, a line you write by hand can do without the link.
+
+## Plans
+
+The meal planner is in one file, `plans.md`, with a heading for each week or occasion and a line for each dish. `[x]` is a dish that was made, with the day after it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
+
+```
+# plans
+
+## week of 2026-12-28
+
+- [x] monday dinner: [dal](recipes/dal.md) 2026-12-28
+- [ ] tuesday lunch: [risotto](recipes/risotto.md)
+
+### bought
+
+- rice: 300 g
+
+## diwali
+
+- [ ] [dal](recipes/dal.md)
+```
+
+A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Here too, a line you write by hand can do without the link and the box.

@@ -41,6 +41,6 @@ const Find = (() => {
   }
   // The word to show for a key, or undefined when no recipe has it any more.
   const nameOf = (recipes, key) => { for (const r of recipes) { const name = tagsOf(r).get(key); if (name) return name; } };
-  return { search, nameOf };
+  return { search, nameOf, same, isWater };
 })();
 if (typeof module !== "undefined") module.exports = Find;

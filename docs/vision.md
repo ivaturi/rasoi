@@ -32,11 +32,11 @@ Rasoi keeps one person's recipes, wherever they came from, in one simple format,
 
 ## Parts
 
-Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the shopping list do is still to be decided.
+Home leads to four parts. *(Abhi, 2026-12-24)* 
 
 1. **Recipes:** log them, keep them, cook from them.
-2. **Meal planner**
-3. **Shopping list**
+2. **Meal planner:** next week, Monday to Saturday, or an occasion with a set of dishes. A dish ticked off goes in the cooking log. *(Abhi, 2026-12-25)*
+3. **Shopping list:** what a plan needs, ticked off in the shop. *(Abhi, 2026-12-25)*
 4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)*
 
 ## Releases
@@ -52,5 +52,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)* What the meal planner and the sho
 | 0.7 | Cookbooks *(Abhi, 2026-12-24)*: the recipes page laid out like Fairbairn's shelves, with lists that fill themselves and cookbooks of your own | If recipes are grouped the way you think of them, it's easier to pick one. |
 | 0.8 | No more type, or cooking and baking *(Abhi, 2026-12-24)*: cookbooks do that job, and baker's math is a way to write amounts | If there are fewer fields, more recipes get filled in. |
 | 0.9 | One recipe page to read and change *(Abhi, 2026-12-24)*, where only the name stands out | If nothing competes for attention, it's easier to cook from and to fill in. |
+| 0.17 | The meal planner and its shopping lists *(Abhi, 2026-12-25)* | If the shopping list writes itself, the week gets planned. |
 
 What comes next is agreed with Abhi, one release at a time.

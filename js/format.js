@@ -228,6 +228,47 @@ const Format = (() => {
     return items;
   }
 
+  // ---- Plans ----
+  // One file, a heading for each week or occasion, a line for each dish in it, and what was bought for it.
+  // In the app every line is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\tdone\tslot\tid\tday" and "plan\tbought\tingredient\tamount".
+  // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
+  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner"];
+  const SLOTS = DAYS.flatMap(d => MEALS.map(m => `${d} ${m}`));
+  // [{ name, dishes: [{ slot, id, name, done }], bought }], where done is the days it was cooked and bought is { ingredient: [amounts] }.
+  function plans(items) {
+    const all = new Map(), rows = Object.entries(items).map(([key, name]) => ({ key: key.split("\t"), name }));
+    for (const { key: [plan, what, slot, id], name } of rows) {
+      if (!all.has(plan)) all.set(plan, { name: plan, dishes: [], bought: {} });
+      if (what === "dish") all.get(plan).dishes.push({ slot, id, name, done: [] });
+    }
+    for (const { key: [plan, what, a, b, day] } of rows) {
+      if (what === "done") all.get(plan).dishes.find(d => d.slot === a && d.id === b)?.done.push(day);
+      if (what === "bought") (all.get(plan).bought[a] ||= []).push(b);
+    }
+    for (const p of all.values()) p.dishes.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+    return [...all.values()];
+  }
+  const toPlans = items => `# plans\n${plans(items).map(({ name, dishes, bought }) => {
+    const got = Object.entries(bought).flatMap(([key, amounts]) => amounts.map(a => `- ${key}${a && ": " + a}\n`)).join("");
+    return `\n## ${name}\n\n${dishes.map(d => `- [${d.done.length ? "x" : " "}] ${d.slot && d.slot + ": "}${linkTo(d.id, d.name)}${d.done.map(day => " " + day).join("")}\n`).join("")}${got && `\n### bought\n\n${got}`}`;
+  }).join("")}`;
+  function fromPlans(text) {
+    const items = {};
+    let plan = "", bought = false;
+    for (const l of String(text).split(/\r?\n/)) {
+      const [, head] = l.match(/^##\s+(.+?)\s*$/) || [], [, rest] = l.match(/^\s*[-*]\s+(?:\[[ x]\]\s+)?(.+?)\s*$/i) || [];
+      if (head) { plan = title(head); bought = false; items[plan] = plan; }
+      else if (/^###\s+bought/i.test(l)) bought = true;
+      else if (rest && plan && bought) { const [, key, amount = ""] = rest.match(/^(.+?)(?:: (\d.*))?$/); items[`${plan}\tbought\t${key}\t${amount}`] = key; }
+      else if (rest && plan) {
+        const [, slot = "", dish, days] = rest.match(new RegExp(`^(?:(${SLOTS.join("|")}):\\s*)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
+        items[`${plan}\tdish\t${key}`] = name;
+        for (const day of days.trim().split(/\s+/).filter(Boolean)) items[`${plan}\tdone\t${key}\t${day}`] = name;
+      }
+    }
+    return items;
+  }
+
   // Where a recipe is from: { url, site } for a web address, otherwise null.
   function link(from) {
     const t = one(from);
@@ -238,6 +279,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, nameFirst, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, title, empty, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, nameFirst, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, DAYS, MEALS, plans, toPlans, fromPlans, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;

@@ -1,6 +1,6 @@
 // Recipes: this browser always, plus one text file each in a private GitHub repository when a token is set.
 //
-// "rasoi.data.v1" is { recipes, gone, photos, cooked, books, changedAt }:
+// "rasoi.data.v1" is { recipes, gone, photos, cooked, books, plans, changedAt }:
 //   recipes: by id, which is the file's name. Each is what Format.fromFile gives, plus sha (the version on GitHub it matches),
 //     dirty (changed here since) and pushedAt.
 //   gone: id → sha of recipes deleted here. Kept, so that an old answer from GitHub can't bring one back.
@@ -8,15 +8,16 @@
 //   cooked: the cooking log. items is what Format.fromLog gives, todo the entries added or removed here since the last sync,
 //     sha the version on GitHub it matches, was the one before that, pushedAt, and sent: what is on its way, until GitHub answers.
 //   books: the cookbooks, kept the same way. items is what Format.fromBooks gives.
+//   plans: the meal planner with its shopping lists, the same way again. items is what Format.fromPlans gives.
 // Nothing is lost when two devices change the same recipe: both versions are kept, the one from here under a new name.
-// The log is one file, cooked.md, and so are the cookbooks, cookbooks.md: what was added or removed here is done again on top of what GitHub has.
+// The log is one file, cooked.md, and so are the cookbooks, cookbooks.md, and the plans, plans.md: what was added or removed here is done again on top of what GitHub has.
 const Store = (() => {
   const REPO = "ivaturi/rasoi-recipes";
   const NS = "rasoi.", KEY = NS + "data.v1", DRAFTS = NS + "drafts.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced", TROUBLE = NS + "trouble";
   const LAG = 60000;   // GitHub's list can be a little behind what was just saved
 
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
-  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, changedAt: d.changedAt || "" }; };
+  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, plans: { items: {}, todo: {}, ...d.plans }, changedAt: d.changedAt || "" }; };
   // Throws when the browser is out of room, so that nothing seems saved when it isn't.
   const write = d => localStorage.setItem(KEY, JSON.stringify(d));
   const change = fn => { const d = load(), result = fn(d); write(d); return result; };
@@ -54,7 +55,7 @@ const Store = (() => {
     });
   }
 
-  // Entries of the log or the cookbooks to add or, with `on` false, take off: [{ key, name, on }]. False when there was nothing to change.
+  // Entries of the log, the cookbooks or the plans to add or, with `on` false, take off: [{ key, name, on }]. False when there was nothing to change.
   function mark(list, entries) {
     const { items } = load()[list], news = entries.filter(e => e.key in items !== e.on);
     if (!news.length) return false;
@@ -77,14 +78,34 @@ const Store = (() => {
   }
   // A cookbook goes by its name. Without an id, it's the cookbook itself.
   const shelve = (book, id, name, on = true) => mark("books", [{ key: id ? `${book}\t${id}` : book, name: id ? name : book, on }]);
-  const inBook = book => Object.entries(load().books.items).filter(([key]) => key === book || key.startsWith(book + "\t"));
+  // Everything under one name: a cookbook in "books", an occasion in "plans".
+  const under = (list, name) => Object.entries(load()[list].items).filter(([key]) => key === name || key.startsWith(name + "\t"));
   // Gives back a function that undoes it.
-  function removeBook(book) {
-    const entries = inBook(book).map(([key, name]) => ({ key, name }));
-    mark("books", entries.map(e => ({ ...e, on: false })));
-    return () => mark("books", entries.map(e => ({ ...e, on: true })));
+  function drop(list, entries) {
+    mark(list, entries.map(([key, name]) => ({ key, name, on: false })));
+    return () => mark(list, entries.map(([key, name]) => ({ key, name, on: true })));
   }
-  const renameBook = (book, next) => mark("books", inBook(book).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(book.length), name: key === book ? next : name, on: true }]));
+  const removeNamed = (list, name) => drop(list, under(list, name));
+  const rename = (list, old, next) => mark(list, under(list, old).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(old.length), name: key === old ? next : name, on: true }]));
+
+  // A dish in a plan. Without an id, it's the plan itself. Taking a dish out takes its tick too, but it stays in the cooking log.
+  function plan(name, slot, id, dish, on = true) {
+    const key = `${name}\tdish\t${slot}\t${id}`;
+    if (!on) return drop("plans", [[key, dish], ...under("plans", `${name}\tdone\t${slot}\t${id}`)]);
+    return mark("plans", [{ key: name, name, on }, ...(id ? [{ key, name: dish, on }] : [])]);
+  }
+  // Ticking a dish logs it as cooked that day, unless it is already logged from the recipe or the log. Says whether it was logged. Taking the tick away takes it off the log.
+  function made(name, { slot, id, name: dish, done }, day, on = true) {
+    const key = `${name}\tdone\t${slot}\t${id}\t`, { cooked, plans } = load();
+    if (!on) { mark("plans", done.map(d => ({ key: key + d, name: dish, on }))); for (const d of done) cook(d, id, dish, false); return true; }
+    const times = Object.keys(cooked.items).filter(k => k.split("\t")[0] === `${day} ${id}`).length, ticks = Object.keys(plans.items).filter(k => { const [, what, , i, d] = k.split("\t"); return what === "done" && i === id && d === day; }).length;
+    mark("plans", [{ key: key + day, name: dish, on }]);
+    return times <= ticks && cook(day, id, dish);
+  }
+  // What was bought for a plan, with the amount.
+  function buy(name, { key, need }, on = true) {
+    if (on) mark("plans", [{ key: `${name}\tbought\t${key}\t${need}`, name: key, on }]); else drop("plans", under("plans", `${name}\tbought\t${key}`));
+  }
 
   // Until 0.8.0 a recipe had a type, such as breakfast, and until 0.8.2 a style, such as french. Each is now a cookbook of that name, also for recipes that arrive with one from an older version.
   function typesToBooks() {
@@ -159,7 +180,8 @@ const Store = (() => {
 
   const LISTS = {
     cooked: { path: "cooked.md", write: Format.toLog, read: Format.fromLog, message: "log what was cooked" },
-    books: { path: "cookbooks.md", write: Format.toBooks, read: Format.fromBooks, message: "change cookbooks" }
+    books: { path: "cookbooks.md", write: Format.toBooks, read: Format.fromBooks, message: "change cookbooks" },
+    plans: { path: "plans.md", write: Format.toPlans, read: Format.fromPlans, message: "change plans" }
   };
   async function syncList(list, tree, again) {
     const { path, write, read, message } = LISTS[list];
@@ -219,7 +241,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeBook, renameBook, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, plan, made, buy, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
@@ -230,6 +252,7 @@ const Store = (() => {
       for (const key of Object.keys(d.books.items)) { const [book, id] = key.split("\t"); books[book] ||= []; if (id && d.recipes[id]) books[book].push(id); }
       return Object.entries(books).map(([name, ids]) => ({ name, ids })).sort((a, b) => a.name.localeCompare(b.name));
     },
+    plans: () => Format.plans(load().plans.items),
     draft: id => read(DRAFTS, {})[id] || null,
     keepDraft(id, draft) { const all = read(DRAFTS, {}); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS, JSON.stringify(all)); },
     photo: name => gh(file("photos", name), { raw: true }),

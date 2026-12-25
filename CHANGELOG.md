@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.17.0 · Plan it, buy it, cook it (2026-12-25)
+
+**What's new for you**
+
+- The meal planner. Plan next week, Monday to Saturday, with breakfast, lunch and dinner, or name an occasion and choose its dishes.
+- A dish you don't have yet can be added by its title.
+- Each plan has its shopping list, added up from the ingredients of its dishes. Tick things off as you buy them.
+- Tick a dish when it's made, and it goes in the cooking log.
+
+**What we're testing**
+
+- Does a week get planned in a few minutes, and is the list right in the shop?
+
+**Known gaps**
+
+- Each dish counts as much as its recipe makes. You can't choose the servings in a plan yet.
+- You can't add your own things to the list, such as coffee.
+- Checked in a simulated phone and iPad only.
+
 ## 0.16.0 · The name on every screen (2026-12-25)
 
 **What's new for you**
