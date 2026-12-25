@@ -4,6 +4,8 @@
 [data-mode=dark] { color-scheme: dark; --paper: #1a1a19; --ink: #efeeea; --soft: #a5a39d; --accent: #ec7565; --synced: #6cbf8a; }
 /* Rasoi's own: card, what you can touch or type in, and name, the turmeric of its name. Links have a thin, faint line, as in the other apps. */
 html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --name: #75500a; --line: color-mix(in srgb, var(--soft) 50%, transparent); background: var(--paper); }
+/* Four sizes of text, each with one job: the page's title, the heading of a part, what you read, and notes about it. Home has its own sizes, the same as in the other apps, and buttons and the lines of the cooking log keep the size of the body. */
+html { --size-title: 2rem; --size-heading: 1.375rem; --size-read: 1.125rem; --size-note: .9375rem; }
 html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --name: #f0c56c; }
 html[data-theme=simple] { --soft: #66645f; }
 html[data-theme=simple][data-mode=dark] { --soft: #a5a39d; }
@@ -18,10 +20,10 @@ ul, ol { list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 #app { max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1.25rem calc(5rem + env(safe-area-inset-bottom)); }
 h1, h2 { font-family: var(--title); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-h2 { margin: 2rem 0 .6rem; font-size: 1.25rem; }
-small { font-size: .9rem; font-weight: 400; color: var(--soft); }
+h2 { margin: 2rem 0 .6rem; font-size: var(--size-heading); }
+small { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
 
-.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: .9rem; color: var(--soft); }
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: var(--size-note); color: var(--soft); }
 .top a { padding: .7rem 0 .7rem 1rem; }
 /* Home, with the same places, sizes and weights as in Agora, Flux and Circuits */
 /* The sun, last in every header. What stands before it stays beside it, at the right. */
@@ -43,17 +45,17 @@ small { font-size: .9rem; font-weight: 400; color: var(--soft); }
 .foot { display: flex; justify-content: flex-end; font-size: .95rem; color: var(--soft); }
 .foot a { display: flex; align-items: center; min-height: 44px; }
 [data-mode=dark] #mode circle { fill: currentColor; }
-.title { margin: .2rem 0 .8rem; font-size: 2rem; }
+.title { margin: .2rem 0 .8rem; font-size: var(--size-title); letter-spacing: -.03em; }
 
 .go { display: block; width: 100%; min-height: 50px; padding: .75rem 1rem; border-radius: 14px; background: var(--ink); color: var(--paper); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .go:disabled { opacity: .5; }
 .quiet { display: block; min-height: 44px; margin: .4rem auto 0; padding: 0 1rem; color: var(--soft); }
-.lead { margin-top: 2rem; font-size: 1.1rem; color: var(--soft); text-wrap: balance; }
+.lead { margin-top: 2rem; font-size: var(--size-read); color: var(--soft); text-wrap: balance; }
 .trouble { display: block; margin-bottom: 1rem; padding: .7rem 0; color: var(--accent); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 
 /* The recipes: plain rows, so that only the names stand out */
 input[type=search] { -webkit-appearance: none; appearance: none; }
-.goto { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; font-size: .9rem; }
+.goto { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; font-size: var(--size-note); }
 .goto span { overflow-wrap: anywhere; }
 .goto span:last-child { flex: none; color: var(--soft); }
 #box { margin: .2rem 0 0; }
@@ -61,15 +63,15 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 #said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 #tags { display: flex; flex-wrap: wrap; gap: .4rem; }
 #tags:not(:empty) { margin-top: .7rem; }
-#tags button { position: relative; min-height: 34px; padding: .2rem .7rem; border-radius: 10px; background: var(--card); font-size: .9rem; overflow-wrap: anywhere; }
+#tags button { position: relative; min-height: 34px; padding: .2rem .7rem; border-radius: 10px; background: var(--card); font-size: var(--size-note); overflow-wrap: anywhere; }
 #tags button::after { content: ""; position: absolute; inset: -.2rem; }   /* easier to hit than it looks */
 #tags .on { background: var(--ink); color: var(--paper); font-weight: 500; }
-.count { margin: 1rem 0 .4rem; font-size: .9rem; color: var(--soft); }
+.count { margin: 1rem 0 .4rem; font-size: var(--size-note); color: var(--soft); }
 .rows { margin-top: .2rem; }
 .row { display: block; padding: .55rem 0; }
-.row b { display: block; font: 600 1.15rem/1.3 var(--title); overflow-wrap: anywhere; }
+.row b { display: block; font: 500 var(--size-read)/1.3 var(--title); overflow-wrap: anywhere; }
 .row small { display: block; margin-top: .1rem; }
-.unfilled b { color: var(--soft); font-weight: 500; }
+.unfilled b { color: var(--soft); }
 .new { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; color: var(--soft); }
 .new p { flex: 1; overflow-wrap: anywhere; }
 .new button { flex: none; min-height: 44px; padding: 0 1rem; border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 500; }
@@ -80,16 +82,16 @@ p.under { margin-bottom: .8rem; }
 /* Cookbooks */
 .shelves { margin-top: 1rem; }
 .count:empty { margin: .4rem 0 0; }
-.yours { margin: 2.4rem 0 .3rem; font-size: .9rem; }
-.plus { min-height: 44px; margin-top: .4rem; color: var(--soft); }
+.yours { margin: 2.4rem 0 .4rem; }
+.plus { min-height: 44px; margin-top: .4rem; font-size: var(--size-read); color: var(--soft); }
 #newbook form { margin-top: 1rem; }
 .named { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
-.named button { min-height: 44px; font-size: .9rem; color: var(--soft); }
+.named button { min-height: 44px; font-size: var(--size-note); color: var(--soft); }
 #managing { margin-bottom: 1rem; }
 .between { display: flex; justify-content: space-between; align-items: center; margin-top: 0; }
 .between a { padding: .7rem 0 .7rem 1rem; color: var(--ink); }
 #ticks { margin-top: .6rem; }
-.tick { display: flex; align-items: center; gap: .9rem; width: 100%; min-height: 46px; text-align: left; font: 500 1.1rem/1.3 var(--title); color: var(--soft); overflow-wrap: anywhere; }
+.tick { display: flex; align-items: center; gap: .9rem; width: 100%; min-height: 46px; text-align: left; font: 500 var(--size-read)/1.3 var(--title); color: var(--soft); overflow-wrap: anywhere; }
 .tick i { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: .3rem; box-shadow: inset 0 0 0 1.5px var(--soft); }
 .tick[aria-checked=true] { color: var(--ink); font-weight: 600; }
 .tick[aria-checked=true] i { background: var(--ink); box-shadow: none; }
@@ -101,9 +103,9 @@ p.under { margin-bottom: .8rem; }
 .tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
 #when { margin-top: .4rem; }
 #day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
-.month { margin: 2rem 0 .5rem; font: 400 .9rem/1.5 var(--text); color: var(--soft); }
+.month { margin: 2rem 0 .5rem; font: 400 var(--size-note)/1.5 var(--text); color: var(--soft); }
 .entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-weight: 500; overflow-wrap: anywhere; }
-.entry .d { flex: none; width: 1.3rem; text-align: right; font-size: .9rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
+.entry .d { flex: none; width: 1.3rem; text-align: right; font-size: var(--size-note); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
 .entry small { flex: 1; min-width: 2rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 button.row { width: 100%; text-align: left; }
@@ -111,17 +113,16 @@ button.row { width: 100%; text-align: left; }
 .cooked .row { flex: 1; }
 .cooked button:not(.row) { flex: none; width: 44px; height: 44px; margin-right: -.8rem; font-size: 1.3rem; color: var(--soft); }
 
-/* A recipe: only its name stands out. While one part is open to change, the others fade. */
+/* A recipe: its name, then the headings, then what you cook from, and the notes last. While one part is open to change, the others fade. */
 #app:has(> .dish) { padding-inline: 1.75rem; }
-.dish { font-weight: 300; }
 .dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
 .dish .top span:nth-child(2) { display: flex; gap: .6rem; }
 .dish .top :is(a, button) { min-height: 44px; padding: .7rem 0 .7rem 1rem; }
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
-.dish .title { margin: 1rem 0 .4rem; letter-spacing: -.03em; }
-.dish h2 { margin: 2.2rem 0 .5rem; font: 300 .95rem/1.5 var(--text); color: var(--soft); }
-.meta { font-size: .95rem; line-height: 1.5; color: var(--soft); }
+.dish .title { margin: 1rem 0 .4rem; }
+.dish h2 { margin: 2.4rem 0 .8rem; }
+.meta { font-size: var(--size-note); line-height: 1.5; color: var(--soft); }
 .meta :is(p, section) { padding: .15rem 0; overflow-wrap: anywhere; }
 .meta :is(p > a, #size) { display: inline-block; margin: -.4rem 0; padding: .4rem 0; }
 .facts section:not(.open) { display: inline-block; }
@@ -129,35 +130,38 @@ button.row { width: 100%; text-align: left; }
 .size button { width: 44px; height: 44px; font-size: 1.3rem; }
 .size button:first-child { margin-left: -1rem; }
 .size span { color: var(--ink); }
-.amounts { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; gap: .6rem 1.6rem; font-size: 1.05rem; }
+.amounts { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; gap: .6rem 1.6rem; font-size: var(--size-read); }
 .amounts.shares { grid-template-columns: minmax(0, max-content) auto auto; }
 .amounts li { display: contents; }
 .amounts span { overflow-wrap: anywhere; }
-.amounts b { font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--soft); }
-.amounts small { display: block; font-weight: 300; }
-.dish ol { font-size: 1.05rem; }
-.dish ol li { margin-bottom: .75rem; overflow-wrap: anywhere; }
+.amounts b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shares span + b { font-weight: 400; color: var(--soft); }   /* the weight is what you measure */
+.amounts small { display: block; }
+.dish ol { counter-reset: step; font-size: var(--size-read); }
+.dish ol li { position: relative; margin-bottom: .9rem; padding-left: 1.75rem; overflow-wrap: anywhere; }
+.dish ol li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; font-variant-numeric: tabular-nums; color: var(--soft); }
 .typing > :not(.top, .open, .message, .meta), .typing .meta > :not(.open) { opacity: .35; }
 [data-open] { cursor: pointer; }
 .open { color: var(--ink); }
 .dish .open label:first-child, .dish .open .label:first-child { margin-top: 1rem; }
-.dish :is(label, .label) { font-size: .95rem; font-weight: 300; color: var(--soft); }
-.dish :is(input, textarea, label small) { font-weight: 300; }
+.dish :is(label, .label) { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
+.dish label:is([for=ingredients], [for=steps]) { font: 600 var(--size-heading)/1.2 var(--title); color: var(--ink); }
+.dish label small { font: 400 var(--size-note) var(--text); }
 .dish :is(input, textarea):focus-visible { outline: 0; }   /* the only thing that isn't faded */
 .dish .open > :is(input, textarea) { width: calc(100% + 2rem); margin-inline: -1rem; }
-.dish .tick { font: 300 1.05rem/1.3 var(--text); }
-.dish .plus { display: block; margin: 0; font-size: 1.05rem; }
+.dish .tick { font: 400 var(--size-read)/1.3 var(--text); }
+.dish .plus { display: block; margin: 0; }
 #bookname { margin-top: .3rem; }
-.dish .tabs { margin: .3rem 0 0; font-size: .95rem; }
+.dish .tabs { margin: .3rem 0 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .4rem; }
 .two input { margin-top: .3rem; font-variant-numeric: tabular-nums; }
-.add { margin-top: 2.2rem; font-size: .95rem; color: var(--soft); }
+.add { margin-top: 2.2rem; color: var(--soft); }
 .add div { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .add button { min-height: 44px; color: var(--ink); }
-.add .first { flex-direction: column; align-items: flex-start; font-size: 1.05rem; }
+.add .first { flex-direction: column; align-items: flex-start; font-size: var(--size-read); }
 .add .rest { margin-top: .8rem; }
 .add .rest button { color: var(--soft); }
-#away { min-height: 44px; margin-top: 1.4rem; font-size: .95rem; color: var(--soft); }
+#away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
 
 .shots { display: flex; gap: .7rem; overflow-x: auto; margin-bottom: .7rem; }
 .shots li { flex: none; max-width: 85%; }
@@ -169,11 +173,11 @@ button.row { width: 100%; text-align: left; }
 #viewer button { display: block; min-height: 48px; margin: env(safe-area-inset-top) 0 0 auto; padding: 0 1.25rem; color: var(--soft); }
 
 /* Logging */
-.hint { margin-top: .5rem; font-size: .9rem; color: var(--soft); }
+.hint { margin-top: .5rem; font-size: var(--size-note); color: var(--soft); }
 form { margin-top: .4rem; }
 label, .label { display: block; margin: 1.3rem 0 .4rem; font-weight: 500; }
 .label { font-weight: 400; color: var(--soft); }
-input:not([type=file], .vh), textarea { display: block; width: 100%; padding: .75rem 1rem; border-radius: 14px; background: var(--card); font-size: 1.05rem; }
+input:not([type=file], .vh), textarea { display: block; width: 100%; padding: .75rem 1rem; border-radius: 14px; background: var(--card); font-size: var(--size-read); }
 textarea { line-height: 1.6; resize: vertical; }
 ::placeholder { color: var(--soft); opacity: 1; }
 .message { margin: 1rem 0; color: var(--accent); }

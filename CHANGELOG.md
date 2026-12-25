@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.11.0 · Easier to read (2026-12-25)
+
+**What's new for you**
+
+- On a recipe, "ingredients" and "steps" are real headings now, so you can find your place at a glance.
+- Ingredients and steps are larger and no longer in thin type, and the amounts stand out from the names.
+- The steps are numbered.
+- On the recipes page, "your cookbooks" is a heading above its cookbooks.
+- Text has four sizes, each with one job: title, heading, what you read, and notes.
+
+**What we're testing**
+
+- Can you follow a recipe with the phone on the counter?
+
+**Known gaps**
+
+- A long recipe takes a little more scrolling.
+- Checked in a simulated phone only.
+
 ## 0.10.0 · The sun on every screen (2026-12-25)
 
 **What's new for you**

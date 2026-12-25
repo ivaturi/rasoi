@@ -2,6 +2,12 @@
 
 Tried, learned, next. Newest first.
 
+## 2026-12-25 · Reading a recipe
+
+- **Tried:** 0.9.0, where only the recipe's name stood out and everything under it was thin and nearly the same size.
+- **Learned:** Abhi found it hard to read through: the sizes didn't follow what the text is for. Calm isn't the same as flat. The headings were smaller than what they head.
+- **Next:** 0.11.0, with four sizes that each have one job.
+
 ## 2026-12-24 · The first crepes
 
 - **Tried:** 0.1.0, where percentages needed their sign and a recipe in percentages alone got 500 g of flour.
