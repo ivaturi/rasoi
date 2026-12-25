@@ -2,6 +2,12 @@
 
 Tried, learned, next. Newest first.
 
+## 2026-12-25 · Adding a recipe
+
+- **Tried:** 0.9.0, where each part of a recipe opened on its own and "done", at the top, closed it.
+- **Learned:** Abhi found it "very tap-tap", with "done" too far away. Calm while reading is not the same as quick while typing.
+- **Next:** 0.21.0, with everything on one page and one "done" at the bottom.
+
 ## 2026-12-25 · Reading a recipe
 
 - **Tried:** 0.9.0, where only the recipe's name stood out and everything under it was thin and nearly the same size.

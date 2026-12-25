@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -80,16 +80,15 @@
     $("#list").onclick = e => {
       const name = Format.title(wanted.text);
       if (!e.target.closest("[data-add]")) return;
-      // The box keeps the cursor, so that several can be added in a row.
-      field.focus({ preventScroll: true });
       let id;
       try { id = addTitle(name); }
       catch (e) { return say("This browser is out of room, so it couldn't be added."); }
-      Object.assign(wanted, { text: field.value = "", chosen: [] });
-      say(`<a href="${to("edit", id)}">fill in ${esc(name)} now</a>`);
-      list();
+      Object.assign(wanted, { text: "", chosen: [] });
       quietly();
-      toast(`${name} added`, () => { if (Store.get(id)) Store.remove(id); Store.keepDraft(id, null); route(); quietly(); }, () => {});
+      // Straight on to the rest of it, in the same tap, so that an iPhone keeps its keyboard open. Its title is saved already.
+      history.pushState(null, "", to("edit", id));
+      route();
+      $("#ingredients").focus({ preventScroll: true });
     };
     if (!every) plusBook();
     list();
@@ -658,13 +657,13 @@
     return `<p class="label">comes to</p>${amounts(d.kind, w.list)}${ask}`;
   }
 
-  // Reading, only the name stands out. After "edit" the same page is tapped to change it: one part opens at a time, and the others fade.
-  // What is typed is kept as a draft at once, with the part that was open, so nothing is lost by leaving. "done" saves it.
+  // Reading, only the name stands out. A new recipe, or "edit", has everything to type in on the same page, and one "done", under the thumb, that saves it all.
+  // What is typed is kept as a draft at once, so nothing is lost by leaving.
   function recipe(id, change = false) {
     if (!Store.get(id)) return location.replace("#recipes");
     const inOrder = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
     const draft = Store.draft(id);
-    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), open = draft?.open || "", sizing = false, hand = false, back = false;
+    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), sizing = false, hand = false, back = false;
     // What is saved now, with what was typed on top of it.
     const start = typed => {
       r = Store.get(id);
@@ -676,7 +675,7 @@
     const unchanged = () => FIELDS.every(f => f === "ingredients" ? d[f] === r[f] || d[f] === Format.nameFirst(r[f]) : d[f] === r[f]) && ["photos", "books", "flours"].every(f => String(d[f]) === String(r[f]));
     const say = text => { const m = $("#message"); if (m) m.textContent = text; };
     const FULL = "This browser is out of room, so this couldn't be saved.";
-    const keep = () => { try { Store.keepDraft(id, unchanged() ? null : { ...d, open }); } catch (e) { say(FULL); } };
+    const keep = () => { try { Store.keepDraft(id, unchanged() ? null : d); } catch (e) { say(FULL); } };
 
     // Saves what was typed. False when something has to be put right first.
     function save() {
@@ -704,47 +703,62 @@
       return true;
     }
 
-    // One part of the page: as it reads, or open to change.
-    const part = (name, view, form) => open === name ? `<section class="open">${form}</section>`
-      : view ? `<section ${editing ? `data-open="${name}" role="button" tabindex="0" aria-label="change ${LABELS[name]}"` : ""}>${view}</section>` : "";
-    const LABELS = { name: "the name", makes: "servings", time: "time", books: "cookbooks", from: "the source", ingredients: "ingredients", steps: "steps" };
+    // Everything that can be typed. The ingredients and the steps come first, and the rest can wait.
+    function form() {
+      const bake = d.kind === "baking", ratios = bake && d.ratio !== "weight";
+      const field = (name, label, attributes, value) => `<div><label for="${name}">${label}</label><input id="${name}" autocomplete="off" autocapitalize="off" enterkeyhint="next" ${attributes} value="${esc(value)}"></div>`;
+      app.innerHTML = `<div class="dish editing"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a></header>
+        <div class="sides two-sided"><div>
+          <input id="name" class="title" aria-label="name" placeholder="name" autocomplete="off" autocapitalize="off" enterkeyhint="next" value="${esc(d.name)}">
+          <label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="5" autocapitalize="off" placeholder="${EXAMPLES[bake ? d.ratio : "cooking"]}">${esc(d.ingredients)}</textarea>
+          <div class="tabs" role="group" aria-label="amounts">${[["", "as written"], ["1", "baker's math"]].map(([on, text]) => `<button type="button" data-bakers="${on}" aria-pressed="${bake === !!on}">${text}</button>`).join("")}</div>
+          ${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${d.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[d.ratio]}</p>` : ""}
+          <div id="reading">${reading(d)}</div>
+          ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
+        </div><div>
+          <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
+          <div class="two">${field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, d.makes)}${field("time", "minutes", `inputmode="numeric" placeholder="45"`, Format.minutes(d.time) || d.time)}</div>
+          ${field("from", "source", `placeholder="a link, a book or a magazine"`, d.from)}
+          <p class="label" id="in-books">cookbooks</p><div id="shelves" class="chips" role="group" aria-labelledby="in-books"></div>
+          <div id="photos"></div><input type="file" id="file" accept="image/*" multiple hidden>
+          <button type="button" id="away">delete recipe</button>
+        </div></div>
+        <div class="bar"><p class="message" id="message" role="alert"></p><button type="button" class="go" id="done">done</button></div></div>`;
+      reshelve();
+      pictures();
+      $$("textarea").forEach(grow);
+      aboveKeyboard($(".bar"));
+    }
+    const pictures = () => { $("#photos").innerHTML = (d.photos.length ? shots(d.photos, true) : "") + `<button type="button" class="plus" id="add">+ ${d.photos.length ? "another photo" : "photo"}</button>`; fillShots(); };
+    // A box is as high as what is in it, so that only the page scrolls. The line being typed stays clear of "done".
+    function grow(box) {
+      const y = scrollY;
+      box.style.height = "auto";
+      box.style.height = box.scrollHeight + "px";
+      scrollTo(0, y);
+      const over = box.getBoundingClientRect().bottom + 8 - $(".bar").getBoundingClientRect().top;
+      if (over > 0 && document.activeElement === box && box.selectionEnd === box.value.length) scrollBy(0, over);
+    }
 
     function draw() {
-      const x = editing ? d : r, bake = x.kind === "baking", ratios = bake && x.ratio !== "weight", empty = Format.empty(r), k = scales[id] || 1;
-      const w = Format.work(x, editing ? {} : { k, flour: using[id] }), counts = !editing && bake && w.perFlour > 0;
-      const size = counts && w.base ? w.flour / w.base : k, source = Format.link(x.from), steps = Format.steps(x.steps), time = Format.duration(Format.minutes(x.time)), shown = x.makes || (!editing && w.list.length);
-      const field = (name, label, attributes, value) => `<label for="${name}">${label}</label><input id="${name}" autocomplete="off" enterkeyhint="done" ${attributes} value="${esc(value)}">`;
-      const way = `<a href="${cameFrom}">‹ ${esc(listName())}</a>`, tap = editing && !open && !empty;
-      const head = `<header class="top">${!editing ? `${way}<span class="acts"><button type="button" class="pen" aria-label="show it handwritten">${PEN}</button><button type="button" id="edit">edit</button></span>` : open || !empty ? `<span></span><button type="button" id="done">done</button>` : way}</header>${tap ? `<p class="hint">tap what you want to change</p>` : ""}`;
-      const from = source ? (editing ? esc(source.site) : `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>`) : x.from ? `from ${esc(x.from)}` : "";
-      // While reading, the servings open what changes the amounts.
-      const facts = editing ? `<div class="facts">${part("makes", x.makes && esc(x.makes), field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, x.makes))}${x.makes && time && open !== "makes" && open !== "time" ? ", " : ""}${part("time", time, field("time", "cooking time <small>in minutes, from start to table</small>", `inputmode="numeric" placeholder="45"`, Format.minutes(x.time) || x.time))}</div>`
-        : shown || time ? `<p>${shown && !(counts && !w.base) ? (sizing ? `<span class="size"><button type="button" data-more="" aria-label="make less">−</button><span id="makes">${esc(makes(x, size))}</span><button type="button" data-more="1" aria-label="make more">+</button></span>` : `<button type="button" id="size" aria-label="${esc(makes(x, size))}, change how much">${esc(makes(x, size))}</button>`) + (time && !sizing ? ", " : "") : ""}${time}</p>` : "";
-      const flour = counts && (sizing || !w.base) ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : "";
-      const missing = editing && !open ? { ingredients: !x.ingredients.trim(), steps: !steps.length, photo: true, makes: !x.makes, time: !time, books: !x.books.length, from: !x.from } : {};
-      const add = names => names.filter(n => missing[n]).map(n => `<button type="button" ${n === "photo" ? `id="add"` : `data-open="${n}"`}>${{ makes: "servings", books: "cookbook", from: "source", photo: x.photos.length ? "another photo" : "photo" }[n] || n}</button>`).join("");
-      const front = `${part("name", `<h1 class="title">${esc(x.name)}</h1>`, field("name", "name", "", x.name))}
-        <div class="meta">${facts}${part("books", esc(x.books.join(", ")), `<p class="label" id="in-books">cookbooks</p><div id="shelves" role="group" aria-labelledby="in-books"></div>`)}
-          ${past(id) ? editing ? `<section>${past(id)}</section>` : `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}
-          ${part("from", from, field("from", "source <small>a link, or the book or magazine</small>", `autocapitalize="off" placeholder="https://youtube.com/…"`, x.from))}</div>${flour}`;
-      const list = part("ingredients", w.list.length ? `<h2>ingredients</h2><div id="amounts">${amounts(x.kind, w.list)}</div>` : "", `<label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="${Math.max(6, x.ingredients.split("\n").length + 1)}" autocapitalize="off" placeholder="${EXAMPLES[bake ? x.ratio : "cooking"]}">${esc(x.ingredients)}</textarea>
-          <div class="tabs" role="group" aria-label="amounts">${[["", "as written"], ["1", "baker's math"]].map(([on, text]) => `<button type="button" data-bakers="${on}" aria-pressed="${bake === !!on}">${text}</button>`).join("")}</div>
-          ${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${x.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[x.ratio]}</p>` : ""}
-          <div id="reading">${reading(x)}</div>
-          ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`);
-      const method = part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`);
-      if (hand && !editing) {
-        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1>${shown && !(counts && !w.base) ? `<p class="meta">${esc(makes(x, size))}</p>` : ""}${list}`, method]);
+      if (editing) return form();
+      const bake = r.kind === "baking", k = scales[id] || 1, w = Format.work(r, { k, flour: using[id] }), counts = bake && w.perFlour > 0;
+      const size = counts && w.base ? w.flour / w.base : k, source = Format.link(r.from), steps = Format.steps(r.steps), time = Format.duration(Format.minutes(r.time)), shown = (r.makes || w.list.length) && !(counts && !w.base);
+      const from = source ? `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>` : r.from ? `from ${esc(r.from)}` : "";
+      const part = html => html ? `<section>${html}</section>` : "", title = `<h1 class="title">${esc(r.name)}</h1>`;
+      const list = part(w.list.length && `<h2>ingredients</h2><div id="amounts">${amounts(r.kind, w.list)}</div>`), method = part(steps.length && `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`);
+      if (hand) {
+        app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makes(r, size))}</p>` : ""}${list}`, method]);
         return;
       }
-      app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
-        <div class="sides${steps.length || open === "steps" ? " two-sided" : ""}"><div>${front + list}</div><div>${method}${editing || empty ? "" : made()}</div></div>
-        ${x.photos.length ? `<section><h2>${x.photos.length > 1 ? "photos" : "photo"}</h2>${shots(x.photos, editing && !open)}</section>` : ""}
-        <p class="message" id="message" role="alert"></p>
-        ${editing && !open ? `<div class="add"><p>add</p>${x.ingredients.trim() || steps.length ? `<div>${add(Object.keys(missing))}</div>` : `<div class="first">${add(["ingredients", "steps", "photo"])}</div><div class="rest">${add(["makes", "time", "books", "from"])}</div>`}</div><button type="button" id="away">delete recipe</button>` : ""}
-        ${editing ? `<input type="file" id="file" accept="image/*" multiple hidden>` : ""}</div>`;
+      // The servings open what changes the amounts.
+      const facts = shown || time ? `<p>${shown ? (sizing ? `<span class="size"><button type="button" data-more="" aria-label="make less">−</button><span id="makes">${esc(makes(r, size))}</span><button type="button" data-more="1" aria-label="make more">+</button></span>` : `<button type="button" id="size" aria-label="${esc(makes(r, size))}, change how much">${esc(makes(r, size))}</button>`) + (time && !sizing ? ", " : "") : ""}${time}</p>` : "";
+      const flour = counts && (sizing || !w.base) ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : "";
+      app.innerHTML = `<div class="dish"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a><span class="acts"><button type="button" class="pen" aria-label="show it handwritten">${PEN}</button><button type="button" id="edit">edit</button></span></header>
+        <div class="sides${steps.length ? " two-sided" : ""}"><div>${part(title)}
+          <div class="meta">${facts}${part(esc(r.books.join(", ")))}${past(id) ? `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}${part(from)}</div>${flour}${list}</div><div>${method}${made()}</div></div>
+        ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p></div>`;
       fillShots();
-      if (open === "books") reshelve();
       if (counts && $("#flour")) sizes(w);
     }
     // "I made this" asks for the day, with the choices of the cooking log, and a tap on one logs it. They stand under it, so that a double tap doesn't log anything.
@@ -802,27 +816,15 @@
     }
 
     // ---- Changing ----
-    function openUp(name) {
-      if (open && !save()) return;
-      if (!open) start(Store.draft(id));
-      open = name; editing = true;
-      again();
-      const f = $("#" + name);
-      if (f) { f.focus({ preventScroll: true }); f.setSelectionRange?.(f.value.length, f.value.length); }
-      const at = $(".open"), edge = at.getBoundingClientRect();
-      if (edge.top < 60 || edge.top > innerHeight / 2) scrollTo(0, Math.max(0, scrollY + edge.top - 70));
-    }
     function done() {
-      const first = open === "ingredients" && !r.ingredients.trim() && d.ingredients.trim();
       if (!save()) return;
-      const was = open;
-      open = "";
-      // The first time, the steps come next.
-      if (first && !d.steps.trim()) return openUp("steps");
-      if (!was) { editing = false; history.replaceState(null, "", to("recipe", id)); }
-      again();
+      if (Format.empty(r)) return location.replace(cameFrom);   // still only a title: it waits under "to fill in"
+      editing = false;
+      history.replaceState(null, "", to("recipe", id));
+      draw();
+      scrollTo(0, 0);
     }
-    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => tick("book", b, d.books.includes(b))).join("") + `<button type="button" class="plus" data-newbook>+ new cookbook</button>`; };
+    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" role="checkbox" aria-checked="${d.books.includes(b)}" data-book="${esc(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ new</button>`; };
     const nameBook = () => {
       $("[data-newbook]").outerHTML = `<input id="bookname" placeholder="name it" aria-label="name the new cookbook" autocapitalize="off" enterkeyhint="done">`;
       const field = $("#bookname"), add = () => {
@@ -847,6 +849,7 @@
       if (f === "flourUsed") { d.flourUsed = Math.max(0, parseFloat(value.replace(",", ".")) || 0); reread(); keep(); }
       if (!TYPED.includes(f)) return;
       d[f] = value;
+      if (e.target.tagName === "TEXTAREA") grow(e.target);
       if (f === "ingredients") {
         // A sign that says otherwise wins over the choice below. The cursor stays where it was.
         const has = unit => Format.lines(d.ingredients).some(l => l.unit === unit), ratio = has("%") ? "percent" : has("part") ? "parts" : null;
@@ -858,18 +861,21 @@
     };
     page.onkeydown = e => {
       if (e.key !== "Enter" || e.isComposing) return;
-      if (e.target.dataset.open && e.target.tagName !== "BUTTON") { e.preventDefault(); openUp(e.target.dataset.open); }
-      else if (open && e.target.tagName === "INPUT" && e.target.id !== "flourUsed") { e.preventDefault(); done(); }
+      // On to the next one, and the last one is done.
+      const next = { name: "ingredients", makes: "time", time: "from", from: "" }[e.target.id];
+      if (next === undefined) return;
+      e.preventDefault();
+      if (next) $("#" + next).focus(); else done();
     };
     page.onclick = e => {
-      const b = e.target.closest("button, [data-open]");
+      const b = e.target.closest("button");
       // The whole card turns, except where there is something else to tap.
       if (b ? b.classList.contains("turn") : e.target.closest(".index") && getSelection().isCollapsed) return turn();
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
       if (b.classList.contains("pen")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".pen").focus({ preventScroll: true }); }
       if ("made" in b.dataset) return madeIt(b.dataset.made);
-      if (b.id === "edit") { editing = true; start(); return again(); }
+      if (b.id === "edit") { editing = true; start(); draw(); return scrollTo(0, 0); }
       if (b.id === "done") return done();
       if (b.id === "size") { sizing = true; return again(); }
       if (more !== undefined) {
@@ -884,7 +890,7 @@
         location.replace(cameFrom);
         return toast("Recipe deleted", () => { undo(); route(); quietly(); }, quietly);
       }
-      if (b.dataset.drop) { d.photos = d.photos.filter(n => n !== b.dataset.drop); if (save()) again(); return; }
+      if (b.dataset.drop) { d.photos = d.photos.filter(n => n !== b.dataset.drop); keep(); return pictures(); }
       if (bakers !== undefined && !!bakers !== (d.kind === "baking")) {
         // Amounts already typed in grams stay grams, and get their percentages beside them.
         const signs = Format.lines(d.ingredients).map(l => l.unit);
@@ -897,7 +903,6 @@
       if ("newbook" in b.dataset) return nameBook();
       if (b.dataset.flour) { const n = b.dataset.flour; d.flours = d.flours.includes(n) ? d.flours.filter(x => x !== n) : [...d.flours, n]; keep(); return reread(); }
       if ("weigh" in b.dataset) { d.ingredients = Format.nameFirst(Format.weigh(d)); keep(); return again(); }
-      if (b.dataset.open) openUp(b.dataset.open);
     };
     page.onchange = async e => {
       if (e.target.id !== "file") return;
@@ -905,14 +910,18 @@
       $("#add").disabled = true; $("#add").textContent = "adding…";
       const names = [];
       for (const f of files) try { names.push(await Photos.add(f)); } catch (err) {}
-      // Saved also when you have gone to another page meanwhile.
-      if (location.hash !== at || !$(".dish")) { const now = Store.get(id); if (now && names.length) { Store.save(id, { name: now.name, photos: [...now.photos, ...names] }, names); quietly(); } return; }
+      // Kept also when you have gone to another page meanwhile.
+      if (location.hash !== at || !$("#photos")) {
+        const now = Store.get(id), draft = Store.draft(id), more = kept => [...kept, ...names];
+        if (now && names.length && draft) Store.keepDraft(id, { ...draft, photos: more(draft.photos || now.photos), added: more(draft.added || []) });
+        else if (now && names.length) { Store.save(id, { name: now.name, photos: more(now.photos) }, names); quietly(); }
+        return;
+      }
       d.photos = [...d.photos, ...names]; d.added = [...d.added, ...names];
-      if (names.length && !save()) return;
-      again();
+      keep();
+      pictures();
       if (names.length < files.length) say(names.length ? "Some of the photos couldn't be added." : "That photo couldn't be added. Try another one.");
     };
-    if (open) $("#" + open)?.focus({ preventScroll: true });
   }
   // A new recipe starts with its title, on the recipes page. What an older version left half written becomes a recipe of its own.
   function fresh() {
@@ -935,6 +944,15 @@
       b.innerHTML = `<img alt="photo of the recipe" src="${url}">`;
       b.onclick = () => { const d = document.getElementById("viewer"); d.innerHTML = `<button type="button">close</button><img alt="photo of the recipe" src="${url}">`; d.onclick = () => d.close(); d.showModal(); };
     });
+  }
+
+  // An iPhone keeps what is fixed at the bottom behind its keyboard. The visual viewport says how much is covered, as in Fairbairn.
+  function aboveKeyboard(bar) {
+    const seen = window.visualViewport;
+    if (!seen) return;
+    const lift = () => { const covered = innerHeight - seen.height - seen.offsetTop; bar.style.bottom = covered > 1 ? covered + "px" : ""; bar.classList.toggle("lifted", covered > 1); };
+    seen.onresize = seen.onscroll = lift;
+    lift();
   }
 
   // A line at the bottom with an undo. `after` runs once it is too late to undo.

@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.21.0 · A recipe on one page (2026-12-25)
+
+**What's new for you**
+
+- Adding a recipe is one page: type its title on the recipes page, tap "+ add", and everything else is there to fill in, with the cursor already in the ingredients.
+- One "done", at the bottom under your thumb and above the keyboard, saves it all.
+- "edit" on a recipe opens the same page.
+- A title is still enough: tap "done" right away, and the recipe waits under "to fill in".
+
+**What we're testing**
+
+- Do more recipes get filled in at once when nothing has to be opened first?
+
+**Known gaps**
+
+- "done" above the keyboard has only been tried in a simulated phone.
+
 ## 0.20.0 · New recipes in a cookbook (2026-12-25)
 
 **What's new for you**
