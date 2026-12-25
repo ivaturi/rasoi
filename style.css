@@ -150,6 +150,8 @@ a.plus { display: inline-block; padding: .5rem 0; }
 /* What is made or bought steps back, so that what is left stands out. */
 #ticks .tick b { flex: none; max-width: 50%; margin-left: auto; font: 400 var(--size-read)/1.3 var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 #ticks .tick:has(b) { color: var(--ink); }
+#ticks .tick small { display: inline-block; width: 100%; margin-top: .1rem; font-family: var(--text); font-weight: 400; }
+#ticks .tick:has(small) { padding: .3rem 0; }
 :is(.planned, #ticks) .tick:is(:has(b), .planned *)[aria-checked=true] i { background: var(--soft); }
 #ticks .tick:has(b)[aria-checked=true], .planned [aria-checked=true] + * { font-weight: 500; color: var(--soft); text-decoration: line-through 1px; }
 .planned [aria-checked=true] + * { font-weight: 400; }

@@ -102,9 +102,9 @@ const Store = (() => {
     mark("plans", [{ key: key + day, name: dish, on }]);
     return times <= ticks && cook(day, id, dish);
   }
-  // What was bought for a plan, with the amount.
-  function buy(name, { key, need }, on = true) {
-    if (on) mark("plans", [{ key: `${name}\tbought\t${key}\t${need}`, name: key, on }]); else drop("plans", under("plans", `${name}\tbought\t${key}`));
+  // An ingredient that was bought, in every plan that needs it: [{ name, need }], the plan and the amount.
+  function buy(key, plans, on = true) {
+    if (on) mark("plans", plans.map(({ name, need }) => ({ key: `${name}\tbought\t${key}\t${need}`, name: key, on }))); else drop("plans", plans.flatMap(({ name }) => under("plans", `${name}\tbought\t${key}`)));
   }
 
   // Until 0.8.0 a recipe had a type, such as breakfast, and until 0.8.2 a style, such as french. Each is now a cookbook of that name, also for recipes that arrive with one from an older version.

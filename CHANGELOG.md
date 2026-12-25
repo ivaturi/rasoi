@@ -11,6 +11,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - On an iPad held sideways, the shopping list is beside the plan, and your recipes are there while you fill in a day.
 - A dish you don't have yet can be added by its title.
 - Each plan has its shopping list, added up from the ingredients of its dishes. Tick things off as you buy them.
+- When another list has the same ingredient, it says so with the amount, and one tick counts for all of them.
 - Tick a dish when it's made, and it goes in the cooking log.
 
 **What we're testing**

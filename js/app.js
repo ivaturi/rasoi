@@ -31,7 +31,7 @@
     return left ? `${left === 1 ? "1 dish" : left + " dishes"} to cook` : "what's for next week?";
   }
   function toBuy() {
-    const lists = plansAhead(), left = lists.reduce((n, p) => n + needs(p).items.filter(i => !i.got).length, 0);
+    const lists = plansAhead(), left = new Set(lists.flatMap(p => needs(p).items.filter(i => !i.got).map(i => i.key))).size;   // what several lists share is one thing to buy
     return left ? `${left} to buy` : lists.length ? "nothing left to buy" : "it writes itself from a plan";
   }
 
@@ -376,7 +376,9 @@
       const b = e.target.closest("button");
       if (!b) return;
       const on = b.getAttribute("aria-checked") !== "true";
-      try { Store.buy(name, b.dataset, on); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be ticked."; return; }
+      const { key } = b.dataset;
+      // The lists are separate, but what is bought is bought for all of them.
+      try { Store.buy(key, [planOf(name), ...plansAhead().filter(p => p.name !== name)].flatMap(p => needs(p).items.filter(i => i.key === key).map(i => ({ name: p.name, need: i.need }))), on); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be ticked."; return; }
       if ($("#plan")) weekly(); else stock(name);
       [...$$("#ticks button")].find(x => x.dataset.key === b.dataset.key)?.focus({ preventScroll: true });
       soon();
@@ -384,9 +386,15 @@
   }
   function stock(name) {
     const { items, unknown } = needs(planOf(name)), left = items.filter(i => !i.got).length;
+    const others = plansAhead().filter(p => p.name !== name).map(p => ({ name: planName(p.name), items: needs(p).items }));
+    // "+ 190 g for new year's eve", so that you know what to buy in all.
+    const also = key => {
+      const more = others.flatMap(o => o.items.filter(i => i.key === key).map(i => ({ amount: i.amount, name: o.name }))), known = more.filter(m => m.amount), rest = more.filter(m => !m.amount);
+      return [known.length && "+ " + known.map(m => `${m.amount} for ${m.name}`).join(", "), rest.length && "also for " + rest.map(m => m.name).join(", ")].filter(Boolean).join(", ");
+    };
     under ||= new Set(items.filter(i => i.got).map(i => i.key));
     $("#left").textContent = `${$("#plan") ? "" : planName(name) + ", "}${left ? left + " to buy" : items.length ? "that's everything" : "nothing to buy yet"}`;
-    $("#ticks").innerHTML = [...items].sort((a, b) => under.has(a.key) - under.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}" data-need="${esc(i.need)}"><i aria-hidden="true"></i><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></button></li>`).join("");
+    $("#ticks").innerHTML = [...items].sort((a, b) => under.has(a.key) - under.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}${also(i.key) ? `<small>${esc(also(i.key))}</small>` : ""}</span><b>${esc(i.amount)}</b></button></li>`).join("");
     // A dish that was only added by its title can't say what it needs.
     $("#unknown").innerHTML = unknown.length ? `<h2>no ingredients yet</h2><ul class="rows">${unknown.map(d => { const r = Store.get(d.id); return `<li>${r ? `<a class="row" href="${to("edit", d.id)}"><b>${esc(r.name)}</b><small>fill in</small></a>` : `<div class="row"><b>${esc(d.name)}</b><small>its recipe was deleted</small></div>`}</li>`; }).join("")}</ul>` : "";
   }

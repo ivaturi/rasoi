@@ -238,13 +238,15 @@ assert.deepEqual([[["300 g"], "200 g"], [["300 g"], "500 g"], [["300 g", "500 g"
 const plansOn = s => s.plans().map(p => `${p.name}: ${p.dishes.map(d => d.id + (d.done.length ? "!" : "")).join()} ${Object.keys(p.bought)}`).join("; "), feb = s => s.cooked().filter(c => c.day.startsWith("2027-02")).length, dishOn = (s, id) => s.plans().find(p => p.name === "feast").dishes.find(d => d.id === id);
 phone.plan("feast"); phone.plan("feast", "", "dal", "dal"); pad.plan("feast", "", "rice", "rice"); await both(); await both();
 assert.deepEqual([plansOn(phone), plansOn(pad)].map(t => t.split(/[:, ]+/).sort().join()), Array(2).fill(",dal,feast,rice"), "dishes from both");
-assert.ok(phone.made("feast", dishOn(phone, "dal"), "2027-02-01")); pad.buy("feast", { key: "rice", need: "300 g" }); await both(); await both();
+assert.ok(phone.made("feast", dishOn(phone, "dal"), "2027-02-01")); pad.buy("rice", [{ name: "feast", need: "300 g" }]); await both(); await both();
 assert.ok(dishOn(pad, "dal").done.length && phone.plans()[0].bought.rice, "ticks from both");
 assert.equal(feb(pad), 1, "a tick is in the log");
 pad.made("feast", dishOn(pad, "dal"), "", false); agedLog("phone"); await both(); assert.deepEqual([feb(phone), dishOn(phone, "dal").done.length], [0, 0], "and off it again");
 phone.cook("2027-02-02", "rice", "rice"); assert.equal(phone.made("feast", dishOn(phone, "rice"), "2027-02-02"), false); assert.equal(feb(phone), 1, "already logged from the recipe: not twice");
 const back = phone.plan("feast", "", "rice", "rice", false); assert.ok(!dishOn(phone, "rice")); back(); assert.ok(dishOn(phone, "rice").done.length);
-pad.buy("feast", { key: "rice" }, false); phone.rename("plans", "feast", "big feast"); await both(); assert.equal(pad.plans()[0].name, "big feast");
+phone.plan("picnic", "", "rice", "rice"); phone.buy("rice", [{ name: "feast", need: "300 g" }, { name: "picnic", need: "100 g" }]);
+assert.deepEqual(phone.plans().map(p => p.bought.rice), [["300 g"], ["100 g"]], "bought for every plan that needs it");
+phone.buy("rice", [{ name: "feast" }, { name: "picnic" }], false); assert.ok(phone.plans().every(p => !p.bought.rice)); phone.removeNamed("plans", "picnic"); phone.rename("plans", "feast", "big feast"); await both(); assert.equal(pad.plans()[0].name, "big feast");
 phone.removeNamed("plans", "big feast"); await both(); assert.equal(pad.plans().length, 0);
 
 // ---- The version is the same everywhere ----
