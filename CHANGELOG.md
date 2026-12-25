@@ -19,6 +19,22 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 - "done" above the keyboard has only been tried in a simulated phone.
 
+## 0.20.3 · One list for the shop (2026-12-25)
+
+**What's new for you**
+
+- On the shopping page, tick the plans and lists you're shopping for and open "one list": everything they need, added up for each ingredient.
+- It follows the plans. Change a dish, or how many of it, and the list changes too.
+- What you tick off there is bought for the plans you picked, and not for the others.
+
+**What we're testing**
+
+- Is one list for several plans what you take to the shop?
+
+**Known gaps**
+
+- If a plan needs more of something you already bought for it, the list shows all that the plan needs, not only the difference.
+
 ## 0.20.2 · How many of each dish (2026-12-25)
 
 **What's new for you**
