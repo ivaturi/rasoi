@@ -1,12 +1,13 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.12.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.13.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const when = date => new Date(date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  const top = (title, to = "#home") => `<header class="top"><span>${title}</span><a href="${to}">close</a></header>`;
+  // js/theme.js adds the app's name, which goes home, and the sun to every header. The way back is here only when it leads somewhere else.
+  const top = (back = "", to) => `<header class="top">${back ? `<a href="${to}">‹ ${back}</a>` : ""}</header>`;
   const to = (screen, id) => `#${screen}-${encodeURIComponent(id)}`;
 
   // ---- Home: the way to each part of the kitchen ----
@@ -17,7 +18,7 @@
       <div class="home">${Store.trouble() ? `<a class="trouble" href="#sync">Your recipes aren't being saved to GitHub. See why</a>` : ""}
         <h1>rasoi <small>kitchen</small></h1><p>what's cooking at home?</p>
         <nav aria-label="kitchen"><ul>${part("log", "cooking log", esc(lately()))}${part("recipes", "recipes", all.length ? `${all.length} saved${empty ? `, ${empty} to fill in` : ""}` : "add your first one")}${part("planner", "meal planner", "still to come", true)}${part("shopping", "shopping list", "still to come", true)}</ul></nav></div>
-      <div class="foot"><a href="#settings">settings</a></div>`;
+      <div class="foot"></div>`;
   }
   // What was cooked last, for the menu: "dal, yesterday".
   function lately() {
@@ -25,7 +26,7 @@
     return log.length ? `${last.slice(0, 2).join(", ")}${last.length > 2 ? ` and ${last.length - 2} more` : ""}, ${dayName(log[0].day)}` : "what did you cook?";
   }
   // A part that has its place in the menu before what it does is decided.
-  const later = (title, text) => { app.innerHTML = `${top("")}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
+  const later = (title, text) => { app.innerHTML = `${top()}<h1 class="title">${title}</h1><p class="lead">${text}</p>`; };
 
   // ---- The recipes, laid out like Fairbairn's shelves: one box to search everything or add a title, the lists that fill themselves, and your cookbooks. ----
   // What matches the word being typed shows as tags under the box. A tapped tag stays there until it's tapped again, or the app is closed.
@@ -33,6 +34,8 @@
   const searches = { "#recipes": { text: "", chosen: [] }, "#all": { text: "", chosen: [] } };
   let wanted = searches["#recipes"];
   let cameFrom = "#recipes";   // the list a recipe was opened from
+  const LISTS = { "#recipes": "recipes", "#all": "all recipes", "#uncooked": "not cooked yet", "#loose": "not in a cookbook", "#empty": "to fill in", "#log": "cooking log" };
+  const listName = () => LISTS[cameFrom] || decodeURIComponent(cameFrom.replace("#book-", ""));
   const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time))].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || r.time;
   const entry = (r, to, but) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : about(r, but) || makes(r, 1))}</small></a></li>`;
@@ -46,7 +49,7 @@
   function recipes(every) {
     cameFrom = every ? "#all" : "#recipes";
     wanted = searches[cameFrom];
-    app.innerHTML = `${top("", every ? "#recipes" : undefined)}<h1 class="title">${every ? howMany(Store.all().length) : "recipes"}</h1><div id="above"></div>
+    app.innerHTML = `${every ? top("recipes", "#recipes") : top()}<h1 class="title">${every ? howMany(Store.all().length) : "recipes"}</h1><div id="above"></div>
       <form id="box" class="find" autocomplete="off"><input id="search" type="search" placeholder="search everything, or add" aria-label="search names, ingredients and cookbooks, or add a recipe" autocapitalize="off" autocorrect="off" enterkeyhint="search" value="${esc(wanted.text)}"><button type="button" id="cancel" hidden>cancel</button></form>
       <div id="tags" role="group" aria-label="tags"></div><p class="message" id="said" role="alert"></p>
       <p class="count" id="count" role="status"></p><div id="list"></div><div id="newbook"></div>`;
@@ -142,7 +145,7 @@
   // A list of recipes on a page of its own.
   function listed(hash, title, recipes, none, screen = "recipe") {
     cameFrom = hash;
-    app.innerHTML = `${top("", "#recipes")}<h1 class="title">${title}</h1>${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to(screen, r.id))).join("")}</ul>` : `<p class="lead">${none}</p>`}`;
+    app.innerHTML = `${top("recipes", "#recipes")}<h1 class="title">${title}</h1>${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to(screen, r.id))).join("")}</ul>` : `<p class="lead">${none}</p>`}`;
   }
   const notCooked = () => listed("#uncooked", "not cooked yet", uncooked(Store.all()), "You've cooked them all.");
   const notInBook = () => listed("#loose", "not in a cookbook", loose(Store.all()), "Every recipe is in a cookbook.");
@@ -155,7 +158,7 @@
     if (!b) return location.replace("#recipes");
     const recipes = Store.all().filter(r => b.ids.includes(r.id));
     cameFrom = to("book", name);
-    app.innerHTML = `${top("", "#recipes")}<div class="named"><h1 class="title">${esc(name)}</h1><button type="button" id="manage" aria-expanded="false">rename or remove</button></div>
+    app.innerHTML = `${top("recipes", "#recipes")}<div class="named"><h1 class="title">${esc(name)}</h1><button type="button" id="manage" aria-expanded="false">rename or remove</button></div>
       <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the cookbook" autocapitalize="off" enterkeyhint="done" value="${esc(name)}"><p class="message" role="alert"></p><button class="go">save name</button><button type="button" class="quiet" id="unbook">remove cookbook, keep its recipes</button></form>
       <div class="count between"><span>${howMany(recipes.length)}</span><a href="${to("choose", name)}">choose recipes</a></div>
       ${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to("recipe", r.id), name)).join("")}</ul>` : `<p class="lead">Nothing in this cookbook yet.</p>`}`;
@@ -182,7 +185,7 @@
   let unsent = false;
   function choose(name) {
     if (!bookOf(name)) return location.replace("#recipes");
-    app.innerHTML = `<header class="top"><span>choose recipes</span><a href="${to("book", name)}">done</a></header><h1 class="title">${esc(name)}</h1>
+    app.innerHTML = `${top(esc(name), to("book", name))}<h1 class="title">choose recipes</h1>
       <form id="box" autocomplete="off"><input id="pick" type="search" placeholder="search your recipes" aria-label="search your recipes" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
       <p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
     const field = $("#pick");
@@ -223,7 +226,7 @@
     if (id && !only) return location.replace("#log");
     if (!only) cameFrom = "#log";
     Object.assign(cooking, { text: only?.name || "", only: only?.id || "", back: 0, other: dayOf(2), months: 0, all: false });
-    app.innerHTML = `${top("", only ? to("recipe", id) : undefined)}<h1 class="title">cooking log</h1>
+    app.innerHTML = `${only ? top(esc(only.name), to("recipe", id)) : top()}<h1 class="title">cooking log</h1>
       <form id="box" autocomplete="off"><input id="dish" type="search" value="${esc(cooking.text)}" placeholder="what did you cook?" aria-label="what did you cook?" autocapitalize="off" enterkeyhint="done"></form>
       <div id="when" hidden><div class="tabs" id="days" role="group" aria-label="day">${[[0, "today"], [1, "yesterday"], ["", "another day"]].map(([back, name]) => `<button type="button" data-back="${back}" aria-pressed="${back === 0}">${name}</button>`).join("")}</div>
       <input id="day" type="date" aria-label="day" max="${dayOf()}" value="${cooking.other}" hidden></div>
@@ -393,7 +396,8 @@
       const w = Format.work(x, editing ? {} : { k, flour: using[id] }), counts = !editing && bake && w.perFlour > 0;
       const size = counts && w.base ? w.flour / w.base : k, source = Format.link(x.from), steps = Format.steps(x.steps), time = Format.duration(Format.minutes(x.time)), shown = x.makes || (!editing && w.list.length);
       const field = (name, label, attributes, value) => `<label for="${name}">${label}</label><input id="${name}" autocomplete="off" enterkeyhint="done" ${attributes} value="${esc(value)}">`;
-      const head = `<header class="top">${editing ? `<span>${open || empty ? "" : "tap what you want to change"}</span>${open || !empty ? `<button type="button" id="done">done</button>` : `<a href="${cameFrom}">close</a>`}` : `<span></span><span><button type="button" id="edit">edit</button><a href="${cameFrom}">close</a></span>`}</header>`;
+      const back = `<a href="${cameFrom}">‹ ${esc(listName())}</a>`, tap = editing && !open && !empty;
+      const head = `<header class="top">${!editing ? `${back}<button type="button" id="edit">edit</button>` : open || !empty ? `<span></span><button type="button" id="done">done</button>` : back}</header>${tap ? `<p class="hint">tap what you want to change</p>` : ""}`;
       const from = source ? (editing ? esc(source.site) : `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>`) : x.from ? `from ${esc(x.from)}` : "";
       // While reading, the servings open what changes the amounts.
       const facts = editing ? `<div class="facts">${part("makes", x.makes && esc(x.makes), field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, x.makes))}${x.makes && time && open !== "makes" && open !== "time" ? ", " : ""}${part("time", time, field("time", "cooking time <small>in minutes, from start to table</small>", `inputmode="numeric" placeholder="45"`, Format.minutes(x.time) || x.time))}</div>`
@@ -580,17 +584,17 @@
   // The theme, the texture and the typeface have a page of their own, filled by /looks.js. The row is hidden where the themes can't be loaded.
   function customize() {
     if (!RasoiTheme.available) return settings();
-    app.innerHTML = `<div class="settings">${top("customize", "#settings")}<div id="looks"></div></div>`;
+    app.innerHTML = `<div class="settings">${top("settings", "#settings")}<h1 class="title">customize</h1><div id="looks"></div></div>`;
     Looks.show($("#looks"), RasoiTheme);
   }
   function settings() {
-    app.innerHTML = `<div class="settings">${top("settings")}
+    app.innerHTML = `<div class="settings">${top()}<h1 class="title">settings</h1>
       ${RasoiTheme.available ? `<div class="s-group">${row("#customize", "customize", Looks.name(RasoiTheme))}</div>` : ""}
       <div class="s-group">${row("#sync", "github sync", Store.hasToken() ? "connected" : "not connected")}${row("/", "launchpad", "your other apps")}</div>
       <div class="s-group">${row("#versions", `rasoi ${VERSION}`, "release notes")}${row("#sources", "sources")}</div></div>`;
   }
   function sources() {
-    app.innerHTML = `<div class="settings">${top("sources", "#settings")}
+    app.innerHTML = `<div class="settings">${top("settings", "#settings")}<h1 class="title">sources</h1>
       <p class="s-print">In baker's math all the flour together is 100%, and everything else is a share of it. Flour given in dl is counted as 60 g per dl when you ask for it, which fits wheat flour best.</p>
       <p class="s-print">The <a href="https://github.com/ivaturi/rasoi" target="_blank" rel="noopener">code</a> is MIT licensed. The typefaces are <a href="/fonts/Lora-OFL.txt">Lora</a>, <a href="/fonts/SpaceGrotesk-OFL.txt">Space Grotesk</a> and <a href="fonts/Inter-OFL.txt">Inter</a> (SIL Open Font License).</p>
       <p class="s-print">Nothing you do here is counted, or sent anywhere except to your own private repository.</p></div>`;
@@ -606,7 +610,7 @@
   }
   function sync(message = "") {
     const on = Store.hasToken(), last = Store.lastSync();
-    app.innerHTML = `${top("github sync", "#settings")}
+    app.innerHTML = `${top("settings", "#settings")}
       <form id="connect" class="page" action="#" method="post" autocomplete="on">
         <h1 class="title">${on ? "Saved in your private repository" : "Save in your private repository"}</h1>
         ${on ? `<p>Each recipe is a text file in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">rasoi-recipes</a> on GitHub, with its photos beside it. Rasoi syncs when you open it and when you save.</p>
@@ -641,7 +645,7 @@
     });
   }
   function versions() {
-    const head = top("versions", "#settings");
+    const head = `${top("settings", "#settings")}<h1 class="title">versions</h1>`;
     app.innerHTML = head;
     fetch(`CHANGELOG.md?v=${VERSION}`).then(r => r.ok ? r.text() : Promise.reject()).then(md =>
       head + parseLog(md).map(v => `<section class="version"><h2>${esc(v.number)} · ${esc(v.name)}</h2><small>${v.date ? when(v.date) : ""}</small><ul>${v.news.map(n => `<li>${esc(n)}</li>`).join("")}</ul></section>`).join(""),

@@ -2,6 +2,22 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.13.0 · The name on every screen (2026-12-25)
+
+**What's new for you**
+
+- Settings opens from the gear beside Rasoi's name on the home screen, so the word is gone from the bottom. Rasoi's name stays where it was.
+- Every other screen has the small pot and Rasoi's name at the top right, next to the sun. Tap them to go home; they take the place of "close".
+- At the top left is the way back to the list, cookbook or recipe you came from, by its name.
+
+**What we're testing**
+
+- Do you find the way home and the way back without "close"?
+
+**Known gaps**
+
+- Checked in a simulated phone and iPad only.
+
 ## 0.12.0 · Search like Fairbairn (2026-12-25)
 
 **What's new for you**

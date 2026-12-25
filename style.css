@@ -24,13 +24,24 @@ h2 { margin: 2rem 0 .6rem; font-size: var(--size-heading); }
 small { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
 
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: var(--size-note); color: var(--soft); }
-.top a { padding: .7rem 0 .7rem 1rem; }
-/* Home, with the same places, sizes and weights as in Agora, Flux and Circuits */
+.top a { padding: .7rem 1rem .7rem 0; }
+.top > a:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* a recipe or a cookbook with a long name */
 /* The sun, last in every header. What stands before it stays beside it, at the right. */
-.top > :first-child:not(#mode) { margin-right: auto; }
+.top > :first-child:not(#mode, .app-mark) { margin-right: auto; }
+.top > :is(a, button):first-child:has(+ span) { flex: none; margin-right: 0; }
+.top > :is(a, button):first-child + span { margin-right: auto; }
+.top > span { line-height: 1.25; }
+/* The small icon and name, which go home; the gear beside the large name on the home screen, out of the flow so that the name stays where it is; the title of a page. */
+.top .app-mark.app-mark { display: flex; flex: none; align-items: center; gap: .4rem; min-height: 44px; margin: 0 0 0 auto; padding: 0 0 0 .6rem; font: 600 1rem/1 var(--title, inherit); letter-spacing: -.02em; text-transform: none; color: var(--ink); }
+.top > :not(#mode) ~ .app-mark { margin-left: 0; }
+.app-mark svg { width: 20px; height: 20px; fill: none; stroke: var(--name); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; }
+.app-mark .dots { stroke-dasharray: 1 48; }
+.gear { position: absolute; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: calc(.5lh - 21px) 0 0 -.1rem; color: var(--soft); }
+.gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .top #mode { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -.6rem 0 .5rem; padding: 0; color: var(--soft); }
 .top #mode:first-child { margin-left: auto; }
 #mode svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Home, with the same places, sizes and weights as in Agora, Flux and Circuits */
 #app:has(> .home) { display: flex; flex-direction: column; padding-inline: 1.75rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-weight: 300; }
 .home { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 1rem 0; font-size: .95rem; color: var(--soft); }
 .home h1 { font-size: 1.9rem; letter-spacing: -.03em; color: var(--name); }
@@ -42,8 +53,7 @@ small { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
 .part small { display: block; margin-top: .1rem; font-size: .95rem; font-weight: 300; overflow-wrap: anywhere; }
 .later b { color: var(--soft); }
 @media (max-height: 600px) { .home nav { margin-top: 1.4rem; } .part { padding: .35rem 0; } }
-.foot { display: flex; justify-content: flex-end; font-size: .95rem; color: var(--soft); }
-.foot a { display: flex; align-items: center; min-height: 44px; }
+.foot { min-height: 44px; }   /* as high as the line at the foot of the other apps' home screens */
 [data-mode=dark] #mode circle { fill: currentColor; }
 .title { margin: .2rem 0 .8rem; font-size: var(--size-title); letter-spacing: -.03em; }
 
@@ -64,7 +74,7 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .find input { flex: 1; }
 .find input::-webkit-search-cancel-button { display: none; }
 #cancel { flex: none; min-height: 44px; margin-right: -.4rem; padding: 0 .4rem; color: var(--soft); }
-.finding > .title, .finding > #above, .finding > .top a { display: none; }
+.finding > .title, .finding > #above, .finding > .top a:not(.app-mark) { display: none; }
 #said { margin: 0; }
 #said a { display: inline-block; padding: .7rem 0 .2rem; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 #tags { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -122,8 +132,7 @@ button.row { width: 100%; text-align: left; }
 /* A recipe: its name, then the headings, then what you cook from, and the notes last. While one part is open to change, the others fade. */
 #app:has(> .dish) { padding-inline: 1.75rem; }
 .dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
-.dish .top span:nth-child(2) { display: flex; gap: .6rem; }
-.dish .top :is(a, button) { min-height: 44px; padding: .7rem 0 .7rem 1rem; }
+.dish .top button:not(#mode) { min-height: 44px; padding: .7rem .4rem; }
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
 .dish .title { margin: 1rem 0 .4rem; }

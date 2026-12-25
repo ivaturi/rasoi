@@ -31,11 +31,16 @@
     checked();
   }
 
-  // The sun, at the top right of every screen, switches between light and dark: hollow in light, filled in dark.
-  // A screen draws only its own <header class="top">, and the sun is added as the last thing in it, so a new screen has it too.
-  function sun() {
-    const top = document.querySelector("#app .top");
+  // The top of every screen, as in Fairbairn. A screen draws only its own <header class="top">, with the way back or where you are in it, and the rest is added here, so a new screen has it too.
+  // On the home screen the gear, beside the large name, opens settings. On every other screen the small icon and name, at the right, go home.
+  // Last, at the top right, the sun switches between light and dark: hollow in light, filled in dark.
+  const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.6L10.5 2.9L13.5 2.9L13.7 5.6L15.3 6.3L17.3 4.5L19.5 6.7L17.7 8.7L18.4 10.3L21.1 10.5L21.1 13.5L18.4 13.7L17.7 15.3L19.5 17.3L17.3 19.5L15.3 17.7L13.7 18.4L13.5 21.1L10.5 21.1L10.3 18.4L8.7 17.7L6.7 19.5L4.5 17.3L6.3 15.3L5.6 13.7L2.9 13.5L2.9 10.5L5.6 10.3L6.3 8.7L4.5 6.7L6.7 4.5L8.7 6.3Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
+  const ICON = Looks && Looks.icons ? `<svg viewBox="64 64 384 384" aria-hidden="true">${Looks.icons.rasoi}</svg>` : "";
+  function bar() {
+    const top = document.querySelector("#app .top"), name = document.querySelector("#app .home h1");
     if (!top || document.getElementById("mode")) return;
+    if (name) name.insertAdjacentHTML("beforeend", `<a class="gear" href="#settings" aria-label="settings">${GEAR}</a>`);
+    else top.insertAdjacentHTML("beforeend", `<a class="app-mark" href="#home" aria-label="Rasoi, home">${ICON}<span>rasoi</span></a>`);
     top.insertAdjacentHTML("beforeend", `<button id="mode" type="button" role="switch" aria-label="dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M19.2 12.0L21.6 12.0M17.1 17.1L18.8 18.8M12.0 19.2L12.0 21.6M6.9 17.1L5.2 18.8M4.8 12.0L2.4 12.0M6.9 6.9L5.2 5.2M12.0 4.8L12.0 2.4M17.1 6.9L18.8 5.2"/></svg></button>`);
     document.getElementById("mode").onclick = toggle;
     checked();
@@ -51,8 +56,8 @@
     save();
   }
   document.addEventListener("DOMContentLoaded", () => {
-    sun();
-    new MutationObserver(sun).observe(document.getElementById("app"), { childList: true });
+    bar();
+    new MutationObserver(bar).observe(document.getElementById("app"), { childList: true });
   });
 
   read();
