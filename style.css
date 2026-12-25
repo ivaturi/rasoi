@@ -284,8 +284,11 @@ button.row { width: 100%; text-align: left; }
   .two-sided > :last-child > section:first-child > :is(h2, label) { margin-top: 1.4rem; }
 }
 
-/* The pen, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
-.pen svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* The switcher, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
+.corner { max-width: none; padding-right: calc(1.1rem + env(safe-area-inset-right)); }
+.switch { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); color: var(--ink); pointer-events: auto; }
+.switch svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hand .switch rect { fill: color-mix(in srgb, currentColor 25%, transparent); }
 :root:root:has(.index) { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --hand: "Hand", var(--text); color-scheme: light; }
 :root:root[data-mode=dark]:has(.index) { --paper: #ecdfc3; --soft: #5f5646; }
 :root.turning { background: color-mix(in srgb, #3a2c1c 45%, var(--paper)); overflow-x: clip; }
@@ -293,10 +296,8 @@ button.row { width: 100%; text-align: left; }
 #app:has(> .hand) { max-width: none; padding: 0; }
 .index { background: var(--paper); color: var(--ink); cursor: pointer; }
 .index > div { position: relative; display: flex; flex-direction: column; max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(.8rem + env(safe-area-inset-bottom)); }
-.index .pen { position: absolute; top: calc(1rem + env(safe-area-inset-top)); right: 1rem; display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); }
-.index .pen path { fill: color-mix(in srgb, currentColor 35%, transparent); }
 @media (min-width: 700px) { .index > div { zoom: 1.35; min-height: calc(100dvh / 1.35); } }
-.index .title { margin: 0 0 .6rem; padding: 0 2rem .6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
+.index .title { margin: 0 0 .6rem; padding: 0 0 .6rem; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
 .index h2 { margin: 1.5rem 0 .5rem; }
 .index > div + div > .title { font-size: 1.7rem; }   /* the name again, over the steps */
 .index .meta { font: 1.25rem/1.35 var(--hand); word-spacing: -.22em; }
@@ -306,13 +307,13 @@ button.row { width: 100%; text-align: left; }
 .index .amounts small::before { content: ", "; }
 .index ol li { margin-bottom: .5rem; padding-left: 1.9rem; }
 .index ol li::before { color: var(--red); }
-.turn { align-self: flex-end; min-height: 44px; margin: auto -.4rem 0 0; padding: .8rem .4rem 0; font-size: var(--size-note); color: var(--soft); }
+.turn { align-self: flex-start; min-height: 52px; margin: auto 0 0 -.4rem; padding: .8rem .4rem 0; font-size: var(--size-note); color: var(--soft); }
 /* A bigger screen has room for all of it, so nothing turns: the steps under the ingredients, or beside them when it's wider than it's high. A phone held sideways is wide but too low. */
 @media (min-width: 700px) and (min-height: 600px) {
-  .index { --zoom: 1.2; position: relative; zoom: var(--zoom); max-width: 40rem; min-height: calc(100dvh / var(--zoom)); margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(1.6rem + env(safe-area-inset-bottom)); cursor: auto; }
+  .index { --zoom: 1.2; position: relative; zoom: var(--zoom); max-width: 40rem; min-height: calc(100dvh / var(--zoom)); margin: 0 auto; padding: calc(1.6rem + env(safe-area-inset-top)) 1.75rem calc(5rem + env(safe-area-inset-bottom)); cursor: auto; }
   .index > div, .index > div[hidden] { position: static; display: block !important; zoom: 1; max-width: none; min-height: 0; padding: 0; }
   .index > div + div { margin-top: 1.5rem; }
-  .index :is(.turn, div + div > :is(.pen, .title)) { display: none; }
+  .index :is(.turn, div + div > .title) { display: none; }
   .index > div + div h2 { margin-top: 0; }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {

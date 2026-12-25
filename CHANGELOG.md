@@ -2,11 +2,13 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
-## 0.21.2 · The name on both sides (2026-12-25)
+## 0.21.2 · The card at your thumb (2026-12-25)
 
 **What's new for you**
 
 - On a phone, the steps side of the handwritten card shows the recipe's name too, smaller than on the front.
+- The button for the handwritten card is at the bottom right of a recipe, and is a little index card, not a pen. The same button takes you back.
+- "steps" and "ingredients", which turn the card, are at the bottom left. A tap anywhere on the card still turns it.
 
 **What we're testing**
 

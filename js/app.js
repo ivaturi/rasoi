@@ -730,8 +730,8 @@
     return Math.max(.5, more ? Math.floor(n / step + 1e-6) * step + step : Math.ceil(n / step - 1e-6) * step - step);
   }
 
-  // The pen beside "edit" shows a recipe by hand, and takes you back.
-  const PEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16.3 4.5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5zM14.2 6.6l3.2 3.2"/></svg>`;
+  // The index card at the bottom right, under the thumb, shows a recipe by hand, and from the same place takes you back. It is filled in while the card shows.
+  const switcher = on => `<div class="bar corner"><button type="button" class="switch" aria-label="${on ? "back to plain type" : "show it handwritten"}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18M6.5 12.7h11M6.5 15.7h7"/></svg></button></div>`;
 
   const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "from"];
   const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };   // with baker's math, which is kind "baking"
@@ -851,10 +851,10 @@
       // The servings open what changes the amounts.
       const facts = shown || time ? `<p>${shown ? (sizing ? `<span class="size"><button type="button" data-more="" aria-label="make less">−</button><span id="makes">${esc(makes(r, size))}</span><button type="button" data-more="1" aria-label="make more">+</button></span>` : `<button type="button" id="size" aria-label="${esc(makes(r, size))}, change how much">${esc(makes(r, size))}</button>`) + (time && !sizing ? ", " : "") : ""}${time}</p>` : "";
       const flour = counts && (sizing || !w.base) ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : "";
-      app.innerHTML = `<div class="dish"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a><span class="acts"><button type="button" class="pen" aria-label="show it handwritten">${PEN}</button><button type="button" id="edit">edit</button></span></header>
+      app.innerHTML = `<div class="dish"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a><button type="button" id="edit">edit</button></header>
         <div class="sides${steps.length ? " two-sided" : ""}"><div>${part(title)}
           <div class="meta">${facts}${part(esc(r.books.join(", ")))}${past(id) ? `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}${part(from)}</div>${flour}${list}</div><div>${method}${made()}</div></div>
-        ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p></div>`;
+        ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p>${switcher()}</div>`;
       fillShots();
       if (counts && $("#flour")) sizes(w);
     }
@@ -880,8 +880,8 @@
       }, () => {});
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back, each under the name.
-    // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the pen. The amounts are for the servings chosen in plain type.
-    const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}><button type="button" class="pen" aria-label="back to plain type">${PEN}</button>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div></div>`;
+    // It fills the screen, and all there is to tap is the switcher, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the switcher. The amounts are for the servings chosen in plain type.
+    const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div>${switcher(true)}</div>`;
     async function turn() {
       const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (sides.every(s => s.offsetWidth) || card.getAnimations().length) return;   // all of it shows, on a bigger screen or without steps
@@ -971,7 +971,7 @@
       if (b ? b.classList.contains("turn") : e.target.closest(".index") && getSelection().isCollapsed) return turn();
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
-      if (b.classList.contains("pen")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".pen").focus({ preventScroll: true }); }
+      if (b.classList.contains("switch")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".switch").focus({ preventScroll: true }); }
       if ("made" in b.dataset) return madeIt(b.dataset.made);
       if (b.id === "edit") { editing = true; start(); draw(); return scrollTo(0, 0); }
       if (b.id === "done") return done();
