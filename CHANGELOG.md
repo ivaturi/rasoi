@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.20.0 · New recipes in a cookbook (2026-12-25)
+
+**What's new for you**
+
+- While you choose recipes for a cookbook, search for one you don't have yet and tap "+ add" to create it. It goes straight into that cookbook, and you can fill it in later.
+
+**What we're testing**
+
+- Is it quicker to fill a cookbook when you never have to leave it?
+
+**Known gaps**
+
+- A new recipe has only its title until you fill it in.
+
 ## 0.19.0 · Plan any days (2026-12-25)
 
 **What's new for you**

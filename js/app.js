@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.19.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.20.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -207,23 +207,30 @@
   function choose(name) {
     if (!bookOf(name)) return location.replace("#recipes");
     unsent = true;   // the cookbook itself may be new
-    picker({ title: "choose recipes", from: esc(name), back: to("book", name), count: howMany, chosen: () => bookOf(name).ids, set: (r, on) => Store.shelve(name, r.id, r.name, on) });
+    const set = (r, on) => Store.shelve(name, r.id, r.name, on);
+    picker({ title: "choose recipes", from: esc(name), back: to("book", name), count: howMany, what: "recipe", chosen: () => bookOf(name).ids, set, add: adding(set) });
   }
-  // add: what to do with a title that is new. Without it, only what you have can be ticked.
+  // Adding a title that is new where recipes are being chosen: it's ticked there at once. unset: what undo does, when that differs.
+  const adding = (set, unset = set) => title => {
+    const id = addTitle(title), r = { id, name: title };
+    set(r, true);
+    toast(`${title} added`, () => { unset(r, false); if (Store.get(id)) Store.remove(id); route(); quietly(); }, () => {});
+  };
+  // add: what to do with a title that is new. what: what the box says it adds.
   function picker({ title, from, back, ...how }) {
     app.innerHTML = `${top(from, back)}<h1 class="title">${esc(title)}</h1><div id="picking"></div>`;
     picking($("#picking"), { ...how, back });
   }
   // count: says how many are ticked, above the list, with "done" beside it.
-  function picking(at, { chosen, set, add, count, back }) {
-    at.innerHTML = `<form id="box" autocomplete="off"><input id="pick" type="search" placeholder="${add ? "search, or add a dish" : "search your recipes"}" aria-label="${add ? "search your recipes, or add a dish" : "search your recipes"}" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
+  function picking(at, { chosen, set, add, count, back, what = "dish" }) {
+    at.innerHTML = `<form id="box" autocomplete="off"><input id="pick" type="search" placeholder="search, or add a ${what}" aria-label="search your recipes, or add a ${what}" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
       ${count ? `<p class="count between"><span id="chosen" role="status"></span><a href="${back}">done</a></p>` : ""}<p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
     const tally = () => { if (count) $("#chosen").textContent = count(chosen().length); };
     const field = $("#pick"), full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
     const show = () => {
       tally();
-      const ids = chosen(), all = Store.all(), { found } = Find.search(all, { text: field.value }), name = add && Format.title(field.value);
-      $("#ticks").innerHTML = (found.map(r => `<li><button type="button" class="tick" role="checkbox" aria-checked="${ids.includes(r.id)}" data-id="${esc(r.id)}"><i aria-hidden="true"></i><span>${esc(r.name)}</span></button></li>`).join("") || (name ? "" : `<li class="lead">${add ? "Type the title of a dish to add it." : "No recipe fits."}</li>`))
+      const ids = chosen(), all = Store.all(), { found } = Find.search(all, { text: field.value }), name = Format.title(field.value);
+      $("#ticks").innerHTML = (found.map(r => `<li><button type="button" class="tick" role="checkbox" aria-checked="${ids.includes(r.id)}" data-id="${esc(r.id)}"><i aria-hidden="true"></i><span>${esc(r.name)}</span></button></li>`).join("") || (name ? "" : `<li class="lead">Type the title of a ${what} to add it.</li>`))
         + (name && !all.some(r => r.name.toLowerCase() === name) ? `<li><button type="button" class="plus" data-add>+ add “${esc(name)}” as a new recipe</button></li>` : "");
     };
     field.oninput = show;
@@ -234,6 +241,7 @@
       if ("add" in b.dataset) {
         try { add(Format.title(field.value)); } catch (err) { return full(); }
         field.value = "";
+        if (count) field.focus({ preventScroll: true });   // so that several can be added in a row
         return show();
       }
       const on = b.getAttribute("aria-checked") !== "true";
@@ -417,13 +425,8 @@
   const slotName = (name, slot) => `${weekday(Plan.dayOf(name, slot))} ${slot.split(" ")[1]}`;
   // Choosing the dishes of one meal. `then` runs after each change.
   function choosing(name, slot, then) {
-    const set = (r, on) => { Store.plan(name, slot, r.id, r.name, on); then(on); };
-    const add = title => {
-      const id = addTitle(title);
-      set({ id, name: title }, true);
-      toast(`${title} added`, () => { Store.plan(name, slot, id, title, false); if (Store.get(id)) Store.remove(id); route(); quietly(); }, () => {});
-    };
-    return { set, add, chosen: () => planOf(name).dishes.filter(d => d.slot === slot).map(d => d.id) };
+    const keep = (r, on) => Store.plan(name, slot, r.id, r.name, on), set = (r, on) => { keep(r, on); then(on); };
+    return { set, add: adding(set, keep), chosen: () => planOf(name).dishes.filter(d => d.slot === slot).map(d => d.id) };
   }
   // On a page of its own. One tap is enough for a meal, so it goes straight back to the plan. In a plan for one day you can tick several.
   function pick(at) {
