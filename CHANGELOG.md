@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.18.1 · Occasions look like the rest (2026-12-25)
+
+**What's new for you**
+
+- An occasion is laid out like a cookbook: how many dishes and "choose dishes", the dishes, and then its shopping list.
+- To name an occasion, just type it. The big button and "cancel" are gone.
+- "edit" at the top changes a name right where it stands, or removes the occasion. Cookbooks and your own shopping lists work the same way.
+- While you choose dishes or recipes, you see how many you have, with "done" beside it.
+- On an iPad held sideways, you choose an occasion's dishes beside it, as in a week.
+- No more lines between the days of a week.
+
+**What we're testing**
+
+- Does it feel like your other apps now?
+
 ## 0.18.0 · A list without recipes (2026-12-25)
 
 **What's new for you**

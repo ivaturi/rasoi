@@ -1,13 +1,13 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.18.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.18.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const when = date => new Date(date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   // js/theme.js adds the app's name, which goes home, and the sun to every header. The way back is here only when it leads somewhere else.
-  const top = (back = "", to) => `<header class="top">${back ? `<a href="${to}">‹ ${back}</a>` : ""}</header>`;
+  const top = (back = "", to, more = "") => `<header class="top">${back ? `<a href="${to}">‹ ${back}</a>` : ""}${more}</header>`;
   const to = (screen, id) => `#${screen}-${encodeURIComponent(id)}`;
 
   // ---- Home: the way to each part of the kitchen ----
@@ -135,16 +135,17 @@
     const at = $("#newbook");
     at.innerHTML = `<button type="button" class="plus">+ new ${what}</button>`;
     at.querySelector("button").onclick = () => {
-      at.innerHTML = `<form autocomplete="off"><input id="bookname" placeholder="name the ${what}" aria-label="name the ${what}" autocapitalize="off" enterkeyhint="done"><p class="message" role="alert"></p><button class="go">choose its recipes</button><button type="button" class="quiet">cancel</button></form>`;
-      const field = $("#bookname");
-      field.focus();
-      at.querySelector(".quiet").onclick = () => plusNamed(what, make);
-      at.querySelector("form").onsubmit = e => {
-        e.preventDefault();
+      at.innerHTML = `<form autocomplete="off"><input id="bookname" placeholder="name the ${what}" aria-label="name the ${what}" autocapitalize="off" enterkeyhint="done"><p class="message" role="alert"></p></form>`;
+      const field = $("#bookname"), done = () => {
         const name = Format.title(field.value);
-        if (!name) return field.focus();
+        if (!name) return plusNamed(what, make);
         try { location.hash = make(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; }
       };
+      field.focus();
+      at.querySelector("form").onsubmit = e => { e.preventDefault(); done(); };
+      field.onkeydown = e => { if (e.key === "Escape") plusNamed(what, make); };
+      // Closing the keyboard is enough too, but not leaving by a link, or for another app.
+      field.onblur = () => setTimeout(() => { if (field.isConnected && document.hasFocus() && document.activeElement !== field) done(); }, 200);
     };
   }
 
@@ -164,19 +165,18 @@
     if (!b) return location.replace("#recipes");
     const recipes = Store.all().filter(r => b.ids.includes(r.id));
     cameFrom = to("book", name);
-    app.innerHTML = `${top("recipes", "#recipes")}${named(name, "cookbook")}
+    app.innerHTML = `${top("recipes", "#recipes", EDIT)}${named(name, "cookbook")}
       <div class="count between"><span>${howMany(recipes.length)}</span><a href="${to("choose", name)}">choose recipes</a></div>
       ${recipes.length ? `<ul class="rows">${recipes.map(r => entry(r, to("recipe", r.id), name)).join("")}</ul>` : `<p class="lead">Nothing in this cookbook yet.</p>`}`;
     manage(name, { list: "books", what: "cookbook", screen: "book", taken: bookOf, home: "#recipes" });
   }
-  // The name of a cookbook, an occasion or a list of your own, with what renames or removes it.
-  const named = (name, what, note = ", keep its recipes") => `<div class="named"><h1 class="title">${esc(name)}</h1><button type="button" id="manage" aria-expanded="false">rename or remove</button></div>
-      <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the ${what}" autocapitalize="off" enterkeyhint="done" value="${esc(name)}"><p class="message" role="alert"></p><button class="go">save name</button><button type="button" class="quiet" id="unbook">remove ${what}${note}</button></form>`;
+  // The name of a cookbook, an occasion or a list of your own. "edit" at the top turns it into a line to type on, with what removes it under it.
+  const EDIT = `<span class="acts"><button type="button" id="manage">edit</button></span>`;
+  const named = (name, what, note = ", keep its recipes") => `<h1 class="title" id="name">${esc(name)}</h1>
+      <form id="managing" autocomplete="off" hidden><input id="rename" aria-label="name of the ${what}" autocapitalize="off" enterkeyhint="done" value="${esc(name)}"><p class="message" role="alert"></p><button type="button" id="unbook">remove ${what}${note}</button></form>`;
   function manage(name, { list, what, screen, taken, home, before = "" }) {   // before: what the name starts with, but doesn't show
     const form = $("#managing"), say = text => { form.querySelector(".message").textContent = text; };
-    $("#manage").onclick = () => { form.hidden = !form.hidden; $("#manage").setAttribute("aria-expanded", !form.hidden); if (!form.hidden) $("#rename").focus(); };
-    form.onsubmit = e => {
-      e.preventDefault();
+    const save = () => {
       const typed = Format.title($("#rename").value), next = before + typed;
       if (!typed) return $("#rename").focus();
       if (next === name) return route();
@@ -184,6 +184,15 @@
       try { Store.rename(list, name, next); } catch (err) { return say("This browser is out of room, so the name couldn't be changed."); }
       quietly();
       location.replace(to(screen, next));
+    };
+    form.onsubmit = e => { e.preventDefault(); save(); };
+    $("#manage").onclick = () => {
+      if (!form.hidden) return save();
+      form.hidden = false;
+      $("#name").hidden = true;
+      $("#manage").textContent = "done";
+      app.classList.add("naming");
+      $("#rename").focus();
     };
     $("#unbook").onclick = () => {
       const undo = Store.removeNamed(list, name);
@@ -196,18 +205,21 @@
   function choose(name) {
     if (!bookOf(name)) return location.replace("#recipes");
     unsent = true;   // the cookbook itself may be new
-    picker({ title: "choose recipes", from: esc(name), back: to("book", name), chosen: () => bookOf(name).ids, set: (r, on) => Store.shelve(name, r.id, r.name, on) });
+    picker({ title: "choose recipes", from: esc(name), back: to("book", name), count: howMany, chosen: () => bookOf(name).ids, set: (r, on) => Store.shelve(name, r.id, r.name, on) });
   }
   // add: what to do with a title that is new. Without it, only what you have can be ticked.
   function picker({ title, from, back, ...how }) {
     app.innerHTML = `${top(from, back)}<h1 class="title">${esc(title)}</h1><div id="picking"></div>`;
-    picking($("#picking"), how);
+    picking($("#picking"), { ...how, back });
   }
-  function picking(at, { chosen, set, add }) {
+  // count: says how many are ticked, above the list, with "done" beside it.
+  function picking(at, { chosen, set, add, count, back }) {
     at.innerHTML = `<form id="box" autocomplete="off"><input id="pick" type="search" placeholder="${add ? "search, or add a dish" : "search your recipes"}" aria-label="${add ? "search your recipes, or add a dish" : "search your recipes"}" autocapitalize="off" autocorrect="off" enterkeyhint="search"></form>
-      <p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
+      ${count ? `<p class="count between"><span id="chosen" role="status"></span><a href="${back}">done</a></p>` : ""}<p class="message" id="said" role="alert"></p><ul id="ticks"></ul>`;
+    const tally = () => { if (count) $("#chosen").textContent = count(chosen().length); };
     const field = $("#pick"), full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
     const show = () => {
+      tally();
       const ids = chosen(), all = Store.all(), { found } = Find.search(all, { text: field.value }), name = add && Format.title(field.value);
       $("#ticks").innerHTML = (found.map(r => `<li><button type="button" class="tick" role="checkbox" aria-checked="${ids.includes(r.id)}" data-id="${esc(r.id)}"><i aria-hidden="true"></i><span>${esc(r.name)}</span></button></li>`).join("") || (name ? "" : `<li class="lead">${add ? "Type the title of a dish to add it." : "No recipe fits."}</li>`))
         + (name && !all.some(r => r.name.toLowerCase() === name) ? `<li><button type="button" class="plus" data-add>+ add “${esc(name)}” as a new recipe</button></li>` : "");
@@ -225,6 +237,7 @@
       const on = b.getAttribute("aria-checked") !== "true";
       try { set(Store.get(b.dataset.id), on); } catch (err) { return full(); }
       b.setAttribute("aria-checked", on);
+      tally();
       unsent = true;
     };
     show();
@@ -238,27 +251,29 @@
   // The plans that still matter, those with something in them: this week, next week and the occasions, and then your own lists. Weeks gone by are only in the file.
   const occasions = () => Store.plans().filter(p => !Plan.monday(p.name) && !isList(p.name));
   const plansAhead = () => [...[planOf(weekOf(0)), planOf(weekOf(1)), ...occasions()].filter(p => p.dishes.length || p.own.length), ...Store.plans().filter(p => isList(p.name))];
-  const dishesIn = p => { const n = p.dishes.length, done = p.dishes.filter(d => d.done.length).length; return !n ? "nothing planned yet" : (n === 1 ? "1 dish" : `${n} dishes`) + (done ? `, ${done} done` : ""); };
+  const dishCount = n => n === 1 ? "1 dish" : `${n} dishes`;
+  const dishesIn = p => { const n = p.dishes.length, done = p.dishes.filter(d => d.done.length).length; return !n ? "nothing planned yet" : dishCount(n) + (done ? `, ${done} done` : ""); };
   const line = (href, name, note) => `<li><a class="row" href="${href}"><b>${esc(name)}</b><small>${esc(note)}</small></a></li>`;
 
   function planner() {
+    if (!Plan.monday(opened.plan)) opened.plan = "";   // an occasion opens on its shopping list
     const now = planOf(weekOf(0)), planned = p => line(to("plan", p.name), planName(p.name), dishesIn(p));
     app.innerHTML = `${top()}<h1 class="title">meal planner</h1><ul class="rows shelves">${now.dishes.length ? planned(now) : ""}${planned(planOf(weekOf(1)))}</ul>
       <h2 class="yours">occasions</h2><ul class="rows">${occasions().map(planned).join("")}</ul><div id="newbook"></div>`;
-    plusNamed("occasion", name => { Store.plan(name); return to("pick", name); });
+    plusNamed("occasion", name => { Store.plan(name); Object.assign(opened, { plan: name, day: "", meal: "dishes" }); return to(roomy.matches ? "plan" : "pick", name); });
   }
 
   // A week is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in.
   // On an iPad held sideways, or a computer, the shopping list stands beside the plan, and gives way to the recipes for one meal while a day is open.
   const roomy = matchMedia("(min-width: 60rem) and (orientation: landscape)");   // the same as in style.css
-  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the week are for
+  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the week are for, or "dishes" while they are for an occasion
   let weekly = null;   // draws the open plan again, and nothing you may be typing in
   function plan(name) {
     const monday = Plan.monday(name);
     if (!monday && !Store.plans().some(p => p.name === name) || isList(name)) return location.replace("#planner");
     cameFrom = shopFrom = to("plan", name);
     if (opened.plan !== name) Object.assign(opened, { plan: name, day: "", meal: "" });
-    app.innerHTML = `${top("meal planner", "#planner")}<div class="beside"><div>${monday ? `<h1 class="title">${esc(planName(name))}</h1>` : named(name, "occasion")}<div id="plan"></div></div><div id="side"></div></div>`;
+    app.innerHTML = `${top("meal planner", "#planner", monday ? "" : EDIT)}<div class="beside"><div>${monday ? `<h1 class="title">${esc(planName(name))}</h1>` : named(name, "occasion")}<div id="plan"></div></div><div id="side"></div></div>`;
     if (!monday) manage(name, { list: "plans", what: "occasion", screen: "plan", taken: next => Store.plans().some(p => p.name === next), home: "#planner" });
 
     const tick = d => `<button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-made data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>`;
@@ -277,16 +292,18 @@
     const draw = () => {
       const p = planOf(name), left = needs(p).items.filter(i => !i.got).length;
       const shop = p.dishes.length || p.own.length ? `<a class="goto" href="${to("shop", name)}"><span>shopping list</span><span>${left ? left + " to buy" : "all bought"} ›</span></a>` : "";
-      $("#plan").innerHTML = shop + (monday ? `<div class="week">${Format.DAYS.map(day => dayRow(p, day)).join("")}</div>`
-        : `${p.dishes.length ? `<ul class="planned">${p.dishes.map(d => dish(d)).join("")}</ul>` : ""}<a class="plus" href="${to("pick", name)}">+ choose dishes</a>`);
+      // An occasion is laid out like a cookbook: how many and what changes them, the dishes, and then its shopping list.
+      $("#plan").innerHTML = monday ? `${shop}<div class="week">${Format.DAYS.map(day => dayRow(p, day)).join("")}</div>`
+        : `<div class="count between"><span>${dishesIn(p)}</span><a href="${to("pick", name)}" data-meal="dishes">${roomy.matches && opened.meal ? "done" : "choose dishes"}</a></div>
+          ${p.dishes.length ? `<ul class="planned menu">${p.dishes.map(d => dish(d)).join("")}</ul>` : ""}${shop && `<ul class="rows bag">${line(to("shop", name), "shopping list", left ? left + " to buy" : "all bought")}</ul>`}`;
     };
     // What stands beside the plan, when there is room.
     function aside() {
       const at = $("#side");
       if (!roomy.matches) { at.innerHTML = ""; return; }
-      if (!opened.day) { at.innerHTML = `<h2>shopping list</h2><div id="list"></div>`; return listing($("#list"), name); }
-      const slot = `${opened.day} ${opened.meal}`;
-      at.innerHTML = `<h2>${slot}</h2><div id="picking"></div>`;
+      if (!(monday ? opened.day : opened.meal)) { at.innerHTML = `<h2>shopping list</h2><div id="list"></div>`; return listing($("#list"), name); }
+      const slot = monday ? `${opened.day} ${opened.meal}` : "";
+      at.innerHTML = `<h2>${slot || "choose dishes"}</h2><div id="picking"></div>`;
       picking($("#picking"), choosing(name, slot, draw));
     }
     weekly = () => { draw(); if ($("#left")) stock(name); };
@@ -296,7 +313,7 @@
     if (opened.day) $(`[data-at="${opened.day}"]`)?.scrollIntoView({ block: "nearest" });
 
     app.onclick = e => {
-      const b = e.target.closest("#plan button, #plan .choose");
+      const b = e.target.closest("#plan button, #plan [data-meal]");
       if (!b) return;
       const { day, meal, slot, id } = b.dataset, refocus = q => $(q)?.focus({ preventScroll: true });
       if (day) {
@@ -310,7 +327,7 @@
         return;
       }
       // With the recipes beside it there is no page to go to.
-      if (meal) { opened.meal = meal; if (roomy.matches) { e.preventDefault(); draw(); aside(); refocus(`[data-meal="${meal}"]`); } return; }
+      if (meal) { opened.meal = !monday && opened.meal ? "" : meal; if (roomy.matches) { e.preventDefault(); draw(); aside(); refocus(`[data-meal="${meal}"]`); } return; }
       const find = () => planOf(name).dishes.find(d => d.slot === slot && d.id === id), d = find(), full = () => toast("This browser is out of room, so it couldn't be changed.", null, () => {});
       if (!d) return;
       const again = () => { if ($("#plan") && location.hash === to("plan", name)) { weekly(); if ($("#picking")) aside(); } else route(); soon(); };
@@ -345,7 +362,7 @@
     if (!Plan.monday(name) && !Store.plans().some(p => p.name === name)) return location.replace("#planner");
     if (slot) { const [day, meal] = slot.split(" "); Object.assign(opened, { plan: name, day, meal }); }
     unsent = true;
-    picker({ title: slot || "choose dishes", from: esc(planName(name)), back, ...choosing(name, slot, on => { if (on && slot) location.replace(back); }) });
+    picker({ title: slot || "choose dishes", from: esc(planName(name)), back, count: slot ? null : dishCount, ...choosing(name, slot, on => { if (on && slot) location.replace(back); }) });
   }
 
   // ---- The shopping list of a plan: what its dishes need together, without those already made. ----
@@ -372,7 +389,7 @@
     const own = isList(name), p = Store.plans().find(p => p.name === name);
     if (!p || !own && !p.dishes.length && !p.own.length) return location.replace("#shopping");
     cameFrom = location.hash;
-    app.innerHTML = `${own || shopFrom === "#shopping" ? top("shopping list", "#shopping") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", "") : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
+    app.innerHTML = `${own || shopFrom === "#shopping" ? top("shopping list", "#shopping", own ? EDIT : "") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", "") : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
     if (own) manage(name, { list: "plans", what: "list", screen: "shop", taken: next => Store.plans().some(p => p.name === next), home: "#shopping", before: LIST });
     listing($("#list"), name);
     if (own && !p.own.length) $("#thing").focus();
@@ -937,7 +954,7 @@
     try { name = decodeURIComponent(name); } catch (e) {}
     const [, screen, id] = name.match(/^(recipe|edit|book|choose|log|plan|pick|shop)-(.+)$/s) || [];
     scrollTo(0, 0);
-    app.classList.remove("finding");
+    app.classList.remove("finding", "naming");
     document.documentElement.classList.remove("turning");
     app.onclick = app.oninput = app.onkeydown = app.onchange = null;   // a recipe listens to the whole page
     awake();
