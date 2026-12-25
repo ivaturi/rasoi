@@ -2,12 +2,12 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
-## 0.14.0 · The name on every screen (2026-12-25)
+## 0.16.0 · The name on every screen (2026-12-25)
 
 **What's new for you**
 
 - Settings opens from the gear beside Rasoi's name on the home screen, so the word is gone from the bottom. Rasoi's name stays where it was.
-- Every other screen has the small pot and Rasoi's name at the top right, next to the sun. Tap them to go home; they take the place of "close".
+- Every other screen but the handwritten card has the small pot and Rasoi's name at the top right, next to the sun. Tap them to go home; they take the place of "close".
 - At the top left is the way back to the list, cookbook or recipe you came from, by its name.
 
 **What we're testing**
@@ -16,6 +16,40 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **Known gaps**
 
+- Checked in a simulated phone and iPad only.
+
+## 0.15.0 · Cook from an iPad (2026-12-25)
+
+**What's new for you**
+
+- On an iPad held sideways, a recipe has its ingredients beside its steps, in larger text.
+- The screen stays on while a recipe is open.
+- "I made this", under the steps, puts the recipe in the cooking log, for today, yesterday or another day.
+
+**What we're testing**
+
+- Can you cook a whole recipe without scrolling, or waking the screen?
+
+**Known gaps**
+
+- The handwritten card has no "I made this", since it only has the pen and the flip.
+- Checked in a simulated phone and iPad only.
+
+## 0.13.1 · The card fills the screen (2026-12-25)
+
+**What's new for you**
+
+- The handwritten card is the whole screen now, edge to edge.
+- Only two things to tap: the pen, back to plain type, and the card, to turn it over.
+- A recipe always opens in plain type, since that is where the way back to your recipes is.
+
+**What we're testing**
+
+- Does it feel like holding a card?
+
+**Known gaps**
+
+- Photos, links and changing the servings are only in plain type. The card shows the amounts for the servings you chose there.
 - Checked in a simulated phone and iPad only.
 
 ## 0.13.0 · A recipe by hand (2026-12-25)

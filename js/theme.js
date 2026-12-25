@@ -26,17 +26,18 @@
       root.dataset.font = Looks.font(own.font) || Looks.font(launchpad.font) || "space";
     }
     root.dataset.mode = own.mode || followedMode();
-    // The bar around the page on a phone.
-    document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--paper").trim();
+    bar();
     checked();
   }
+  // The bar around the page on a phone. A handwritten recipe has a paper of its own.
+  function bar() { document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--paper").trim(); }
 
   // The top of every screen, as in Fairbairn. A screen draws only its own <header class="top">, with the way back or where you are in it, and the rest is added here, so a new screen has it too.
   // On the home screen the gear, beside the large name, opens settings. On every other screen the small icon and name, at the right, go home.
   // Last, at the top right, the sun switches between light and dark: hollow in light, filled in dark.
   const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.6L10.5 2.9L13.5 2.9L13.7 5.6L15.3 6.3L17.3 4.5L19.5 6.7L17.7 8.7L18.4 10.3L21.1 10.5L21.1 13.5L18.4 13.7L17.7 15.3L19.5 17.3L17.3 19.5L15.3 17.7L13.7 18.4L13.5 21.1L10.5 21.1L10.3 18.4L8.7 17.7L6.7 19.5L4.5 17.3L6.3 15.3L5.6 13.7L2.9 13.5L2.9 10.5L5.6 10.3L6.3 8.7L4.5 6.7L6.7 4.5L8.7 6.3Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
   const ICON = Looks && Looks.icons ? `<svg viewBox="64 64 384 384" aria-hidden="true">${Looks.icons.rasoi}</svg>` : "";
-  function bar() {
+  function header() {
     const top = document.querySelector("#app .top"), name = document.querySelector("#app .home h1");
     if (!top || document.getElementById("mode")) return;
     if (name) name.insertAdjacentHTML("beforeend", `<a class="gear" href="#settings" aria-label="settings">${GEAR}</a>`);
@@ -56,8 +57,8 @@
     save();
   }
   document.addEventListener("DOMContentLoaded", () => {
-    bar();
-    new MutationObserver(bar).observe(document.getElementById("app"), { childList: true });
+    header();
+    new MutationObserver(() => { header(); bar(); }).observe(document.getElementById("app"), { childList: true });
   });
 
   read();
