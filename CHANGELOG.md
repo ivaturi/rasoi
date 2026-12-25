@@ -8,7 +8,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 - On an iPad held sideways, a recipe has its ingredients beside its steps, in larger text.
 - The screen stays on while a recipe is open.
-- "I made this today", under the steps, puts the recipe in the cooking log.
+- "I made this", under the steps, puts the recipe in the cooking log, for today, yesterday or another day.
 
 **What we're testing**
 
@@ -16,8 +16,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **Known gaps**
 
-- For another day than today, use the cooking log.
-- The handwritten card has no "I made this today", since it only has the pen and the flip.
+- The handwritten card has no "I made this", since it only has the pen and the flip.
 - Checked in a simulated phone and iPad only.
 
 ## 0.13.1 · The card fills the screen (2026-12-25)

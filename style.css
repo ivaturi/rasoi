@@ -172,8 +172,13 @@ button.row { width: 100%; text-align: left; }
 .add .rest button { color: var(--soft); }
 #away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
 
-.made { display: flex; align-items: center; gap: 1rem; min-height: 44px; margin-top: 1.4rem; color: var(--soft); }
-.made button { min-height: 44px; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
+.made { margin-top: 1.4rem; }
+.made > button, .which button { min-height: 44px; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
+.made .tabs button { color: var(--ink); font-weight: 400; }
+.made .tabs [aria-pressed=true] { font-weight: 600; }
+.which { display: flex; align-items: center; gap: 1rem; margin-top: .3rem; }
+.which input { flex: 0 1 14rem; min-height: 50px; -webkit-appearance: none; appearance: none; }
+.which button { flex: none; }
 /* On an iPad held sideways, or a computer: the ingredients beside the steps, in larger text to read from the counter. */
 @media (min-width: 60rem) and (orientation: landscape) {
   .dish:not(.hand) { --size-title: 2.75rem; --size-read: 1.25rem; --size-note: 1rem; }

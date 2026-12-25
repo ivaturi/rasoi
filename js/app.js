@@ -429,18 +429,22 @@
       if (open === "books") reshelve();
       if (counts && $("#flour")) sizes(w);
     }
-    // Logs the dish for today, without going to the cooking log. "again" stands beside it, so that a double tap doesn't log it twice.
-    const made = () => {
-      const n = Store.cooked().filter(c => c.id === id && c.day === dayOf()).length;
-      return `<p class="made">${n ? `<span>✓ made ${n > 1 ? `${n} times ` : ""}today</span><button type="button" data-made>again</button>` : `<button type="button" data-made>I made this today</button>`}</p>`;
-    };
-    function logIt() {
-      const day = dayOf(), { name } = r;
+    // "I made this" asks for the day, with the choices of the cooking log, and a tap on one logs it. They stand under it, so that a double tap doesn't log anything.
+    let asking = "";   // "days", or "date" for another day
+    const made = () => `<div class="made"><button type="button" data-made="" aria-expanded="${!!asking}">I made this</button>
+      ${asking ? `<div class="tabs" role="group" aria-label="day"><button type="button" data-made="0">today</button><button type="button" data-made="1">yesterday</button><button type="button" data-made="date" aria-pressed="${asking === "date"}">another day</button></div>` : ""}
+      ${asking === "date" ? `<div class="which"><input id="madeon" type="date" aria-label="day" max="${dayOf()}" value="${dayOf(2)}"><button type="button" data-made="on">log it</button></div>` : ""}</div>`;
+    function madeIt(what) {
+      const field = $("#madeon"), ask = to => { asking = to; again(); $(`[data-made="${what}"]`).focus({ preventScroll: true }); };
+      if (!what) return ask(asking ? "" : "days");
+      if (what === "date") return ask("date");
+      if (what === "on" && !(field.value && field.value <= dayOf())) return field.focus();
+      const day = what === "on" ? field.value : dayOf(Number(what)), { name } = r;
       try { Store.cook(day, id, name); } catch (e) { return say("This browser is out of room, so it couldn't be logged."); }
-      again();
-      $("[data-made]").focus({ preventScroll: true });
+      what = "";
+      ask("");
       quietly();
-      toast(`${name} logged for today`, () => {
+      toast(`${name} logged for ${dayName(day)}`, () => {
         Store.cook(day, id, name, false);
         if (onLog()) logged(); else if (!$(".editing")) { const y = scrollY; route(); scrollTo(0, y); }
         quietly();
@@ -546,7 +550,7 @@
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
       if (b.classList.contains("pen")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".pen").focus({ preventScroll: true }); }
-      if ("made" in b.dataset) return logIt();
+      if ("made" in b.dataset) return madeIt(b.dataset.made);
       if (b.id === "edit") { editing = true; start(); return again(); }
       if (b.id === "done") return done();
       if (b.id === "size") { sizing = true; return again(); }
