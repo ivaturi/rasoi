@@ -1,10 +1,13 @@
 @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+/* The handwriting. Its fractions and % are hard to read, so those come from Inter, a little smaller to sit beside it. */
+@font-face { font-family: "Hand"; font-display: swap; src: url("fonts/la-belle-aurore-latin.woff2") format("woff2"); unicode-range: U+0020-0024, U+0026-00BB, U+00BF-00FF, U+0131, U+0152-0153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026; }
+@font-face { font-family: "Hand"; font-weight: 100 900; font-display: swap; size-adjust: 72%; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0025, U+00BC-00BE, U+2150-215E; }
 /* The built-in look, in the colors of the simple theme. /themes.css on the launchpad's site is loaded after this file and sets the same names for the theme in use. */
 :root { color-scheme: light; --paper: #f6f5f1; --ink: #1b1b1b; --soft: #66645f; --accent: #b23324; --synced: #3d8b57; --text: "Inter", -apple-system, "Helvetica Neue", sans-serif; --title: var(--text); }
 [data-mode=dark] { color-scheme: dark; --paper: #1a1a19; --ink: #efeeea; --soft: #a5a39d; --accent: #ec7565; --synced: #6cbf8a; }
 /* Rasoi's own: card, what you can touch or type in, and name, the turmeric of its name. Links have a thin, faint line, as in the other apps. */
 html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --name: #75500a; --line: color-mix(in srgb, var(--soft) 50%, transparent); background: var(--paper); }
-/* Four sizes of text, each with one job: the page's title, the heading of a part, what you read, and notes about it. Home has its own sizes, the same as in the other apps, and buttons keep the size of the body. */
+/* Four sizes of text, each with one job: the page's title, the heading of a part, what you read, and notes about it. Home and a recipe have their own sizes, the same as in the other apps, and buttons keep the size of the body. */
 html { --size-title: 2rem; --size-heading: 1.375rem; --size-read: 1.125rem; --size-note: .9375rem; }
 html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --name: #f0c56c; }
 html[data-theme=simple] { --soft: #66645f; }
@@ -119,15 +122,16 @@ button.row { width: 100%; text-align: left; }
 .cooked .row { flex: 1; }
 .cooked button:not(.row) { flex: none; width: 44px; height: 44px; margin-right: -.8rem; font-size: 1.3rem; color: var(--soft); }
 
-/* A recipe: its name, then the headings, then what you cook from, and the notes last. While one part is open to change, the others fade. */
+/* A recipe, in the sizes of a book's page in Fairbairn: a large name, small capitals over each part, and small notes. While one part is open to change, the others fade. */
 #app:has(> .dish) { padding-inline: 1.75rem; }
-.dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; }
+.dish { --size-title: 2.125rem; --size-read: 1rem; --size-note: .8125rem; }
+.dish .top { margin: 0 -1.75rem; padding: 0 1.75rem; font-size: .9375rem; }
 .dish .top span:nth-child(2) { display: flex; gap: .6rem; }
 .dish .top :is(a, button) { min-height: 44px; padding: .7rem 0 .7rem 1rem; }
 .editing .top { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #done { color: var(--ink); font-weight: 500; }
-.dish .title { margin: 1rem 0 .4rem; }
-.dish h2 { margin: 2.4rem 0 .8rem; }
+.dish .title { margin: 1rem 0 .4rem; line-height: 1.1; }
+.dish h2, .dish label:is([for=ingredients], [for=steps]) { margin: 2.4rem 0 .7rem; font: 400 .75rem/1.5 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
 .meta { font-size: var(--size-note); line-height: 1.5; color: var(--soft); }
 .meta :is(p, section) { padding: .15rem 0; overflow-wrap: anywhere; }
 .meta :is(p > a, #size) { display: inline-block; margin: -.4rem 0; padding: .4rem 0; }
@@ -136,23 +140,22 @@ button.row { width: 100%; text-align: left; }
 .size button { width: 44px; height: 44px; font-size: 1.3rem; }
 .size button:first-child { margin-left: -1rem; }
 .size span { color: var(--ink); }
-.amounts { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; gap: .6rem 1.6rem; font-size: var(--size-read); }
+.amounts { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; gap: .45rem 1.6rem; font-size: var(--size-read); }
 .amounts.shares { grid-template-columns: minmax(0, max-content) auto auto; }
 .amounts li { display: contents; }
 .amounts span { overflow-wrap: anywhere; }
-.amounts b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.shares span + b { font-weight: 400; color: var(--soft); }   /* the weight is what you measure */
+.amounts b { font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shares span + b { color: var(--soft); }   /* the weight is what you measure */
 .amounts small { display: block; }
 .dish ol { counter-reset: step; font-size: var(--size-read); }
-.dish ol li { position: relative; margin-bottom: .9rem; padding-left: 1.75rem; overflow-wrap: anywhere; }
+.dish ol li { position: relative; margin-bottom: .7rem; padding-left: 1.5rem; overflow-wrap: anywhere; }
 .dish ol li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; font-variant-numeric: tabular-nums; color: var(--soft); }
 .typing > :not(.top, .open, .message, .meta), .typing .meta > :not(.open) { opacity: .35; }
 [data-open] { cursor: pointer; }
 .open { color: var(--ink); }
 .dish .open label:first-child, .dish .open .label:first-child { margin-top: 1rem; }
 .dish :is(label, .label) { font-size: var(--size-note); font-weight: 400; color: var(--soft); }
-.dish label:is([for=ingredients], [for=steps]) { font: 600 var(--size-heading)/1.2 var(--title); color: var(--ink); }
-.dish label small { font: 400 var(--size-note) var(--text); }
+.dish label small { font-size: var(--size-note); letter-spacing: 0; text-transform: none; }
 .dish :is(input, textarea):focus-visible { outline: 0; }   /* the only thing that isn't faded */
 .dish .open > :is(input, textarea) { width: calc(100% + 2rem); margin-inline: -1rem; }
 .dish .tick { font: 400 var(--size-read)/1.3 var(--text); }
@@ -168,6 +171,26 @@ button.row { width: 100%; text-align: left; }
 .add .rest { margin-top: .8rem; }
 .add .rest button { color: var(--soft); }
 #away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
+
+/* The pen, and the recipe as a handwritten index card. The card is cream paper and dark ink in every theme, a little dimmer in the dark. */
+#pen svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#pen[aria-pressed=true] { color: var(--ink); }
+#pen[aria-pressed=true] path { fill: color-mix(in srgb, currentColor 35%, transparent); }
+.index { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --card: #fffaf0; --hand: "Hand", var(--text); margin: .9rem -.75rem 0; border-radius: 6px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px #0003, 0 6px 18px #0002; }
+[data-mode=dark] .index { --paper: #ecdfc3; --soft: #5f5646; --card: #f8efda; color-scheme: light; }
+.index > div { display: flex; flex-direction: column; min-height: 15rem; padding: 1.4rem 1.4rem 1.6rem; }
+.index > div:has(> .turn) { padding-bottom: .6rem; }
+.index .title { margin: 0 0 .6rem; padding-bottom: .6rem; border-bottom: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font: 400 2.6rem/1.15 var(--hand); letter-spacing: 0; word-spacing: -.22em; }
+.index h2 { margin: 1.5rem 0 .5rem; }
+.index section:first-child h2 { margin-top: 0; }
+.index .meta { font: 1.25rem/1.35 var(--hand); word-spacing: -.22em; }
+.index :is(.amounts, ol) { font: 1.4rem/1.35 var(--hand); word-spacing: -.22em; }
+.index .amounts { gap: .15rem 1.2rem; }
+.index .amounts small { display: inline; font-size: inherit; }
+.index .amounts small::before { content: ", "; }
+.index ol li { margin-bottom: .5rem; padding-left: 1.9rem; }
+.index ol li::before { color: var(--red); }
+.turn { align-self: flex-end; min-height: 44px; margin: auto -.4rem 0 0; padding: .8rem .4rem 0; font-size: var(--size-note); color: var(--soft); }
 
 .shots { display: flex; gap: .7rem; overflow-x: auto; margin-bottom: .7rem; }
 .shots li { flex: none; max-width: 85%; }

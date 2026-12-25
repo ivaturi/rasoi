@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.13.0 · A recipe by hand (2026-12-25)
+
+**What's new for you**
+
+- Tap the pen at the top of a recipe to see it as a handwritten index card. The ingredients are on the front and the steps on the back.
+- Tap the card to turn it over.
+- Rasoi remembers the pen for all your recipes on that device. Tap it again for plain type.
+- In plain type, a recipe has the sizes of a book's page in Fairbairn: a large name, small headings and smaller notes.
+
+**What we're testing**
+
+- Is the card nice to cook from, or only nice to look at?
+
+**Known gaps**
+
+- You edit in plain type.
+- Fractions and % on the card are in plain type, because they're hard to read in the handwriting.
+- Checked in a simulated phone only.
+
 ## 0.12.0 · Search like Fairbairn (2026-12-25)
 
 **What's new for you**
