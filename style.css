@@ -150,7 +150,7 @@ button.row { width: 100%; text-align: left; }
 .dish ol { counter-reset: step; font-size: var(--size-read); }
 .dish ol li { position: relative; margin-bottom: .7rem; padding-left: 1.5rem; overflow-wrap: anywhere; }
 .dish ol li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; font-variant-numeric: tabular-nums; color: var(--soft); }
-.typing > :not(.top, .open, .message, .meta), .typing .meta > :not(.open) { opacity: .35; }
+.typing > :not(.top, .sides, .message), .typing .sides > div > :not(.open, .meta), .typing .meta > :not(.open) { opacity: .35; }
 [data-open] { cursor: pointer; }
 .open { color: var(--ink); }
 .dish .open label:first-child, .dish .open .label:first-child { margin-top: 1rem; }
@@ -171,6 +171,20 @@ button.row { width: 100%; text-align: left; }
 .add .rest { margin-top: .8rem; }
 .add .rest button { color: var(--soft); }
 #away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
+
+.made { display: flex; align-items: center; gap: 1rem; min-height: 44px; margin-top: 1.4rem; color: var(--soft); }
+.made button { min-height: 44px; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
+/* On an iPad held sideways, or a computer: the ingredients beside the steps, in larger text to read from the counter. */
+@media (min-width: 60rem) and (orientation: landscape) {
+  .dish:not(.hand) { --size-title: 2.75rem; --size-read: 1.25rem; --size-note: 1rem; }
+  .dish:not(.hand) :is(h2, label:is([for=ingredients], [for=steps])) { font-size: .875rem; }
+  .dish:not(.hand) ol li { margin-bottom: 1rem; padding-left: 2.2rem; }
+  .made { font-size: var(--size-read); }
+  #app:has(.two-sided) { max-width: 74rem; padding-inline: 3.5rem; }
+  .dish:has(.two-sided) .top { margin-inline: -3.5rem; padding-inline: 3.5rem; }
+  .two-sided { display: grid; grid-template-columns: 5fr 7fr; column-gap: 4rem; align-items: start; }
+  .two-sided > :last-child > section:first-child > :is(h2, label) { margin-top: 1.4rem; }
+}
 
 /* The pen, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
 .pen svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

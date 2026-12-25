@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.13.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.15.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -420,7 +420,7 @@
         return;
       }
       app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
-        ${front + list + method}
+        <div class="sides${steps.length || open === "steps" ? " two-sided" : ""}"><div>${front + list}</div><div>${method}${editing || empty ? "" : made()}</div></div>
         ${x.photos.length ? `<section><h2>${x.photos.length > 1 ? "photos" : "photo"}</h2>${shots(x.photos, editing && !open)}</section>` : ""}
         <p class="message" id="message" role="alert"></p>
         ${editing && !open ? `<div class="add"><p>add</p>${x.ingredients.trim() || steps.length ? `<div>${add(Object.keys(missing))}</div>` : `<div class="first">${add(["ingredients", "steps", "photo"])}</div><div class="rest">${add(["makes", "time", "books", "from"])}</div>`}</div><button type="button" id="away">delete recipe</button>` : ""}
@@ -428,6 +428,23 @@
       fillShots();
       if (open === "books") reshelve();
       if (counts && $("#flour")) sizes(w);
+    }
+    // Logs the dish for today, without going to the cooking log. "again" stands beside it, so that a double tap doesn't log it twice.
+    const made = () => {
+      const n = Store.cooked().filter(c => c.id === id && c.day === dayOf()).length;
+      return `<p class="made">${n ? `<span>✓ made ${n > 1 ? `${n} times ` : ""}today</span><button type="button" data-made>again</button>` : `<button type="button" data-made>I made this today</button>`}</p>`;
+    };
+    function logIt() {
+      const day = dayOf(), { name } = r;
+      try { Store.cook(day, id, name); } catch (e) { return say("This browser is out of room, so it couldn't be logged."); }
+      again();
+      $("[data-made]").focus({ preventScroll: true });
+      quietly();
+      toast(`${name} logged for today`, () => {
+        Store.cook(day, id, name, false);
+        if (onLog()) logged(); else if (!$(".editing")) { const y = scrollY; route(); scrollTo(0, y); }
+        quietly();
+      }, () => {});
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back.
     // It fills the screen, and all there is to tap is the pen, back to plain type, and the card itself, which turns over. The amounts are for the servings chosen in plain type.
@@ -529,6 +546,7 @@
       if (!b) return;
       const { bakers, ratio, more } = b.dataset;
       if (b.classList.contains("pen")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".pen").focus({ preventScroll: true }); }
+      if ("made" in b.dataset) return logIt();
       if (b.id === "edit") { editing = true; start(); return again(); }
       if (b.id === "done") return done();
       if (b.id === "size") { sizing = true; return again(); }
@@ -690,10 +708,23 @@
     app.classList.remove("finding");
     document.documentElement.classList.remove("turning");
     app.onclick = app.oninput = app.onkeydown = app.onchange = null;   // a recipe listens to the whole page
+    awake();
     if (unsent && screen !== "choose") { unsent = false; quietly(); }
     if (screen) return ({ recipe, edit: id => recipe(id, true), book, choose, log })[screen](id);
     ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, planner: () => later("meal planner", "The place to decide what you'll cook, and when."), shopping: () => later("shopping list", "Still to come: the place for what to buy."), new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
+  // The screen stays on while a recipe is open. The browser lets go of it when Rasoi is in the background, and Safari first allows it after a tap.
+  let lock, asking = false;
+  async function awake() {
+    const on = !document.hidden && /^#(recipe|edit)-/.test(location.hash);
+    if (!on) { lock?.release().catch(() => {}); lock = null; return; }
+    if (asking || lock && !lock.released || !navigator.wakeLock) return;
+    asking = true;
+    try { lock = await navigator.wakeLock.request("screen"); } catch (e) { return; } finally { asking = false; }
+    awake();   // the recipe may have been closed meanwhile
+  }
+  document.addEventListener("click", awake);
+  document.addEventListener("visibilitychange", awake);
   addEventListener("hashchange", route);
   route();
 

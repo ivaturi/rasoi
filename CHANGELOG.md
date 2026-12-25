@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.15.0 · Cook from an iPad (2026-12-25)
+
+**What's new for you**
+
+- On an iPad held sideways, a recipe has its ingredients beside its steps, in larger text.
+- The screen stays on while a recipe is open.
+- "I made this today", under the steps, puts the recipe in the cooking log.
+
+**What we're testing**
+
+- Can you cook a whole recipe without scrolling, or waking the screen?
+
+**Known gaps**
+
+- For another day than today, use the cooking log.
+- The handwritten card has no "I made this today", since it only has the pen and the flip.
+- Checked in a simulated phone and iPad only.
+
 ## 0.13.1 · The card fills the screen (2026-12-25)
 
 **What's new for you**
