@@ -238,7 +238,7 @@ button.row { width: 100%; text-align: left; }
 .dish h2, .dish label:is([for=ingredients], [for=steps]) { margin: 2.4rem 0 .7rem; font: 400 .75rem/1.5 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
 .meta { font-size: var(--size-note); line-height: 1.5; color: var(--soft); }
 .meta :is(p, section) { padding: .15rem 0; overflow-wrap: anywhere; }
-.meta :is(p > a, #size) { display: inline-block; margin: -.4rem 0; padding: .4rem 0; }
+.meta p > a { display: inline-block; margin: -.4rem 0; padding: .4rem 0; }
 .size { display: inline-flex; align-items: center; margin-right: .6rem; vertical-align: middle; }
 .size button { width: 44px; height: 44px; font-size: 1.3rem; }
 .size button:first-child { margin-left: -1rem; }
@@ -286,7 +286,21 @@ button.row { width: 100%; text-align: left; }
 
 /* The switcher, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
 .corner { max-width: none; padding-right: calc(1.1rem + env(safe-area-inset-right)); }
-.switch { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); color: var(--ink); pointer-events: auto; }
+/* What scrolls behind the two fades out, so that no words are cut in half. */
+.corner:has(.scale) { align-items: flex-end; padding-top: 2rem; background: linear-gradient(transparent, var(--paper) 3rem); }
+/* How much to make, beside it: what the recipe makes, with one less and one more. The number can be typed too. */
+.scale { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; border-radius: 26px; background: var(--card); pointer-events: auto; }
+.scale button { height: 52px; font-size: 1.4rem; }
+.scale > label { display: flex; flex-direction: column; justify-content: center; min-height: 52px; margin: 0; text-align: center; cursor: text; }
+.scale > label > span { display: flex; justify-content: center; align-items: baseline; gap: .35rem; font-size: 1rem; line-height: 1.25; color: var(--ink); }
+.scale > label > span > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scale #many { flex: none; padding: 0; border-radius: 0; background: none; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.dish .scale small { font-size: .75rem; line-height: 1.25; }
+.scale small:empty { display: none; }
+.scale .two { grid-column: 1 / -1; margin: 0; padding: .7rem 1rem .2rem; }
+.scale .two label { margin: 0; }
+.scale .two input { background: var(--paper); }
+.switch { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); color: var(--ink); pointer-events: auto; }
 .switch svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .hand .switch rect { fill: color-mix(in srgb, currentColor 25%, transparent); }
 :root:root:has(.index) { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --hand: "Hand", var(--text); color-scheme: light; }

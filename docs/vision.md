@@ -56,5 +56,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 | 0.18 | Shopping lists without recipes *(Abhi, 2026-12-25)* | If a list is as quick as a note, all the shopping is in one place. |
 | 0.19 | Plans for any day or days, instead of occasions *(Abhi, 2026-12-25)* | If any days can be planned, nothing needs an occasion. |
 | 0.21 | A recipe is typed on one page, with one "done" under the thumb *(Abhi, 2026-12-25)* | If nothing has to be opened first, a recipe gets filled in when it is added. |
+| 0.22 | How much to make, beside the button for the handwritten card *(Abhi, 2026-12-25)* | If the amount is under the thumb, it gets set while cooking. |
 
 What comes next is agreed with Abhi, one release at a time.

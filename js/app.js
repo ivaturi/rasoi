@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.21.2";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.22.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -731,7 +731,8 @@
   }
 
   // The index card at the bottom right, under the thumb, shows a recipe by hand, and from the same place takes you back. It is filled in while the card shows.
-  const switcher = on => `<div class="bar corner"><button type="button" class="switch" aria-label="${on ? "back to plain type" : "show it handwritten"}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18M6.5 12.7h11M6.5 15.7h7"/></svg></button></div>`;
+  // before: what stands beside it, which is how much to make.
+  const switcher = (on, before = "") => `<div class="bar corner">${before}<button type="button" class="switch" aria-label="${on ? "back to plain type" : "show it handwritten"}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18M6.5 12.7h11M6.5 15.7h7"/></svg></button></div>`;
 
   const FIELDS = ["name", "kind", "ratio", "flourUsed", "makes", "ingredients", "steps", "time", "from"], TYPED = ["name", "makes", "ingredients", "steps", "time", "from"];
   const RATIOS = { percent: "% of the flour", parts: "parts", weight: "grams" };   // with baker's math, which is kind "baking"
@@ -756,7 +757,7 @@
     if (!Store.get(id)) return location.replace("#recipes");
     const inOrder = names => [...new Set(names)].sort((a, b) => a.localeCompare(b));
     const draft = Store.draft(id);
-    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), sizing = false, hand = false, back = false;
+    let r, d, shelves, editing = change || !!draft || Format.empty(Store.get(id)), hand = false, back = false;
     // What is saved now, with what was typed on top of it.
     const start = typed => {
       r = Store.get(id);
@@ -840,7 +841,7 @@
     function draw() {
       if (editing) return form();
       const bake = r.kind === "baking", k = scales[id] || 1, w = Format.work(r, { k, flour: using[id] }), counts = bake && w.perFlour > 0;
-      const size = counts && w.base ? w.flour / w.base : k, source = Format.link(r.from), steps = Format.steps(r.steps), time = Format.duration(Format.minutes(r.time)), shown = (r.makes || w.list.length) && !(counts && !w.base);
+      const size = counts && w.base ? w.flour / w.base : k, source = Format.link(r.from), steps = Format.steps(r.steps), time = Format.duration(Format.minutes(r.time)), shown = (r.makes || w.list.length) && !(counts && !w.base), scaling = shown && w.list.some(l => l.q);
       const from = source ? `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>` : r.from ? `from ${esc(r.from)}` : "";
       const part = html => html ? `<section>${html}</section>` : "", title = `<h1 class="title">${esc(r.name)}</h1>`;
       const list = part(w.list.length && `<h2>ingredients</h2><div id="amounts">${amounts(r.kind, w.list)}</div>`), method = part(steps.length && `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`);
@@ -848,15 +849,23 @@
         app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makes(r, size))}</p>` : ""}${list}`, method && `<p class="title">${esc(r.name)}</p>${method}`]);
         return;
       }
-      // The servings open what changes the amounts.
-      const facts = shown || time ? `<p>${shown ? (sizing ? `<span class="size"><button type="button" data-more="" aria-label="make less">−</button><span id="makes">${esc(makes(r, size))}</span><button type="button" data-more="1" aria-label="make more">+</button></span>` : `<button type="button" id="size" aria-label="${esc(makes(r, size))}, change how much">${esc(makes(r, size))}</button>`) + (time && !sizing ? ", " : "") : ""}${time}</p>` : "";
-      const flour = counts && (sizing || !w.base) ? `<div class="two"><label>flour, g<input id="flour" inputmode="decimal" autocomplete="off"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off"></label></div>${w.base ? "" : `<p class="hint">Type how much flour you're using to see the amounts.</p>`}` : "";
+      // What it makes is at the bottom, where it can be changed while you cook. It is only told here when there is nothing to scale.
+      const told = [shown && !scaling && esc(makes(r, 1)), time].filter(Boolean).join(", "), facts = told && `<p>${told}</p>`;
+      const grams = `<label>flour, g<input id="flour" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>`;
+      const flour = counts && !w.base ? `<div class="two">${grams}</div><p class="hint">Type how much flour you're using to see the amounts.</p>` : "";
+      const scale = scaling ? `<div class="scale" role="group" aria-label="how much to make">${counts ? `<div class="two" id="grams" hidden>${grams}</div>` : ""}<button type="button" data-more="" aria-label="make less">−</button><label><span><input id="many" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="how many ${esc(Format.makes(r.makes).what)}"><span>${esc(Format.makes(r.makes).what)}</span></span><small id="usual" role="status"></small></label><button type="button" data-more="1" aria-label="make more">+</button></div>` : "";
       app.innerHTML = `<div class="dish"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a><button type="button" id="edit">edit</button></header>
         <div class="sides${steps.length ? " two-sided" : ""}"><div>${part(title)}
           <div class="meta">${facts}${part(esc(r.books.join(", ")))}${past(id) ? `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}${part(from)}</div>${flour}${list}</div><div>${method}${made()}</div></div>
-        ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p>${switcher()}</div>`;
+        ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p>${switcher(false, scale)}</div>`;
       fillShots();
-      if (counts && $("#flour")) sizes(w);
+      if ($("#flour")) sizes(w);
+      if (!scaling) return;
+      tell(size);
+      const many = $("#many");
+      many.onfocus = () => { if ($("#grams")) $("#grams").hidden = false; setTimeout(() => many.select()); };
+      many.onblur = () => tell(factor(working()));   // an emptied one says again what the amounts are for
+      aboveKeyboard($(".bar"));
     }
     // "I made this" asks for the day, with the choices of the cooking log, and a tap on one logs it. They stand under it, so that a double tap doesn't log anything.
     let asking = "";   // "days", or "date" for another day
@@ -905,9 +914,19 @@
     // ---- Reading: how much to make ----
     function sizes(w, typing) { for (const key of ["flour", "dough"]) { const f = $("#" + key); if (f && f !== typing) f.value = w[key] ? Math.round(w[key]) : ""; } }
     const working = () => Format.work(r, { k: scales[id], flour: using[id] });
+    const factor = w => r.kind === "baking" && w.base ? w.flour / w.base : scales[id] || 1;
+    const setFactor = k => { const { base } = working(); if (r.kind === "baking" && base > 0) using[id] = base * k; else scales[id] = k; };
+    // How much is being made, and what the recipe itself makes when that's something else.
+    function tell(k, typing) {
+      const many = $("#many"), { n } = Format.makes(r.makes);
+      if (!many) return;
+      if (many !== typing) many.value = Format.count(n * k);
+      many.style.width = Math.max(1, many.value.length) + .3 + "ch";
+      $("#usual").textContent = Math.abs(k - 1) < .001 ? "" : `recipe makes ${Format.count(n)}`;
+    }
     function resize(typing) {
-      const w = working(), k = r.kind === "baking" && w.base ? w.flour / w.base : scales[id] || 1;
-      if ($("#makes")) $("#makes").textContent = makes(r, k);
+      const w = working();
+      tell(factor(w), typing);
       $("#amounts").innerHTML = amounts(r.kind, w.list);
       sizes(w, typing);
     }
@@ -943,6 +962,10 @@
         const grams = parseFloat(value.replace(",", "."));
         if (grams > 0) { using[id] = f === "flour" ? grams : grams / working().perFlour; resize(e.target); }
       }
+      if (f === "many") {
+        const n = /[\d½¼¾⅓⅔⅛]/.test(value) ? Format.makes(value).n : 0;
+        if (n > 0 && !/^\s*0*[.,]?0*\s*$/.test(value)) { setFactor(n / Format.makes(r.makes).n); resize(e.target); } else tell(factor(working()), e.target);
+      }
       if (f === "flourUsed") { d.flourUsed = Math.max(0, parseFloat(value.replace(",", ".")) || 0); reread(); keep(); }
       if (!TYPED.includes(f)) return;
       d[f] = value;
@@ -959,6 +982,7 @@
     };
     page.onkeydown = e => {
       if (e.key !== "Enter" || e.isComposing) return;
+      if (["many", "flour", "dough"].includes(e.target.id)) return e.target.blur();
       // On to the next one, and the last one is done.
       const next = { name: "ingredients", makes: "time", time: "from", from: "" }[e.target.id];
       if (next === undefined) return;
@@ -967,6 +991,7 @@
     };
     page.onclick = e => {
       const b = e.target.closest("button");
+      if ($("#grams") && !e.target.closest(".scale")) $("#grams").hidden = true;
       // The whole card turns, except where there is something else to tap.
       if (b ? b.classList.contains("turn") : e.target.closest(".index") && getSelection().isCollapsed) return turn();
       if (!b) return;
@@ -975,10 +1000,9 @@
       if ("made" in b.dataset) return madeIt(b.dataset.made);
       if (b.id === "edit") { editing = true; start(); draw(); return scrollTo(0, 0); }
       if (b.id === "done") return done();
-      if (b.id === "size") { sizing = true; return again(); }
       if (more !== undefined) {
-        const n = Format.makes(r.makes).n, w = working(), byFlour = r.kind === "baking" && w.base > 0, k = byFlour ? w.flour / w.base : scales[id] || 1, next = stepped(n * k, more) / n;
-        if (byFlour) using[id] = w.base * next; else scales[id] = next;
+        const { n } = Format.makes(r.makes);
+        setFactor(stepped(n * factor(working()), more) / n);
         return resize();
       }
       if (b.id === "add") return $("#file").click();

@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.22.0 · How much, while you cook (2026-12-25)
+
+**What's new for you**
+
+- How much a recipe makes is at the bottom of its page, beside the button for the handwritten card, and stays there while you scroll.
+- It counts in whatever the recipe does: servings, pieces, loaves, people. Tap − or +, or tap the number and type it.
+- When you make another amount, it also says what the recipe itself makes.
+- The handwritten card shows the amounts for what you chose. The saved recipe doesn't change.
+- With baker's math, tapping the number also lets you set the flour, or the weight of everything.
+
+**What we're testing**
+
+- Does the amount get changed at the stove, now that it's under the thumb?
+
+**Known gaps**
+
+- Amounts written inside the steps, and the cooking time, stay as they are in the recipe.
+
 ## 0.21.2 · The card at your thumb (2026-12-25)
 
 **What's new for you**
