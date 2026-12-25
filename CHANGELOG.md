@@ -6,11 +6,11 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **What's new for you**
 
-- On the home screen, the four parts of the kitchen are the largest thing, and still all the same size. Their notes are smaller.
+- On the home screen, Rasoi's name is clearly the largest. The four parts of the kitchen look like the names on the recipes page, all the same size, with smaller notes.
 
 **What we're testing**
 
-- Do you see at a glance where to tap?
+- Can you tell the name, the parts and their notes apart at a glance?
 
 **Known gaps**
 
