@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.22.1 · Levels on the home screen (2026-12-25)
+
+**What's new for you**
+
+- On the home screen, the four parts of the kitchen are the largest thing, and still all the same size. Their notes are smaller.
+
+**What we're testing**
+
+- Do you see at a glance where to tap?
+
+**Known gaps**
+
+- None.
+
 ## 0.22.0 · How much, while you cook (2026-12-25)
 
 **What's new for you**
