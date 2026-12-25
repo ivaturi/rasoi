@@ -7,8 +7,8 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 **What's new for you**
 
 - Adding a recipe is one page: type its title on the recipes page, tap "+ add", and everything else is there to fill in, with the cursor already in the ingredients.
-- One "done", at the bottom under your thumb and above the keyboard, saves it all.
-- "edit" on a recipe opens the same page.
+- One small "done", at the bottom right under your thumb and above the keyboard, saves it all.
+- "edit" on a recipe opens the same page. It looks like the recipe you read, without boxes.
 - A title is still enough: tap "done" right away, and the recipe waits under "to fill in".
 
 **What we're testing**
@@ -18,6 +18,35 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 **Known gaps**
 
 - "done" above the keyboard has only been tried in a simulated phone.
+
+## 0.20.2 · How many of each dish (2026-12-25)
+
+**What's new for you**
+
+- Choose how many times the recipe each planned dish is: open its day, tap "1×" under the dish, then + or −. Two omelettes for breakfast is 2×, and half a recipe is ½×.
+- The shopping list counts it, and the recipe shows those amounts when you open it from the plan.
+
+**What we're testing**
+
+- Does the shopping list match what you cook when each dish has its own number?
+
+**Known gaps**
+
+- However many you make, it's one line in the cooking log.
+
+## 0.20.1 · Several plans for the same days (2026-12-25)
+
+**What's new for you**
+
+- The same days can have more than one plan. Name the first with "edit", then pick its days again under "+ plan other days", and a new plan opens.
+
+**What we're testing**
+
+- Is a plan with a name enough to keep separate menus for one week apart?
+
+**Known gaps**
+
+- A plan without a name opens again when you pick its days, so name it before you start another.
 
 ## 0.20.0 · New recipes in a cookbook (2026-12-25)
 

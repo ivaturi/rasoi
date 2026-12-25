@@ -255,8 +255,10 @@
   // ---- The meal planner: next week, Monday to Saturday, or the days you pick. ----
   const LIST = "list: ", isList = name => name.startsWith(LIST);   // a shopping list of your own, without dishes
   const blank = name => ({ name, dishes: [], own: [], bought: {} }), isPlan = name => Store.plans().some(p => p.name === name), planOf = name => Store.plans().find(p => p.name === name) || blank(name);
+  // The plans for the same days. The one without a name comes first, since that is the one still being set up.
+  const sameDays = ({ from, to }) => Store.plans().filter(p => { const r = Plan.range(p.name); return r && r.from === from && r.to === to; }).sort((a, b) => !!Plan.range(a.name).called - !!Plan.range(b.name).called);
   // This week (0) or next week (1), also when it has a name of its own.
-  const weekOf = ahead => { const { from } = Plan.range(Plan.week(dayOf(), ahead)); return Store.plans().find(p => { const r = Plan.range(p.name); return r?.week && r.from === from; }) || blank(Plan.week(dayOf(), ahead)); };
+  const weekOf = ahead => { const name = Plan.week(dayOf(), ahead); return sameDays(Plan.range(name))[0] || blank(name); };
   const inWords = (day, how) => new Date(day + "T12:00").toLocaleDateString("en-GB", how).toLowerCase();
   const short = day => inWords(day, { day: "numeric", month: "short" }), weekday = day => inWords(day, { weekday: "long" });
   const span = (from, to) => to <= from ? short(from) : `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : short(from)} to ${short(to)}`;
@@ -278,7 +280,7 @@
     app.innerHTML = `${top()}<h1 class="title">meal planner</h1><ul class="rows shelves">${all.map(row).join("")}${undated().map(p => line(to("plan", p.name), p.name, "pick its days")).join("")}</ul><div id="newplan"></div>`;
     plusDays();
   }
-  // The line that makes a plan for other days. The same days again open the plan you have.
+  // The line that makes a plan for other days. The same days again open the plan you have, or start another one if it has a name.
   function plusDays() {
     const at = $("#newplan");
     at.innerHTML = `<button type="button" class="plus">+ plan other days</button>`;
@@ -290,8 +292,8 @@
       say();
       $("#never").onclick = plusDays;
       go.onclick = () => {
-        const have = Store.plans().find(p => { const r = Plan.range(p.name); return r && r.from === days.from && r.to === days.to; }), name = have?.name || Plan.heading(days.from, days.to);
-        try { if (!have) Store.plan(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
+        const name = Plan.heading(days.from, days.to);
+        try { if (!isPlan(name)) Store.plan(name); } catch (err) { at.querySelector(".message").textContent = "This browser is out of room, so it couldn't be made."; return; }
         soon();
         location.hash = to("plan", name);
       };
@@ -325,13 +327,14 @@
   // A plan is a list of its days, each with its dishes. One day at a time opens in place, with its three meals to fill in. A plan for one day is only the meals.
   // On an iPad held sideways, or a computer, the shopping list stands beside the plan, and gives way to the recipes for one meal while a day is open.
   const roomy = matchMedia("(min-width: 60rem) and (orientation: landscape)");   // the same as in style.css
-  const opened = { plan: "", day: "", meal: "" };   // meal: the one the recipes beside the plan are for
+  const opened = { plan: "", day: "", meal: "", size: "" };   // meal: the one the recipes beside the plan are for. size: the dish whose number can be changed now
   let weekly = null;   // draws the open plan again, and nothing you may be typing in
   function plan(name) {
     const range = Plan.range(name), days = Plan.days(name), single = days.length === 1;
     if (isList(name) || !isPlan(name) && !range?.week) return location.replace("#planner");
     cameFrom = shopFrom = to("plan", name);
     if (opened.plan !== name) Object.assign(opened, { plan: name, day: "", meal: "" });
+    opened.size = "";
     if (single && !roomy.matches) opened.meal = "";
     const usual = range ? daysName(range) : name, when = !range ? "" : single ? weekday(range.from) + (range.called ? " " + short(range.from) : "") : range.called ? span(range.from, range.to) : "";
     app.innerHTML = `${top("meal planner", "#planner", EDIT)}<div class="beside"><div>${named(planName(name), "plan", { typed: range ? range.called : name, dates: range?.week ? "" : `<button type="button" id="dates">change the days</button><div id="calendar" hidden></div>` })}${when ? `<p class="count">${when}</p>` : ""}<div id="plan"></div></div><div id="side"></div></div>`;
@@ -353,11 +356,18 @@
     }
 
     const tick = d => `<button type="button" class="tick" role="checkbox" aria-checked="${!!d.done.length}" aria-label="${esc(called(d))}, made" data-made data-slot="${d.slot}" data-id="${esc(d.id)}"><i aria-hidden="true"></i></button>`;
-    const dish = (d, after = "") => `<li>${tick(d)}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${after}</li>`;
+    const many = d => Format.count(d.times) + "×";
+    // Under a dish of the open day is how many times the recipe it is, which a tap opens to change, as on the recipe's own page.
+    function size(d) {
+      const r = Store.get(d.id), at = `data-slot="${d.slot}" data-id="${esc(d.id)}"`, m = Format.makes(r?.makes || ""), note = r?.makes && m.n !== 1 ? `, ${esc(makes(r, d.times))}` : "";
+      return opened.size === `${d.slot}\t${d.id}` ? `<span class="size"><button type="button" data-more="" ${at} aria-label="less ${esc(called(d))}">−</button><span role="status">${many(d)}${note}</span><button type="button" data-more="1" ${at} aria-label="more ${esc(called(d))}">+</button></span>`
+        : `<button type="button" class="times" data-size ${at} aria-label="${esc(called(d))}, ${many(d)}${note}, change how much">${many(d)}${note}</button>`;
+    }
+    const dish = (d, after = "", open = false) => `<li>${tick(d)}<div>${open || d.times === 1 ? "" : `<small>${many(d)}</small> `}${Store.get(d.id) ? `<a href="${to("recipe", d.id)}" data-slot="${d.slot}" data-id="${esc(d.id)}">${esc(called(d))}</a>` : `<span>${esc(d.name)}</span>`}${open ? size(d) : ""}</div>${after}</li>`;
     const place = slot => to("pick", `${name}\t${slot}`);
     const meals = (p, day, date) => `<div class="meals">${Format.MEALS.map(m => {
         const slot = `${day} ${m}`, mine = p.dishes.filter(d => d.slot === slot), on = roomy.matches && opened.meal === m;
-        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${m}">×</button>`)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${weekday(date)} ${m}">${single && on ? "done" : mine.length ? "+ another dish" : "+ choose a dish"}</a></div>`;
+        return `<div class="meal"><small>${m}</small>${mine.length ? `<ul class="planned">${mine.map(d => dish(d, `<button type="button" class="off" data-off data-slot="${slot}" data-id="${esc(d.id)}" aria-label="take ${esc(called(d))} out of ${m}">×</button>`, true)).join("")}</ul>` : ""}<a class="choose" href="${place(slot)}" data-meal="${m}" ${on ? `aria-current="true"` : ""} aria-label="choose ${weekday(date)} ${m}">${single && on ? "done" : mine.length ? "+ another dish" : "+ choose a dish"}</a></div>`;
       }).join("")}</div>`;
     function dayRow(p, { day, date }) {
       const list = p.dishes.filter(d => d.slot.startsWith(day)), open = opened.day === day, name = weekday(date);
@@ -388,12 +398,14 @@
     if (opened.day) $(`[data-at="${opened.day}"]`)?.scrollIntoView({ block: "nearest" });
 
     app.onclick = e => {
-      const b = e.target.closest("#plan button, #plan [data-meal]");
+      const link = e.target.closest("#plan .planned a"), b = e.target.closest("#plan button, #plan [data-meal]");
+      // The recipe opens with the amounts for this meal.
+      if (link) { const d = planOf(name).dishes.find(d => d.slot === link.dataset.slot && d.id === link.dataset.id); if (d) scaled(d.id, d.times); }
       if (!b) return;
       const { day, meal, slot, id } = b.dataset, refocus = q => $(q)?.focus({ preventScroll: true });
       if (day) {
         const open = opened.day !== day, free = open && Format.MEALS.find(m => !planOf(name).dishes.some(d => d.slot === `${day} ${m}`));
-        Object.assign(opened, { day: open ? day : "", meal: open ? free || "dinner" : "" });
+        Object.assign(opened, { day: open ? day : "", meal: open ? free || "dinner" : "", size: "" });
         draw(); aside();
         refocus(`.${b.classList[0]}[data-day="${day}"]`);
         // The day before closed above it, so it may have moved out of sight.
@@ -406,6 +418,12 @@
       const find = () => planOf(name).dishes.find(d => d.slot === slot && d.id === id), d = find(), full = () => toast("This browser is out of room, so it couldn't be changed.", null, () => {});
       if (!d) return;
       const again = () => { if ($("#plan") && location.hash === to("plan", name)) { weekly(); if ($("#picking")) aside(); } else route(); soon(); };
+      if ("size" in b.dataset || "more" in b.dataset) {
+        try { if ("more" in b.dataset) Store.times(name, d, stepped(d.times, b.dataset.more)); else opened.size = `${slot}\t${id}`; } catch (err) { return full(); }
+        weekly();
+        if ("more" in b.dataset) soon();
+        return refocus(`[data-more="${b.dataset.more ?? 1}"][data-slot="${slot}"][data-id="${CSS.escape(id)}"]`);
+      }
       if ("off" in b.dataset) {
         let undo;
         try { undo = Store.plan(name, slot, id, d.name, false); } catch (err) { return full(); }
@@ -630,6 +648,12 @@
   const share = l => l.part !== undefined ? Format.amount(l.part, "part") : l.pct !== undefined ? Format.percent(l.pct) : "";
   const amounts = (kind, list) => `<ul class="amounts${kind === "baking" ? " shares" : ""}">${list.map(l => `<li><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span>${kind === "baking" ? `<b>${share(l)}</b>` : ""}<b>${esc(Format.amount(l.q, l.unit))}</b></li>`).join("")}</ul>`;
   const scales = {}, using = {};   // how many times each recipe, or how much flour, until the app is closed
+  function scaled(id, times) {
+    const r = Store.get(id), w = r && Format.work(r);
+    delete scales[id]; delete using[id];
+    if (!r || times === 1) return;
+    if (r.kind === "baking" && w.base > 0) using[id] = w.flour * times; else scales[id] = times;
+  }
 
   // One more or one less of what it makes; below one, by halves.
   function stepped(n, more) {
@@ -703,32 +727,36 @@
       return true;
     }
 
-    // Everything that can be typed. The ingredients and the steps come first, and the rest can wait.
+    // Everything that can be typed, laid out as the page reads, without boxes. As in Fairbairn, what to type stands in its place, and "done" is at the bottom right.
     function form() {
       const bake = d.kind === "baking", ratios = bake && d.ratio !== "weight";
-      const field = (name, label, attributes, value) => `<div><label for="${name}">${label}</label><input id="${name}" autocomplete="off" autocapitalize="off" enterkeyhint="next" ${attributes} value="${esc(value)}"></div>`;
+      const field = (name, label, attributes, value) => `<input id="${name}" aria-label="${label}" autocomplete="off" autocapitalize="off" enterkeyhint="next" ${attributes} value="${esc(value)}">`;
       app.innerHTML = `<div class="dish editing"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a></header>
         <div class="sides two-sided"><div>
-          <input id="name" class="title" aria-label="name" placeholder="name" autocomplete="off" autocapitalize="off" enterkeyhint="next" value="${esc(d.name)}">
-          <label for="ingredients">ingredients <small>one per line</small></label><textarea id="ingredients" rows="5" autocapitalize="off" placeholder="${EXAMPLES[bake ? d.ratio : "cooking"]}">${esc(d.ingredients)}</textarea>
-          <div class="tabs" role="group" aria-label="amounts">${[["", "as written"], ["1", "baker's math"]].map(([on, text]) => `<button type="button" data-bakers="${on}" aria-pressed="${bake === !!on}">${text}</button>`).join("")}</div>
-          ${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${d.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[d.ratio]}</p>` : ""}
+          ${field("name", "name", `class="title" placeholder="name"`, d.name)}
+          <h2>ingredients</h2><textarea id="ingredients" aria-label="ingredients, one per line" rows="1" autocapitalize="off" placeholder="${EXAMPLES[bake ? d.ratio : "cooking"]}">${esc(d.ingredients)}</textarea>
+          <div class="tabs" id="math"><button type="button" data-bakers="${bake ? "" : "1"}" aria-pressed="${bake}">baker's math</button></div>${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${d.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[d.ratio]}</p>` : ""}
           <div id="reading">${reading(d)}</div>
           ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...d, flourUsed: 0 }).base) || "250"}" value="${d.flourUsed || ""}">` : ""}
         </div><div>
-          <label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="5">${esc(d.steps)}</textarea>
-          <div class="two">${field("makes", "makes", `placeholder="${bake ? "8 crepes" : "4 servings"}"`, d.makes)}${field("time", "minutes", `inputmode="numeric" placeholder="45"`, Format.minutes(d.time) || d.time)}</div>
-          ${field("from", "source", `placeholder="a link, a book or a magazine"`, d.from)}
-          <p class="label" id="in-books">cookbooks</p><div id="shelves" class="chips" role="group" aria-labelledby="in-books"></div>
+          <h2>steps</h2><textarea id="steps" aria-label="steps, one per line" rows="1" placeholder="one step per line">${esc(d.steps)}</textarea>
+          <h2>the rest</h2>
+          ${field("makes", "servings", `placeholder="servings"`, d.makes)}
+          ${field("time", "cooking time in minutes", `inputmode="numeric" placeholder="time in minutes"`, Format.duration(Format.minutes(d.time)) || d.time)}
+          ${field("from", "source", `placeholder="source, a link or a book"`, d.from)}
+          <div id="shelves" class="tabs" role="group" aria-label="cookbooks"></div>
           <div id="photos"></div><input type="file" id="file" accept="image/*" multiple hidden>
           <button type="button" id="away">delete recipe</button>
         </div></div>
-        <div class="bar"><p class="message" id="message" role="alert"></p><button type="button" class="go" id="done">done</button></div></div>`;
+        <div class="bar"><p class="message" id="message" role="alert"></p><button type="button" id="done">done</button></div></div>`;
       reshelve();
       pictures();
+      mathToo();
       $$("textarea").forEach(grow);
       aboveKeyboard($(".bar"));
     }
+    // Baker's math is only offered once there is something to count.
+    const mathToo = () => { $("#math").hidden = d.kind !== "baking" && !d.ingredients.trim(); };
     const pictures = () => { $("#photos").innerHTML = (d.photos.length ? shots(d.photos, true) : "") + `<button type="button" class="plus" id="add">+ ${d.photos.length ? "another photo" : "photo"}</button>`; fillShots(); };
     // A box is as high as what is in it, so that only the page scrolls. The line being typed stays clear of "done".
     function grow(box) {
@@ -824,7 +852,7 @@
       draw();
       scrollTo(0, 0);
     }
-    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" role="checkbox" aria-checked="${d.books.includes(b)}" data-book="${esc(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ new</button>`; };
+    const reshelve = () => { $("#shelves").innerHTML = shelves.map(b => `<button type="button" role="checkbox" aria-checked="${d.books.includes(b)}" data-book="${esc(b)}">${esc(b)}</button>`).join("") + `<button type="button" data-newbook>+ ${shelves.length ? "new" : "cookbook"}</button>`; };
     const nameBook = () => {
       $("[data-newbook]").outerHTML = `<input id="bookname" placeholder="name it" aria-label="name the new cookbook" autocapitalize="off" enterkeyhint="done">`;
       const field = $("#bookname"), add = () => {
@@ -855,6 +883,7 @@
         const has = unit => Format.lines(d.ingredients).some(l => l.unit === unit), ratio = has("%") ? "percent" : has("part") ? "parts" : null;
         if (ratio && !(d.kind === "baking" && d.ratio === ratio)) { const at = e.target.selectionStart; Object.assign(d, { kind: "baking", ratio }); keep(); again(); $("#ingredients").focus({ preventScroll: true }); $("#ingredients").setSelectionRange(at, at); return; }
         reread();
+        mathToo();
       }
       say("");
       keep();
@@ -896,7 +925,7 @@
         const signs = Format.lines(d.ingredients).map(l => l.unit);
         if (bakers) d.ratio = signs.includes("%") ? "percent" : signs.includes("part") ? "parts" : signs.includes("g") ? "weight" : "percent";
         d.kind = bakers ? "baking" : "cooking";
-        keep(); again(); return $(`[data-bakers="${bakers}"]`).focus({ preventScroll: true });
+        keep(); again(); return $("[data-bakers]").focus({ preventScroll: true });
       }
       if (ratio && ratio !== d.ratio) { d.ingredients = Format.nameFirst(Format.reratio(d, ratio)); d.ratio = ratio; keep(); again(); return $(`[data-ratio="${ratio}"]`).focus({ preventScroll: true }); }
       if (b.dataset.book) { const s = b.dataset.book, on = !d.books.includes(s); d.books = shelves.filter(x => x === s ? on : d.books.includes(x)); b.setAttribute("aria-checked", on); return keep(); }
@@ -905,6 +934,7 @@
       if ("weigh" in b.dataset) { d.ingredients = Format.nameFirst(Format.weigh(d)); keep(); return again(); }
     };
     page.onchange = async e => {
+      if (e.target.id === "time") e.target.value = Format.duration(Format.minutes(d.time)) || d.time;
       if (e.target.id !== "file") return;
       const files = [...e.target.files], at = location.hash;
       $("#add").disabled = true; $("#add").textContent = "adding…";

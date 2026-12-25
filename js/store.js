@@ -89,15 +89,20 @@ const Store = (() => {
   const rename = (list, old, next) => mark(list, under(list, old).flatMap(([key, name]) => [{ key, name, on: false }, { key: next + key.slice(old.length), name: key === old ? next : name, on: true }]));
   // A plan with another name or other days. slotOf says where each meal goes.
   function replan(old, next, slotOf) {
-    const all = under("plans", old), move = key => key.split("\t").map((part, i, [, what]) => i === 0 ? next : i === 2 && (what === "dish" || what === "done") ? slotOf(part) : part).join("\t");
+    const all = under("plans", old), move = key => key.split("\t").map((part, i, [, what]) => i === 0 ? next : i === 2 && ["dish", "times", "done"].includes(what) ? slotOf(part) : part).join("\t");
     return mark("plans", [...all.map(([key, name]) => ({ key, name, on: false })), { key: next, name: next, on: true }, ...all.filter(([key]) => key !== old).map(([key, name]) => ({ key: move(key), name, on: true }))]);
   }
 
   // A dish in a plan. Without an id, it's the plan itself. Taking a dish out takes its tick too, but it stays in the cooking log.
   function plan(name, slot, id, dish, on = true) {
     const key = `${name}\tdish\t${slot}\t${id}`;
-    if (!on) return drop("plans", [[key, dish], ...under("plans", `${name}\tdone\t${slot}\t${id}`)]);
+    if (!on) return drop("plans", [[key, dish], ...["times", "done"].flatMap(what => under("plans", `${name}\t${what}\t${slot}\t${id}`))]);
     return mark("plans", [{ key: name, name, on }, ...(id ? [{ key, name: dish, on }] : [])]);
+  }
+  // How many times the recipe a dish in a plan is.
+  function times(name, { slot, id, name: dish }, n) {
+    const key = `${name}\ttimes\t${slot}\t${id}`, next = `${key}\t${n}`;
+    mark("plans", [...under("plans", key).filter(([k]) => k !== next).map(([k]) => ({ key: k, name: dish, on: false })), ...(n === 1 ? [] : [{ key: next, name: dish, on: true }])]);
   }
   // Ticking a dish logs it as cooked that day, unless it is already logged from the recipe or the log. Says whether it was logged. Taking the tick away takes it off the log.
   function made(name, { slot, id, name: dish, done }, day, on = true) {
@@ -253,7 +258,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, made, want, unwant, buy, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, times, made, want, unwant, buy, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.

@@ -6,7 +6,8 @@ Tried, learned, next. Newest first.
 
 - **Tried:** 0.9.0, where each part of a recipe opened on its own and "done", at the top, closed it.
 - **Learned:** Abhi found it "very tap-tap", with "done" too far away. Calm while reading is not the same as quick while typing.
-- **Next:** 0.21.0, with everything on one page and one "done" at the bottom.
+- **Also learned:** a first drawing with boxes, labels and a wide button was quick, but Abhi asked if it fit the vision, and it didn't.
+- **Next:** 0.21.0, with everything on one page that looks like the recipe you read, and one small "done" at the bottom right.
 
 ## 2026-12-25 · Reading a recipe
 

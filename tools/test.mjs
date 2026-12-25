@@ -238,6 +238,10 @@ assert.deepEqual(Format.fromPlans(Format.toPlans(dated)), dated);
 assert.deepEqual(Format.plans(Object.fromEntries(Object.entries(dated).reverse())).find(p => p.name === trip).dishes.map(d => d.slot), ["2026-12-31 lunch", "2027-01-01 breakfast"], "in the order of the days");
 const planned = { [wk]: wk, [`${wk}\tdish\tmonday dinner\tdal`]: "dal", [`${wk}\tdish\tmonday dinner\tदाल`]: "दाल [hot] (x)", [`${wk}\tdone\tmonday dinner\tdal\t2026-12-28`]: "dal", [`${wk}\tbought\trice\t300 g + 2 clove`]: "rice", [`${wk}\tbought\tsalt\t`]: "salt", "diwali": "diwali", "diwali\tdish\t\trisotto": "risotto" };
 assert.deepEqual(Format.fromPlans(Format.toPlans(planned)), planned);
+const many = Format.fromPlans(`# plans\n## ${wk}\n- [ ] monday lunch: 2 × [dal](recipes/dal.md)\n- [x] monday dinner: ½ x [7 × rice](recipes/rice.md) 2026-12-28\n- [ ] tuesday lunch: 1 × [dal](recipes/dal.md)\n`);
+assert.deepEqual(Format.plans(many)[0].dishes.map(d => [d.id, d.name, d.times, d.done.length]), [["dal", "dal", 2, 0], ["rice", "7 × rice", .5, 1], ["dal", "dal", 1, 0]], "how many of a dish");
+assert.deepEqual(Format.fromPlans(Format.toPlans(many)), many);
+assert.deepEqual(Plan.shopping([{ id: "a", times: 2 }, { id: "a", times: .5 }, { id: "a" }], () => ({ kind: "cooking", ratio: "percent", ingredients: "2 eggs\n10 g butter\nsalt" })).items.map(i => i.amount), ["35 g", "7", ""], "the list counts them");
 assert.deepEqual(Format.fromPlans("# plans\r\n## Week of 2026-12-28\r\n* Monday lunch: Tomato soup\r\n"), { [wk]: wk, [`${wk}\tdish\tmonday lunch\ttomato-soup`]: "Tomato soup" }, "by hand");
 // The same thing from several dishes is added up, water isn't bought, and half an onion is one
 const cook = { a: { kind: "cooking", ingredients: "300 g rice\n1 onion, sliced\n2 cloves garlic\n500 ml water\nsalt\n1 tbsp oil" }, b: { kind: "cooking", ingredients: "200 g rice\n½ onions\n2 tsp oil\n5 g salt\n1 tin tomatoes" }, c: { kind: "baking", ratio: "percent", flourUsed: 250, ingredients: "100% flour\n200% milk\n3 pcs eggs" }, d: { kind: "baking", ratio: "percent", flourUsed: 0, ingredients: "100% flour\n200% milk" }, e: { kind: "cooking", ingredients: "" } };
@@ -267,6 +271,10 @@ phone.plan("picnic", "", "rice", "rice"); phone.buy("rice", [{ name: "feast", ne
 assert.deepEqual(phone.plans().map(p => p.bought.rice), [["300 g"], ["100 g"]], "bought for every plan that needs it");
 phone.buy("rice", [{ name: "feast" }, { name: "picnic" }], false); assert.ok(phone.plans().every(p => !p.bought.rice)); phone.removeNamed("plans", "picnic"); phone.rename("plans", "feast", "big feast"); await both(); assert.equal(pad.plans()[0].name, "big feast");
 phone.replan("big feast", nye, Plan.moved("big feast", nye)); await both(); assert.deepEqual(pad.plans().map(p => [p.name, p.dishes.map(d => d.slot + (d.done.length ? "!" : "")).sort().join()]), [[nye, "2026-12-31 dinner,2026-12-31 dinner!"]], "an occasion gets its day, and keeps its dishes and ticks");
+const soup = { slot: "2026-12-31 lunch", id: "soup", name: "soup" }, howMany = s => s.plans().flatMap(p => p.dishes).filter(d => d.id === "soup").map(d => d.slot + d.times).join();
+phone.plan(nye, soup.slot, "soup", "soup"); phone.times(nye, soup, 2); await both(); pad.times(nye, soup, 3); await both(); assert.deepEqual([howMany(phone), howMany(pad)], ["2026-12-31 lunch3", "2026-12-31 lunch3"], "how many, on both");
+phone.replan(nye, "2027-01-01", Plan.moved(nye, "2027-01-01")); assert.equal(howMany(phone), "2027-01-01 lunch3"); phone.replan("2027-01-01", nye, Plan.moved("2027-01-01", nye));
+const soupBack = phone.plan(nye, soup.slot, "soup", "soup", false); assert.equal(howMany(phone), ""); soupBack(); assert.equal(howMany(phone), "2026-12-31 lunch3", "put back"); phone.times(nye, soup, 1); await both(); assert.equal(howMany(pad), "2026-12-31 lunch1");
 phone.removeNamed("plans", nye); await both(); assert.equal(pad.plans().length, 0);
 
 // ---- The version is the same everywhere ----
