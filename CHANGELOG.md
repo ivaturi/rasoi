@@ -10,6 +10,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - Ingredients and steps are larger and no longer in thin type, and the amounts stand out from the names.
 - The steps are numbered.
 - On the recipes page, "your cookbooks" is a heading above its cookbooks.
+- In the cooking log the months are headings too, and the dishes are larger.
 - Text has four sizes, each with one job: title, heading, what you read, and notes.
 
 **What we're testing**

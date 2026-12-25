@@ -4,7 +4,7 @@
 [data-mode=dark] { color-scheme: dark; --paper: #1a1a19; --ink: #efeeea; --soft: #a5a39d; --accent: #ec7565; --synced: #6cbf8a; }
 /* Rasoi's own: card, what you can touch or type in, and name, the turmeric of its name. Links have a thin, faint line, as in the other apps. */
 html { --card: color-mix(in srgb, #fff 55%, var(--paper)); --name: #75500a; --line: color-mix(in srgb, var(--soft) 50%, transparent); background: var(--paper); }
-/* Four sizes of text, each with one job: the page's title, the heading of a part, what you read, and notes about it. Home has its own sizes, the same as in the other apps, and buttons and the lines of the cooking log keep the size of the body. */
+/* Four sizes of text, each with one job: the page's title, the heading of a part, what you read, and notes about it. Home has its own sizes, the same as in the other apps, and buttons keep the size of the body. */
 html { --size-title: 2rem; --size-heading: 1.375rem; --size-read: 1.125rem; --size-note: .9375rem; }
 html[data-mode=dark] { --card: color-mix(in srgb, var(--ink) 9%, var(--paper)); --name: #f0c56c; }
 html[data-theme=simple] { --soft: #66645f; }
@@ -103,8 +103,8 @@ p.under { margin-bottom: .8rem; }
 .tabs [aria-pressed=true] { color: var(--ink); font-weight: 600; }
 #when { margin-top: .4rem; }
 #day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
-.month { margin: 2rem 0 .5rem; font: 400 var(--size-note)/1.5 var(--text); color: var(--soft); }
-.entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-weight: 500; overflow-wrap: anywhere; }
+.month { margin: 2rem 0 .4rem; }
+.entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-size: var(--size-read); overflow-wrap: anywhere; }
 .entry .d { flex: none; width: 1.3rem; text-align: right; font-size: var(--size-note); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
 .entry small { flex: 1; min-width: 2rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
