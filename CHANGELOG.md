@@ -2,6 +2,16 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.16.3 · Only the recipe on the card (2026-12-25)
+
+**What's new for you**
+
+- The handwritten card has only the name, the servings, the ingredients and the steps. The time, the cookbooks and the source are in plain type.
+
+**Known gaps**
+
+- Checked in a simulated phone, iPad and computer only.
+
 ## 0.16.2 · The whole card on a bigger screen (2026-12-25)
 
 **What's new for you**

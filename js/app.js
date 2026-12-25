@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.2";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.16.3";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -419,8 +419,7 @@
           ${ratios ? `<label for="flourUsed">how much flour did you use? <small>in grams</small></label><input id="flourUsed" inputmode="decimal" autocomplete="off" placeholder="${Math.round(Format.work({ ...x, flourUsed: 0 }).base) || "250"}" value="${x.flourUsed || ""}">` : ""}`);
       const method = part("steps", steps.length ? `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : "", `<label for="steps">steps <small>one per line</small></label><textarea id="steps" rows="${Math.max(6, x.steps.split("\n").length + 2)}">${esc(x.steps)}</textarea>`);
       if (hand && !editing) {
-        const notes = [[shown && !(counts && !w.base) && makes(x, size), time].filter(Boolean).join(", "), x.books.join(", "), source ? source.site : x.from && `from ${x.from}`].filter(Boolean);
-        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1><div class="meta">${notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>${list}`, method]);
+        app.innerHTML = indexCard([`<h1 class="title">${esc(x.name)}</h1>${shown && !(counts && !w.base) ? `<p class="meta">${esc(makes(x, size))}</p>` : ""}${list}`, method]);
         return;
       }
       app.innerHTML = `<div class="dish${editing ? " editing" : ""}${open ? " typing" : ""}">${head}
