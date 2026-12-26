@@ -249,7 +249,21 @@ a.plus { display: block; }
 /* What you added yourself can be taken off again, and the amounts stay in line. */
 #ticks li:has(> .off) { display: flex; align-items: center; }
 #ticks li > .tick:not(:only-child) { flex: 1; }
-#ticks:has(.off) li:not(:has(> .off)) { padding-right: calc(44px - .8rem); }
+#ticks:has(.off) li:not(:has(> .off), .aisle, .hint) { padding-right: calc(44px - .8rem); }
+/* The categories of a list, the page with the ingredients, and the units offered while one is typed */
+#ticks .aisle { display: block; }
+.aisle h2 { margin: 1.5rem 0 .1rem; }
+.aisle:first-child h2 { margin-top: .9rem; }
+#ticks > .hint { display: block; padding-top: 1.2rem; }
+#ticks > .hint a { display: inline-block; padding: .3rem 0; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
+.quick.close { margin-top: 0; }
+#unit { min-width: 0; margin-right: auto; overflow-x: auto; scrollbar-width: none; }
+.units { display: flex; gap: .4rem; pointer-events: auto; }
+.units button { flex: none; min-width: 44px; min-height: 44px; padding: 0 .7rem; border-radius: 12px; background: var(--card); color: var(--soft); }
+.units [aria-pressed=true] { background: var(--ink); color: var(--paper); }
+form > #unit .units { padding-top: .5rem; }
+.bar .units { width: fit-content; padding: .3rem 0; border-radius: 14px; background: var(--paper); }
+@media (max-width: 360px) { .units { gap: .3rem; } .units button { padding: 0 .4rem; } }
 /* What is made or bought steps back, so that what is left stands out. */
 #ticks .tick b { flex: none; max-width: 50%; margin-left: auto; font: 400 var(--size-read)/1.3 var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 #ticks .tick:has(b) { color: var(--ink); }
@@ -450,3 +464,4 @@ body::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 
 .got li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; font-size: var(--size-read); overflow-wrap: anywhere; }
 .got b { flex: none; max-width: 50%; font-weight: 400; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
 #again { margin-top: 1.4rem; }
+

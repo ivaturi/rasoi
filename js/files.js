@@ -98,6 +98,12 @@ const Files = (() => {
     return items;
   }
 
+  // ---- Where an ingredient belongs in the shop, when you said so ----
+  // In the app they are { "paprika\tspices": "spices" }: the ingredient's key with its category.
+  const INGREDIENTS = "ingredients.json";
+  const writeAisles = items => file({ ingredients: Object.keys(items).sort().map(key => { const [name, category] = key.split("\t"); return { name, category }; }) });
+  const readAisles = text => Object.fromEntries(list(INGREDIENTS, open(INGREDIENTS, text).ingredients, i => named(i) && isText(i.category)).map(i => [`${Find.same(Format.title(i.name))}\t${i.category}`, i.category]));
+
   // ---- Plans ----
   // { "rice": ["300 g"] } ↔ [{ name: "rice", amounts: ["300 g"] }]
   const amountsOf = all => Object.entries(all).map(([name, amounts]) => ({ name, ...full({ amounts: amounts.filter(Boolean) }) }));
@@ -157,6 +163,6 @@ const Files = (() => {
     return version < VERSION;
   }
 
-  return { ABOUT, VERSION, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans, writeTrips, readTrips, costOf };
+  return { ABOUT, VERSION, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writeAisles, readAisles, writePlans, readPlans, writeTrips, readTrips, costOf };
 })();
 if (typeof module !== "undefined") module.exports = Files;

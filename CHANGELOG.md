@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.27.0 · Categories (2026-12-26)
+
+**What's new for you**
+
+- Shopping lists sort themselves into categories, in the order of a walk through the shop: fruit and vegetables first, frozen food last. The lists you have now too.
+- Rasoi knows the usual kitchen ingredients, in English and Swedish. What it doesn't know goes under "everything else".
+- An ingredients page, under recipes: everything in your recipes and on your lists. Tap one to see which recipes use it, or to give it another category. Rasoi remembers that.
+- Type a number, and the usual units are there to tap: g, tsp or tbsp for baking powder. Onions are just counted. You can still type any unit.
+
+**What we're testing**
+
+- If the list follows the shop, is there less walking back and forth?
+
+**Known gaps**
+
+- The order of the categories is the same for every shop.
+- A recipe's ingredients stay in the order you typed them.
+- Units aren't offered in a recipe with baker's math in % or parts, where a number on its own is a share.
+
 ## 0.26.0 · Done shopping (2026-12-26)
 
 **What's new for you**

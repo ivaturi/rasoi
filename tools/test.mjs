@@ -182,7 +182,7 @@ phone.disconnect(); assert.equal(namesOn(phone), "crêpes", "disconnecting keeps
 const kept = { "2026-12-24 risotto": "risotto", "2026-12-23 दाल": "दाल [tadka] (hot)", "2026-12-23 risotto": "risotto" };
 assert.deepEqual(Files.readCooked(Files.writeCooked(kept)), kept);
 assert.deepEqual(Markdown.cooked("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
-const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; if (d.plans) d.plans.pushedAt -= 120000; if (d.trips) d.trips.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
+const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; if (d.plans) d.plans.pushedAt -= 120000; if (d.trips) d.trips.pushedAt -= 120000; if (d.aisles) d.aisles.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
 await phone.connect("t"); await pad.sync(); await phone.sync();
 assert.ok(phone.cook("2026-12-24", "crepes", "crêpes"));
 pad.cook("2026-12-23", "dal", "dal"); pad.cook("2026-12-22", "rice", "rice");
@@ -347,6 +347,22 @@ phone.removeNamed("plans", wk); assert.equal(phone.trips().length, 0); await bot
 // Two devices are done with different lists
 fill(phone); ended = phone.finish({ ...shopped, rest: "" }, 10); await new Promise(r => setTimeout(r, 3)); pad.finish({ ...shopped, day: "2027-04-03", rest: "", lists: [{ ...shopped.lists[0], name: "list: other" }] }, 20); await both(); await both();
 assert.deepEqual([phone, pad].map(s => s.trips().map(t => t.cost).join()), ["20,10", "20,10"]); assert.deepEqual(JSON.parse(files["trips.json"]).trips.map(t => [t.day, t.cost, t.left.length]), [["2027-04-03", 20, 2], ["2027-04-01", 10, 2]]);
+
+// ---- Categories and usual units ----
+const Aisles = require("../js/aisles.js");
+const AISLE = { "red onions": "fruit and vegetables", "tomatoes diced": "fruit and vegetables", "garlic cloves": "fruit and vegetables", "peaches": "fruit and vegetables", "burger bread": "bread", "garlic bread": "bread", "bread for the wife": "bread", "chicken stock": "pasta, rice and tins", "chicken kebab": "meat and fish", "coconut milk": "pasta, rice and tins", "milk 2x": "dairy and eggs", "cheddar cheese slices": "dairy and eggs",
+  "peanut butter": "oils, sauces and spreads", "solrosolja": "oils, sauces and spreads", "ground coriander": "spices", "coriander": "fruit and vegetables", "cloves": "spices", "dinkelmjöl": "baking", "baking powder": "baking", "frozen spinach": "frozen", "ärtor (frysta)": "frozen", "tinned tuna": "pasta, rice and tins", "bakplåtspapper": "household", "toilet paper": "household", "zebra": "everything else" };
+for (const [name, aisle] of Object.entries(AISLE)) assert.equal(Aisles.guess(name), aisle, name);
+assert.deepEqual(["onions", "baking powder", "garlic", "eggs", "frozen spinach", "zebra"].map(n => Aisles.units(n).join(" ")), ["pcs g", "g tsp tbsp", "clove pcs", "pcs", "g pcs", "pcs g"]);
+const bag = ["salt", "paprika", "zebra", "onions"].map(name => ({ key: Find.same(name), name })), sortedBag = chosen => Aisles.group(bag, chosen).map(g => `${g.aisle}: ${g.items.map(i => i.name)}`);
+assert.deepEqual(sortedBag(), ["fruit and vegetables: paprika,onions", "spices: salt", "everything else: zebra"], "in the order of the shop, and then as typed");
+assert.deepEqual(sortedBag({ paprika: "spices", salt: "no such category" }), ["fruit and vegetables: onions", "spices: salt,paprika", "everything else: zebra"], "yours goes first, unless it's gone");
+// Your own reach the other device, also a second change and one taken back
+phone.aisle("paprika", "spices"); pad.aisle("zebra", "drinks"); await both(); assert.deepEqual([phone.aisles(), pad.aisles()], Array(2).fill({ paprika: "spices", zebra: "drinks" }));
+assert.deepEqual(JSON.parse(files["ingredients.json"]).ingredients[0], { name: "paprika", category: "spices" });
+phone.aisle("paprika", "baking"); phone.aisle("zebra", ""); await both(); agedLog("pad"); await both(); assert.deepEqual([phone.aisles(), pad.aisles()], Array(2).fill({ paprika: "baking" }));
+assert.deepEqual(Files.readAisles('{ "ingredients": [{ "name": "Red Onions", "category": "frozen" }] }'), { "red onion\tfrozen": "frozen" }, "by hand");
+phone.aisle("paprika", ""); await both();
 
 for (const t of phone.trips()) phone.reopen(t.id); for (const p of phone.plans()) phone.removeNamed("plans", p.name); await both();
 

@@ -9,6 +9,7 @@ cookbooks.json       your cookbooks, and the recipes in them
 cooked.json          the cooking log
 plans.json           the meal plans and shopping lists
 trips.json           the shopping that is done, and what it cost
+ingredients.json     the categories you gave ingredients yourself
 photos/              the pictures that the recipes name
 ```
 
@@ -176,6 +177,20 @@ Newest first. `at` is the moment you were done, and tells one from another.
 - `cost` is in kronor, and missing when you didn't say.
 - `left` is what wasn't bought, and `rest` is the list it went on, if you wanted one.
 - `lists` is what the trip was for, so that it can be opened again: a list of your own with its lines and ticks, or a plan with what was `settled`.
+
+## Categories
+
+Only the ingredients you moved. The others have the category that Rasoi knows, in `js/aisles.js`.
+
+```json
+{
+  "ingredients": [
+    { "name": "paprika", "category": "spices" }
+  ]
+}
+```
+
+- `category` is written as in the app. One that the app doesn't have is passed over.
 
 ## Markdown, until 0.22
 

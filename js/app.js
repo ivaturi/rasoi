@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.26.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.27.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -41,8 +41,8 @@
   const searches = { "#recipes": { text: "", chosen: [] }, "#all": { text: "", chosen: [] } };
   let wanted = searches["#recipes"];
   let cameFrom = "#recipes";   // the list a recipe was opened from
-  const LISTS = { "#recipes": "recipes", "#all": "all recipes", "#uncooked": "not cooked yet", "#loose": "not in a cookbook", "#empty": "to fill in", "#log": "cooking log" };
-  const listName = () => LISTS[cameFrom] || (/^#(shop|buying)/.test(cameFrom) ? "shopping list" : planName(decodeURIComponent(cameFrom.replace(/^#(book|plan)-/, ""))));
+  const LISTS = { "#recipes": "recipes", "#all": "all recipes", "#uncooked": "not cooked yet", "#loose": "not in a cookbook", "#empty": "to fill in", "#log": "cooking log", "#ingredients": "ingredients" };
+  const listName = () => LISTS[cameFrom] || (/^#(shop|buying)/.test(cameFrom) ? "shopping list" : planName(decodeURIComponent(cameFrom.replace(/^#(book|plan|ingredient)-/, ""))));
   const about = (r, but) => [...r.books.filter(b => b !== but), Format.duration(Format.minutes(r.time))].filter(Boolean).join(", ");
   const started = r => Store.draft(r.id) || r.from || r.steps || r.time;
   const entry = (r, to, but) => `<li><a class="row${Format.empty(r) ? " unfilled" : ""}" href="${to}"><b>${esc(r.name)}</b><small>${esc(Format.empty(r) ? (started(r) ? "started" : "to fill in") : about(r, but) || makes(r, 1))}</small></a></li>`;
@@ -125,7 +125,7 @@
     const empty = all.filter(Format.empty), fresh = uncooked(all).length, books = Store.books(), out = loose(all);
     const shelf = (href, name, note = "") => `<li><a class="row" href="${href}"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</a></li>`;
     const quick = (href, name, n) => n ? `<li><a href="${href}"><span>${name}</span><span>${n}</span></a></li>` : "";
-    return `<ul class="quick">${quick("#all", "all recipes", all.length)}${quick("#empty", "to fill in", empty.length)}${quick("#uncooked", "not cooked yet", fresh)}${quick("#loose", "not in a cookbook", books.length && out.length)}</ul>
+    return `<ul class="quick">${quick("#all", "all recipes", all.length)}${quick("#empty", "to fill in", empty.length)}${quick("#uncooked", "not cooked yet", fresh)}${quick("#loose", "not in a cookbook", books.length && out.length)}${quick("#ingredients", "ingredients", everything().length)}</ul>
       <h2 class="yours">your cookbooks</h2><ul class="rows">${books.map(b => shelf(to("book", b.name), b.name, howMany(b.ids.length))).join("")}</ul>`;
   }
   // The line that makes a new cookbook. It opens straight on choosing its recipes. The name of one you have opens that one.
@@ -155,6 +155,52 @@
   const notCooked = () => listed("#uncooked", "not cooked yet", uncooked(Store.all()), "You've cooked them all.");
   const notInBook = () => listed("#loose", "not in a cookbook", loose(Store.all()), "Every recipe is in a cookbook.");
   const toFill = () => listed("#empty", "to fill in", Store.all().filter(Format.empty), "Nothing to fill in. A recipe you add by its title waits here.", "edit");
+
+  // ---- The ingredients: everything in your recipes and on your lists, under its category. ----
+  function everything() {
+    const all = new Map(), put = (name, recipe) => { const key = Find.same(name), i = all.get(key) || { key, name, recipes: [] }; if (recipe && !i.recipes.includes(recipe)) i.recipes.push(recipe); all.set(key, i); };
+    for (const r of Store.all()) for (const l of Format.read(r)) if (!Find.isWater(l.name)) put(l.name, r);
+    for (const p of plansAhead()) for (const i of needs(p).items) put(i.name);
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  let shelfFrom = ["recipes", "#recipes"];   // the ingredients are opened from the recipes, or from a shopping list
+  function ingredients() {
+    const all = everything();
+    if (!cameFrom.startsWith("#ingredient")) shelfFrom = [listName(), cameFrom];
+    cameFrom = "#ingredients";
+    app.innerHTML = `${top(esc(shelfFrom[0]), shelfFrom[1])}<h1 class="title">${all.length} ingredients</h1><form id="box" class="find" autocomplete="off"><input id="search" type="search" placeholder="search ingredients" aria-label="search ingredients" autocapitalize="off"></form><div id="list"></div>`;
+    const show = () => { const t = Find.plain(Format.title($("#search").value)); $("#list").innerHTML = Aisles.group(all.filter(i => Find.plain(i.name).includes(t)), Store.aisles()).map(g => `<h2>${esc(g.aisle)}</h2><ul class="quick close">${g.items.map(i => `<li><a href="${to("ingredient", i.key)}"><span>${esc(i.name)}</span><span>${i.recipes.length || ""}</span></a></li>`).join("")}</ul>`).join(""); };
+    $("#search").oninput = show;
+    $("#box").onsubmit = e => { e.preventDefault(); $("#search").blur(); };
+    show();
+  }
+  function ingredient(key) {
+    const i = everything().find(i => i.key === key);
+    if (!i) return location.replace("#ingredients");
+    cameFrom = to("ingredient", key);
+    const now = Aisles.group([i], Store.aisles())[0].aisle, usual = Aisles.guess(i.name), SAY = { pcs: "pieces", clove: "cloves", slice: "slices", tin: "tins", bunch: "bunches", handful: "handfuls", pinch: "pinches" };
+    const units = Aisles.units(i.name).map(u => SAY[u] || u).join(", ").replace(/, ([^,]+)$/, " or $1");
+    app.innerHTML = `${top("ingredients", "#ingredients")}<h1 class="title">${esc(i.name)}</h1><p class="count close">usually in ${units}</p>
+      <h2>category</h2><div class="tabs">${Aisles.NAMES.map(a => `<button type="button" data-aisle="${esc(a)}" aria-pressed="${a === now}">${esc(a)}</button>`).join("")}</div><p class="message" id="said" role="alert"></p>
+      ${i.recipes.length ? `<h2>in</h2><ul class="rows">${i.recipes.map(r => entry(r, to("recipe", r.id))).join("")}</ul>` : ""}`;
+    app.onclick = e => {
+      const b = e.target.closest("[data-aisle]");
+      if (!b) return;
+      const { aisle } = b.dataset;
+      try { Store.aisle(key, aisle === usual ? "" : aisle); } catch (err) { $("#said").textContent = "This browser is out of room, so it couldn't be moved."; return; }
+      for (const x of $$("[data-aisle]")) x.setAttribute("aria-pressed", x === b);
+      soon();
+    };
+  }
+
+  // ---- The usual units of what is being typed ----
+  // Shows once there is a number without a unit. A number on its own means pieces, so for what is counted that one is already chosen.
+  function unitsFor(text) {
+    const l = Format.line(text), units = l && l.q != null && !l.unit ? Aisles.units(l.name) : [];
+    return units.length > 1 || units.length && units[0] !== "pcs" ? `<span class="units" role="group" aria-label="unit for ${esc(l.name)}">${units.map(u => `<button type="button" data-unit="${u}" aria-pressed="${u === "pcs"}">${u}</button>`).join("")}</span>` : "";
+  }
+  // The same line with the unit after its number.
+  const withUnit = (text, one) => { const { q } = Format.line(text), unit = ["g", "ml"].includes(one) ? one : Format.amount(q, one).split(" ").at(-1), [, what, note] = text.match(/^(.*?)(\s*(?:,(?!\d).*)?)$/s), back = /[\d½¼¾⅓⅔⅛]$/.test(what); return (back ? `${what} ${unit}` : what.replace(/^([\d.,\/½¼¾⅓⅔⅛ –-]*[\d½¼¾⅓⅔⅛])/, `$1 ${unit}`)) + note; };
 
   // ---- A cookbook ----
   const bookOf = name => Store.books().find(b => b.name === name);
@@ -699,7 +745,7 @@
   }
   const toGet = items => { const left = items.filter(i => !i.got).length; return left ? left + " to buy" : items.length ? "all bought" : "nothing to buy"; };
   function shopping() {
-    shopFrom = "#shopping";
+    shopFrom = cameFrom = "#shopping";
     const say = p => { const { items, unknown } = needs(p); return items.length ? toGet(items) : isList(p.name) ? "nothing on it yet" : unknown.length ? "no ingredients yet" : "nothing to buy"; };
     const lists = toShop(), several = lists.length > 1;
     const row = p => several ? `<li><button type="button" class="tick" role="checkbox" data-pick="${esc(p.name)}" aria-label="shop for ${esc(planName(p.name))}"><i aria-hidden="true"></i></button><a class="row" href="${to("shop", p.name)}"><b>${esc(planName(p.name))}</b><small>${esc(say(p))}</small></a></li>` : line(to("shop", p.name), planName(p.name), say(p));
@@ -750,7 +796,7 @@
       last ||= new Set(items.filter(i => i.got).map(i => i.key));
       $("#sum").textContent = toGet(items);
       $("#finishing").hidden = !items.some(i => i.got || i.had);
-      $("#ticks").innerHTML = [...items].sort((a, b) => last.has(a.key) - last.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></button></li>`).join("");
+      $("#ticks").innerHTML = sorted(items, last, i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}</span><b>${esc(i.amount)}</b></button></li>`);
       $("#unknown").innerHTML = unfilled(unknown);
       then();
     };
@@ -775,12 +821,16 @@
     if (own && !p.own.length) $("#thing").focus();
   }
   function listing(at, name) {
-    at.innerHTML = `<form id="box" autocomplete="off"><input id="thing" placeholder="add milk 2 l, coffee" aria-label="add something to buy" autocapitalize="off" enterkeyhint="done"></form>
+    at.innerHTML = `<form id="box" autocomplete="off"><input id="thing" placeholder="add milk 2 l, coffee" aria-label="add something to buy" autocapitalize="off" enterkeyhint="done"><div id="unit"></div></form>
       <p class="count" id="left" role="status"></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul>${finishing(to("finish", name))}<div id="unknown"></div>`;
     listOf = name;
     under = null;
     stock(name);
     const again = () => { if ($("#plan")) weekly(); else if ($("#left") && listOf === name) stock(name); soon(); }, full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
+    const thing = $("#thing"), cut = () => { const n = thing.value.search(/[^,]*$/); return /,\d*$/.test(thing.value) ? 0 : n; };
+    thing.oninput = () => { $("#unit").innerHTML = unitsFor(thing.value.slice(cut())); };
+    $("#unit").onpointerdown = e => e.preventDefault();
+    $("#unit").onclick = e => { const b = e.target.closest("[data-unit]"); if (!b || b.dataset.unit === "pcs") return; const n = cut(); thing.value = thing.value.slice(0, n) + withUnit(thing.value.slice(n), b.dataset.unit); thing.oninput(); };
     // Several at once with commas between them. The box keeps the cursor for the next one.
     $("#box").onsubmit = e => {
       e.preventDefault();
@@ -811,6 +861,11 @@
   }
   // A dish that was only added by its title can't say what it needs.
   const unfilled = unknown => unknown.length ? `<h2>no ingredients yet</h2><ul class="rows">${unknown.map(d => { const r = Store.get(d.id); return `<li>${r ? `<a class="row" href="${to("edit", d.id)}"><b>${esc(r.name)}</b><small>fill in</small></a>` : `<div class="row"><b>${esc(d.name)}</b><small>its recipe was deleted</small></div>`}</li>`; }).join("")}</ul>` : "";
+  // The lines of a list under the categories, in the order of the shop. What was already bought when it was opened goes last, under a heading of its own.
+  function sorted(items, last, line) {
+    const groups = Aisles.group(items.filter(i => !last.has(i.key)), Store.aisles()), done = items.filter(i => last.has(i.key));
+    return [...groups.map(g => ({ ...g, name: g.aisle })), ...(done.length ? [{ name: "bought", items: done }] : [])].map(g => `<li class="aisle"><h2>${esc(g.name)}</h2><ul>${g.items.map(line).join("")}</ul></li>`).join("") + (items.length ? `<li class="hint"><a href="#ingredients">change where something goes</a></li>` : "");
+  }
   function stock(name) {
     const { items, settled, unknown } = needs(planOf(name)), left = items.filter(i => !i.got).length;
     const others = plansAhead().filter(p => p.name !== name).map(p => ({ name: planName(p.name), items: needs(p).items }));
@@ -822,7 +877,7 @@
     under ||= new Set(items.filter(i => i.got).map(i => i.key));
     $("#left").textContent = `${$("#plan") || isList(name) ? "" : planName(name) + ", "}${left ? left + " to buy" : items.length ? "that's everything" : settled.length ? "done shopping" : "nothing to buy yet"}`;
     $("#finishing").hidden = left === items.length;
-    $("#ticks").innerHTML = [...items].sort((a, b) => under.has(a.key) - under.has(b.key)).map(i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}${also(i.key) ? `<small>${esc(also(i.key))}</small>` : ""}</span><b>${esc(i.amount)}</b></button>${i.own.length ? `<button type="button" class="off" data-drop="${esc(i.key)}" aria-label="take ${esc(i.name)} off">×</button>` : ""}</li>`).join("");
+    $("#ticks").innerHTML = sorted(items, under, i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}${also(i.key) ? `<small>${esc(also(i.key))}</small>` : ""}</span><b>${esc(i.amount)}</b></button>${i.own.length ? `<button type="button" class="off" data-drop="${esc(i.key)}" aria-label="take ${esc(i.name)} off">×</button>` : ""}</li>`);
     $("#unknown").innerHTML = unfilled(unknown);
   }
   // Ticks are sent together, a moment after the last one.
@@ -1113,7 +1168,12 @@
           <h2>cookbooks</h2><div id="shelves" class="tabs" role="group" aria-label="cookbooks"></div>
           <button type="button" id="away">delete recipe</button>
         </div></div>
-        <div class="bar"><p class="message" id="message" role="alert"></p><button type="button" id="done">done</button></div></div>`;
+        <div class="bar"><p class="message" id="message" role="alert"></p><div id="unit"></div><button type="button" id="done">done</button></div></div>`;
+      const box = $("#ingredients"), at = () => { const from = box.value.lastIndexOf("\n", box.selectionStart - 1) + 1, end = box.value.indexOf("\n", from); return [from, end < 0 ? box.value.length : end]; };
+      const offer = () => { const on = document.activeElement === box && !(d.kind === "baking" && d.ratio !== "weight"); $("#unit").innerHTML = on ? unitsFor(box.value.slice(...at())) : ""; };
+      box.addEventListener("keyup", offer); box.addEventListener("input", offer); box.addEventListener("click", offer); box.addEventListener("focus", offer); box.addEventListener("blur", offer);
+      $("#unit").onpointerdown = e => e.preventDefault();   // the keyboard stays
+      $("#unit").onclick = e => { const b = e.target.closest("[data-unit]"); if (!b || b.dataset.unit === "pcs") return; const [from, end] = at(); box.setRangeText(withUnit(box.value.slice(from, end), b.dataset.unit), from, end, "end"); box.dispatchEvent(new Event("input", { bubbles: true })); };
       reshelve();
       pictures();
       mathToo();
@@ -1463,15 +1523,15 @@
   function route() {
     let name = location.hash.slice(1);
     try { name = decodeURIComponent(name); } catch (e) {}
-    const [, screen, id] = name.match(/^(recipe|edit|book|choose|log|plan|pick|shop|finish|trip)-(.+)$/s) || [];
+    const [, screen, id] = name.match(/^(recipe|edit|ingredient|book|choose|log|plan|pick|shop|finish|trip)-(.+)$/s) || [];
     scrollTo(0, 0);
     app.classList.remove("finding", "naming");
     document.documentElement.classList.remove("turning");
     app.onclick = app.oninput = app.onkeydown = app.onchange = null;   // a recipe listens to the whole page
     awake();
     if (unsent && screen !== "choose" && screen !== "pick") { unsent = false; quietly(); }
-    if (screen) return ({ recipe, edit: id => recipe(id, true), book, choose, log, plan, pick, shop: name => shop(name), finish, trip })[screen](id);
-    ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, planner, occasion, shopping, buying, finish: () => finish(), new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
+    if (screen) return ({ recipe, ingredient, edit: id => recipe(id, true), book, choose, log, plan, pick, shop: name => shop(name), finish, trip })[screen](id);
+    ({ log: () => log(), recipes: () => recipes(), all: () => recipes(true), uncooked: notCooked, loose: notInBook, empty: toFill, ingredients, planner, occasion, shopping, buying, finish: () => finish(), new: fresh, settings, customize, sync: () => sync(), versions, sources }[name] || home)();
   }
   // The screen stays on while a recipe is open. The browser lets go of it when Rasoi is in the background, and Safari first allows it after a tap.
   let lock, asking = false;
@@ -1493,7 +1553,7 @@
   // Sync without a word, and redraw only home and the lists of recipes, so that nothing moves while you read or type.
   function quietly() {
     if (!Store.hasToken()) return;
-    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (location.hash === "#buying" && $("#sum")) allAgain(); else if (/^#?(home|empty|uncooked|loose|planner|shopping|(book|plan|shop)-.*)?$/.test(location.hash) && !$("#bookname") && !$("#calendar") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
+    const redraw = () => { if (location.hash === "#recipes" || location.hash === "#all") list(); else if (onLog()) logged(); else if ($("#plan")) { if ($("#managing")?.hidden !== false) weekly(); } else if ($("#left")) stock(listOf); else if (location.hash === "#buying" && $("#sum")) allAgain(); else if (/^#?(home|empty|uncooked|loose|ingredients|planner|shopping|(book|ingredient|plan|shop)-.*)?$/.test(location.hash) && !$("#search")?.value && !$("#bookname") && !$("#calendar") && $("#managing")?.hidden !== false) { const y = scrollY; route(); scrollTo(0, y); } };
     Store.sync().then(redraw, redraw);
   }
   quietly();
