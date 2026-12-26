@@ -2,6 +2,27 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.26.0 · Done shopping (2026-12-26)
+
+**What's new for you**
+
+- "Done shopping" on every shopping list, once something is ticked off.
+- Type what it cost, or leave it empty. You can add or change it later.
+- What you didn't buy can go on a new list, "still to buy". One tap if you don't want that.
+- Lists that are done stay under the open ones, with their date and cost. Open one to see what you bought, or to open it again.
+- It works for a meal plan's list too, and for one list for several, with one cost for the whole trip.
+
+**What we're testing**
+
+- If finishing a list takes one tap, do lists get finished instead of piling up?
+
+**Known gaps**
+
+- "Clear what's bought" is gone. "Done shopping" does its job, and remembers what you bought.
+- When you open a list again, its cost is forgotten.
+- Costs are in kronor.
+- Close and reopen Rasoi on every device. One that is still on the old version stops syncing until you do. Nothing is lost.
+
 ## 0.25.0 · Occasions (2026-12-26)
 
 **What's new for you**

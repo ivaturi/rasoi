@@ -1,6 +1,6 @@
 // Recipes: this browser always, plus one JSON file each in a private GitHub repository when a token is set.
 //
-// "rasoi.data.v1" is { recipes, gone, photos, cooked, books, plans, changedAt }:
+// "rasoi.data.v1" is { recipes, gone, photos, cooked, books, plans, trips, changedAt }:
 //   recipes: by id, which is the file's name. Each is what Files.readRecipe gives, plus sha (the version on GitHub it matches),
 //     dirty (changed here since) and pushedAt.
 //   gone: id → sha of recipes deleted here. Kept, so that an old answer from GitHub can't bring one back.
@@ -9,9 +9,10 @@
 //     sha the version on GitHub it matches, was the one before that, pushedAt, and sent: what is on its way, until GitHub answers.
 //   books: the cookbooks, kept the same way. items is what Files.readBooks gives.
 //   plans: the meal planner with its shopping lists, the same way again. items is what Files.readPlans gives.
+//   trips: the shopping that is done, the same way too. items is what Files.readTrips gives.
 //   format: what this device last checked, as the version of the files it knows and the version of format.json on GitHub.
 // Nothing is lost when two devices change the same recipe: both versions are kept, the one from here under a new name.
-// The log is one file, cooked.json, and so are the cookbooks, cookbooks.json, and the plans, plans.json: what was added or removed here is done again on top of what GitHub has.
+// The log is one file, cooked.json, and so are the cookbooks, cookbooks.json, the plans, plans.json, and the shopping that is done, trips.json: what was added or removed here is done again on top of what GitHub has.
 // Until 0.22 the files were Markdown. The first device to sync turns them into JSON, in one go (move, below). One that an older Rasoi still saves is taken in the same way.
 const Store = (() => {
   const REPO = "ivaturi/rasoi-recipes";
@@ -19,7 +20,7 @@ const Store = (() => {
   const LAG = 60000;   // GitHub's list can be a little behind what was just saved
 
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
-  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, plans: { items: {}, todo: {}, ...d.plans }, format: d.format || "", changedAt: d.changedAt || "" }; };
+  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, plans: { items: {}, todo: {}, ...d.plans }, trips: { items: {}, todo: {}, ...d.trips }, format: d.format || "", changedAt: d.changedAt || "" }; };
   // Throws when the browser is out of room, so that nothing seems saved when it isn't.
   const write = d => localStorage.setItem(KEY, JSON.stringify(d));
   const change = fn => { const d = load(), result = fn(d); write(d); return result; };
@@ -122,7 +123,7 @@ const Store = (() => {
   }
   // Lines you add to a shopping list yourself: [{ key, text }], the ingredient's key and the line as it is kept. What was bought before doesn't count for them.
   function want(name, lines) {
-    drop("plans", lines.flatMap(({ key }) => under("plans", `${name}\tbought\t${key}`)));
+    drop("plans", lines.flatMap(({ key }) => ["bought", "settled"].flatMap(what => under("plans", `${name}\t${what}\t${key}`))));
     return mark("plans", [{ key: name, name, on: true }, ...lines.map(({ text }) => ({ key: `${name}\titem\t${text}`, name: text, on: true }))]);
   }
   // Takes them off again. Gives back a function that undoes it.
@@ -130,6 +131,56 @@ const Store = (() => {
   // An ingredient that was bought, in every plan that needs it: [{ name, need }], the plan and the amount.
   function buy(key, plans, on = true) {
     if (on) mark("plans", plans.map(({ name, need }) => ({ key: `${name}\tbought\t${key}\t${need}`, name: key, on }))); else drop("plans", plans.flatMap(({ name }) => under("plans", `${name}\tbought\t${key}`)));
+  }
+
+  // ---- Done shopping ----
+  // Several changes that belong together: all of them, or none when the browser runs out of room.
+  function together(fn) {
+    const before = localStorage.getItem(KEY);
+    try { return fn(); } catch (e) { if (before !== null) localStorage.setItem(KEY, before); throw e; }
+  }
+  // A list of your own goes by "list: party". Gives the first name that is free: "list: party 2" when there is one already. gone: those that are about to go.
+  const LIST = "list: ", isList = name => name.startsWith(LIST);
+  function listNamed(called, gone = []) {
+    const { items } = load().plans;
+    let name = LIST + called;
+    for (let n = 2; name in items && !gone.includes(name); n++) name = `${LIST}${called} ${n}`;
+    return name;
+  }
+  // { "rice": ["300 g"] } as entries under a plan, bought or settled.
+  const amounts = (name, what, all, on = true) => Object.entries(all).flatMap(([key, needs]) => needs.map(need => ({ key: `${name}\t${what}\t${key}\t${need}`, name: key, on })));
+  // The trip, as Files.readTrips gives it, and what it cost, if you said.
+  // A list of your own goes from the lists to what is done. A plan stays, with what was on its list settled. What's left goes on the list called rest. Gives back the trip's id.
+  function finish(trip, cost = 0) {
+    return together(() => {
+      const id = now();
+      mark("trips", [{ key: id, name: trip, on: true }]);
+      setCost(id, cost);
+      for (const { name, settled } of trip.lists) if (isList(name)) removeNamed("plans", name); else mark("plans", amounts(name, "settled", settled));
+      if (trip.rest) mark("plans", [{ key: trip.rest, name: trip.rest, on: true }, ...trip.left.map(text => ({ key: `${trip.rest}\titem\t${text}`, name: text, on: true }))]);
+      return id;
+    });
+  }
+  // What a trip cost, or 0 for not saying.
+  function setCost(id, cost) {
+    const key = `${id}\tcost\t${cost}`;
+    mark("trips", [...under("trips", `${id}\tcost`).filter(([k]) => k !== key).map(([k, name]) => ({ key: k, name, on: false })), ...(cost ? [{ key, name: String(cost), on: true }] : [])]);
+  }
+  // Opens it again: its lists come back with their ticks, and the list of what was left goes, unless you changed it since. Gives back what they are called now.
+  function reopen(id) {
+    if (!load().trips.items[id]) return [];   // already opened, here or on another device
+    return together(() => {
+      const { rest, left, lists } = load().trips.items[id], there = rest ? under("plans", rest).map(([key]) => key.split("\t")).filter(([, what]) => what) : [];
+      if (there.length === left.length && there.every(([, what, text]) => what === "item" && left.includes(text))) removeNamed("plans", rest);
+      const names = lists.filter(l => isList(l.name) || under("plans", l.name).length).map(({ name, own, bought, settled }) => {
+        if (!isList(name)) { mark("plans", amounts(name, "settled", settled, false)); return name; }
+        const next = listNamed(name.slice(LIST.length));
+        mark("plans", [{ key: next, name: next, on: true }, ...own.map(text => ({ key: `${next}\titem\t${text}`, name: text, on: true })), ...amounts(next, "bought", bought)]);
+        return next;
+      });
+      removeNamed("trips", id);
+      return names;
+    });
   }
 
   // Until 0.8.0 a recipe had a type, such as breakfast, and until 0.8.2 a style, such as french. Each is now a cookbook of that name, also for recipes that arrive with one from an older version.
@@ -164,7 +215,8 @@ const Store = (() => {
   const LISTS = {
     cooked: { path: "cooked.json", old: "cooked.md", write: Files.writeCooked, read: text => isJson(text) ? Files.readCooked(text) : Markdown.cooked(text), message: "log what was cooked" },
     books: { path: "cookbooks.json", old: "cookbooks.md", write: Files.writeBooks, read: text => isJson(text) ? Files.readBooks(text) : Markdown.books(text), message: "change cookbooks" },
-    plans: { path: "plans.json", old: "plans.md", write: Files.writePlans, read: text => isJson(text) ? Files.readPlans(text) : Markdown.plans(text), message: "change plans" }
+    plans: { path: "plans.json", old: "plans.md", write: Files.writePlans, read: text => isJson(text) ? Files.readPlans(text) : Markdown.plans(text), message: "change plans" },
+    trips: { path: "trips.json", write: Files.writeTrips, read: Files.readTrips, message: "change what was bought" }
   };
   const OLD = /^recipes\/([^/]+)\.md$/, isOld = path => OLD.test(path) || Object.values(LISTS).some(l => l.old === path);
 
@@ -319,7 +371,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, host, prepare, times, made, want, unwant, buy, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, host, prepare, times, made, want, unwant, buy, listNamed, finish, setCost, reopen, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
@@ -332,6 +384,8 @@ const Store = (() => {
     },
     // In an occasion, a dish that you didn't set is as much as the people need.
     plans() { const d = load(); return Format.plans(d.plans.items).map(p => p.people ? { ...p, dishes: p.dishes.map(x => x.set ? x : { ...x, times: Plan.timesFor(d.recipes[x.id], p.people) }) } : p); },
+    // The shopping that is done, newest first: [{ id, day, cost, bought, left, rest, lists }].
+    trips() { const { items } = load().trips; return Object.entries(items).filter(([key]) => !key.includes("\t")).map(([id, t]) => ({ id, ...t, cost: Files.costOf(items, id) })).sort((a, b) => b.id.localeCompare(a.id)); },
     draft: id => read(DRAFTS, {})[id] || null,
     keepDraft(id, draft) { const all = read(DRAFTS, {}); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS, JSON.stringify(all)); },
     photo: name => gh(file("photos", name), { raw: true }),

@@ -182,7 +182,7 @@ phone.disconnect(); assert.equal(namesOn(phone), "crêpes", "disconnecting keeps
 const kept = { "2026-12-24 risotto": "risotto", "2026-12-23 दाल": "दाल [tadka] (hot)", "2026-12-23 risotto": "risotto" };
 assert.deepEqual(Files.readCooked(Files.writeCooked(kept)), kept);
 assert.deepEqual(Markdown.cooked("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
-const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; if (d.plans) d.plans.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
+const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; if (d.plans) d.plans.pushedAt -= 120000; if (d.trips) d.trips.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
 await phone.connect("t"); await pad.sync(); await phone.sync();
 assert.ok(phone.cook("2026-12-24", "crepes", "crêpes"));
 pad.cook("2026-12-23", "dal", "dal"); pad.cook("2026-12-22", "rice", "rice");
@@ -324,6 +324,31 @@ phone.removeNamed("plans", later5); await both(); assert.ok(![phone, pad].some(s
 assert.deepEqual([["4 servings", 9], ["serves 4", 2], ["8", 8], ["24 cookies", 8], ["", 8]].map(([makes, n]) => Plan.timesFor({ makes }, n)), [2.5, .5, 1, 1, 1]);
 files["format.json"] = Buffer.from('{ "version": 1 }'); await phone.sync(); assert.equal(JSON.parse(files["format.json"]).version, Files.VERSION, "files from an older Rasoi are marked as newer"); await pad.sync(); await phone.sync(); calls = []; await phone.sync(); assert.equal(calls.length, 1);
 phone.remove(phone.all().find(r => r.name === "eve dal").id); await both();
+
+// ---- Done shopping ----
+const basics = "list: basics", rest = "list: still to buy", listsOn = s => s.plans().map(p => `${p.name.replace("list: ", "")}: ${p.own.join()}|${Object.keys(p.bought)}|${Object.keys(p.settled)}`).sort().join("; ");
+const shopped = { day: "2027-04-01", bought: [{ name: "milk", amount: "2 l" }], left: ["coffee", "500 g rice"], rest, lists: [{ name: basics, own: ["2000 ml milk", "coffee", "500 g rice"], bought: { milk: ["2000 ml"] }, settled: {} }] };
+const fill = s => { s.want(basics, [{ key: "milk", text: "2000 ml milk" }, { key: "coffee", text: "coffee" }, { key: "rice", text: "500 g rice" }]); s.buy("milk", [{ name: basics, need: "2000 ml" }]); };
+fill(phone); await both(); const asItWas = listsOn(phone);
+let ended = phone.finish(shopped, 412.5); await both();
+assert.deepEqual([listsOn(phone), listsOn(pad)], Array(2).fill("still to buy: coffee,500 g rice||"), "what's left is a list of its own");
+assert.deepEqual(pad.trips(), [{ id: ended, ...shopped, cost: 412.5 }]); assert.deepEqual(phone.trips(), pad.trips());
+pad.setCost(ended, 99); await both(); assert.equal(phone.trips()[0].cost, 99); phone.setCost(ended, 0); await both(); assert.equal(pad.trips()[0].cost, 0);
+assert.deepEqual(pad.reopen(ended), [basics]); await pad.sync(); agedLog("phone"); await both(); assert.deepEqual([listsOn(phone), phone.trips().length], [asItWas, 0], "opened again as it was"); assert.deepEqual(phone.reopen(ended), []);
+// The list of what was left stays when it was used, and a name that is taken gets a number
+ended = phone.finish(shopped); phone.buy("coffee", [{ name: rest, need: "" }]); phone.want(basics, []); assert.deepEqual(phone.reopen(ended), [basics + " 2"]); assert.ok(phone.plans().some(p => p.name === rest));
+assert.deepEqual([phone.listNamed("basics"), phone.listNamed("basics", [basics]), phone.listNamed("x")], [basics + " 3", basics, "list: x"]);
+for (const n of [basics, basics + " 2", rest]) phone.removeNamed("plans", n);
+// A plan stays, and moves with what was settled. Something you add again is wanted again
+phone.plan(wk, "monday dinner", "dal", "dal"); ended = phone.finish({ day: "2027-04-02", bought: [], left: [], rest: "", lists: [{ name: wk, own: [], bought: {}, settled: { rice: ["300 g"], salt: [""] } }] }); await both();
+const settledOn = s => s.plans().map(p => p.settled); assert.deepEqual([settledOn(phone), settledOn(pad)], Array(2).fill([{ rice: ["300 g"], salt: [""] }]));
+pad.want(wk, [{ key: "salt", text: "salt" }]); assert.deepEqual(settledOn(pad), [{ rice: ["300 g"] }]); assert.deepEqual(pad.reopen(ended), [wk]); await pad.sync(); agedLog("phone"); await both(); assert.deepEqual([settledOn(phone), phone.trips().length], [[{}], 0]);
+phone.removeNamed("plans", wk); assert.equal(phone.trips().length, 0); await both();
+// Two devices are done with different lists
+fill(phone); ended = phone.finish({ ...shopped, rest: "" }, 10); await new Promise(r => setTimeout(r, 3)); pad.finish({ ...shopped, day: "2027-04-03", rest: "", lists: [{ ...shopped.lists[0], name: "list: other" }] }, 20); await both(); await both();
+assert.deepEqual([phone, pad].map(s => s.trips().map(t => t.cost).join()), ["20,10", "20,10"]); assert.deepEqual(JSON.parse(files["trips.json"]).trips.map(t => [t.day, t.cost, t.left.length]), [["2027-04-03", 20, 2], ["2027-04-01", 10, 2]]);
+
+for (const t of phone.trips()) phone.reopen(t.id); for (const p of phone.plans()) phone.removeNamed("plans", p.name); await both();
 
 // ---- The move from Markdown, and files that can't be read ----
 const old = { "README.md": "# Rasoi recipes\n", "photos/a.jpg": "picture", "recipes/dal.md": "---\nkind: cooking\nmakes: 4 servings\ntime: 30 min\n---\n\n# dal\n\n## ingredients\n\n- 200 g lentils\n\n## steps\n\n1. Boil\n", "recipes/rice.md": "# rice\n\n## ingredients\n\n- 300 g rice\n", "recipes/soup.md": "# soup\n",

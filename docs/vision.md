@@ -36,7 +36,7 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 
 1. **Recipes:** log them, keep them, cook from them.
 2. **Meal planner:** next week, Monday to Saturday, or any day or days you pick, with a name if you like. Up to seven days are a board: dishes down, days across, a dot for each day. An occasion says how many people come, and its amounts follow. A dish ticked off goes in the cooking log. *(Abhi, 2026-12-25)*
-3. **Shopping list:** what a plan needs, or a list you type yourself, ticked off in the shop. *(Abhi, 2026-12-25)*
+3. **Shopping list:** what a plan needs, or a list you type yourself, ticked off in the shop. When you are done, it can keep what the trip cost and put what is left on a new list. *(Abhi, 2026-12-25 and 2026-12-26)*
 4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)*
 
 ## Releases
@@ -59,5 +59,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 | 0.22 | How much to make, beside the button for the handwritten card *(Abhi, 2026-12-25)* | If the amount is under the thumb, it gets set while cooking. |
 | 0.24 | The week as a board, with snacks and plain items such as apples *(Abhi, 2026-12-26)* | If a dish takes one tap for each day, the week gets planned faster. |
 | 0.25 | Occasions, for just the day or with prep *(Abhi, 2026-12-26)* | If the days before are on the plan, there is less to cook on the day itself. |
+| 0.26 | Done shopping: what it cost, and a new list for what is left, both optional *(Abhi, 2026-12-26)* | If finishing a list takes one tap, lists get finished instead of piling up. |
 
 What comes next is agreed with Abhi, one release at a time.

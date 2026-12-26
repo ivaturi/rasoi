@@ -3,7 +3,7 @@
 // A recipe's id is the name of its file, which never changes, also when the recipe gets another name.
 // The app holds ingredients as the lines that were typed, and a file has them in parts: name, amount, unit, note.
 const Files = (() => {
-  const VERSION = 2;   // of the files. Raise it when something that is there changes meaning, or when an older app would drop something new.
+  const VERSION = 3;   // of the files. Raise it when something that is there changes meaning, or when an older app would drop something new.
   const ABOUT = "format.json";
 
   // A file that can't be read stops the sync, so that it can't look as if something was deleted.
@@ -99,9 +99,12 @@ const Files = (() => {
   }
 
   // ---- Plans ----
-  const writePlans = items => file({ plans: Format.plans(items).map(({ name, people, prep, dishes, own, bought }) => ({ name, ...full({ people, prep: prep || "",
+  // { "rice": ["300 g"] } ↔ [{ name: "rice", amounts: ["300 g"] }]
+  const amountsOf = all => Object.entries(all).map(([name, amounts]) => ({ name, ...full({ amounts: amounts.filter(Boolean) }) }));
+  const readAmounts = (path, x) => Object.fromEntries(list(path, x, named).map(b => { const amounts = list(path, b.amounts, isText); return [b.name, amounts.length ? amounts : [""]]; }));
+  const writePlans = items => file({ plans: Format.plans(items).map(({ name, people, prep, dishes, own, bought, settled }) => ({ name, ...full({ people, prep: prep || "",
     dishes: dishes.map(d => { const [day = "", meal = ""] = d.slot.split(" "); return full({ day, meal, recipe: d.id, name: Format.one(d.name), times: d.times === 1 && !(people && d.set) ? "" : d.times, made: d.done }); }),
-    toBuy: own.map(parts), bought: Object.entries(bought).map(([name, amounts]) => ({ name, ...full({ amounts: amounts.filter(Boolean) }) }))
+    toBuy: own.map(parts), bought: amountsOf(bought), settled: amountsOf(settled)
   }) })) });
   function readPlans(text) {
     const items = {}, days = d => list(PLANS, d, isDay);
@@ -118,7 +121,29 @@ const Files = (() => {
         for (const day of days(d.made)) items[`${plan}\tdone\t${key}\t${day}`] = name;
       }
       for (const text of list(PLANS, p.toBuy, listed).map(typed).filter(Boolean)) items[`${plan}\titem\t${text}`] = Format.line(text).name;
-      for (const b of list(PLANS, p.bought, named)) { const amounts = list(PLANS, b.amounts, isText); for (const a of amounts.length ? amounts : [""]) items[`${plan}\tbought\t${b.name}\t${a}`] = b.name; }
+      for (const what of ["bought", "settled"]) for (const [name, amounts] of Object.entries(readAmounts(PLANS, p[what]))) for (const a of amounts) items[`${plan}\t${what}\t${name}\t${a}`] = name;
+    }
+    return items;
+  }
+
+  // ---- Shopping that is done ----
+  // In the app it is { "2026-12-26T12:30:00.000Z": trip, "2026-12-26T12:30:00.000Z\tcost\t412": "412" }: when you were done, and what it cost, apart so that it can be changed on its own.
+  // A trip is { day, bought: [{ name, amount }], left, rest, lists: [{ name, own, bought, settled }] }. left: the lines that weren't bought, and rest the list they went on, if any.
+  // lists: what it was for. To open it again, a list of your own has the lines and the ticks it had, and a plan what was settled.
+  const TRIPS = "trips.json";
+  const costOf = (items, id) => Number(Object.keys(items).filter(k => k.startsWith(`${id}\tcost\t`)).sort().at(-1)?.split("\t")[2]) || 0;
+  const writeTrips = items => file({ trips: Object.entries(items).filter(([key]) => !key.includes("\t")).sort(([a], [b]) => b.localeCompare(a)).map(([at, t]) => ({ at, day: t.day, ...full({
+    cost: costOf(items, at), bought: t.bought.map(full), left: t.left.map(parts), rest: t.rest,
+    lists: t.lists.map(l => ({ name: l.name, ...full({ toBuy: l.own.map(parts), bought: amountsOf(l.bought), settled: amountsOf(l.settled) }) }))
+  }) })) });
+  function readTrips(text) {
+    const items = {}, lines = x => list(TRIPS, x, listed).map(typed).filter(Boolean);
+    for (const t of list(TRIPS, open(TRIPS, text).trips, t => isObject(t) && isText(t.at) && isDay(t.day))) {
+      items[t.at] = {
+        day: t.day, bought: list(TRIPS, t.bought, named).map(b => ({ name: b.name, amount: Format.one(b.amount) })), left: lines(t.left), rest: Format.title(t.rest),
+        lists: list(TRIPS, t.lists, named).map(l => ({ name: Format.title(l.name), own: lines(l.toBuy), bought: readAmounts(TRIPS, l.bought), settled: readAmounts(TRIPS, l.settled) }))
+      };
+      if (Number(t.cost) > 0) items[`${t.at}\tcost\t${Number(t.cost)}`] = String(Number(t.cost));
     }
     return items;
   }
@@ -132,6 +157,6 @@ const Files = (() => {
     return version < VERSION;
   }
 
-  return { ABOUT, VERSION, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans };
+  return { ABOUT, VERSION, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans, writeTrips, readTrips, costOf };
 })();
 if (typeof module !== "undefined") module.exports = Files;

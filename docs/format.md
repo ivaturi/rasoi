@@ -1,6 +1,6 @@
 # The files
 
-Rasoi saves to the private repository `rasoi-recipes`. This is version 2 of the format. The files are JSON, with the names the app itself uses.
+Rasoi saves to the private repository `rasoi-recipes`. This is version 3 of the format. The files are JSON, with the names the app itself uses.
 
 ```
 format.json          the version of the format, and a link to this page
@@ -8,6 +8,7 @@ recipes/<id>.json    one file per recipe
 cookbooks.json       your cookbooks, and the recipes in them
 cooked.json          the cooking log
 plans.json           the meal plans and shopping lists
+trips.json           the shopping that is done, and what it cost
 photos/              the pictures that the recipes name
 ```
 
@@ -134,6 +135,47 @@ A cookbook goes by its name, and has the ids of its recipes.
 - What isn't a recipe, such as apples for a snack, has `item:` before its id. It goes on the shopping list under its name, one for each time, or with the amount in its name, such as `yogurt 200 ml`.
 - A list without dishes has a name such as `list: party`.
 - Any other name, such as `diwali`, is an occasion from before 0.19, when plans had no days: the app keeps its dishes and asks for its days.
+
+- `settled` is what was on a plan's shopping list when you were done shopping, bought or not. It is off the list, until the plan needs more than that.
+
+## Shopping that is done
+
+Newest first. `at` is the moment you were done, and tells one from another.
+
+```json
+{
+  "trips": [
+    {
+      "at": "2026-12-26T12:30:00.000Z",
+      "day": "2026-12-26",
+      "cost": 412,
+      "bought": [
+        { "name": "milk", "amount": "2 l" }
+      ],
+      "left": [
+        { "name": "coffee" }
+      ],
+      "rest": "list: still to buy",
+      "lists": [
+        {
+          "name": "list: weekly basics",
+          "toBuy": [
+            { "name": "milk", "amount": 2000, "unit": "ml" },
+            { "name": "coffee" }
+          ],
+          "bought": [
+            { "name": "milk", "amounts": ["2000 ml"] }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `cost` is in kronor, and missing when you didn't say.
+- `left` is what wasn't bought, and `rest` is the list it went on, if you wanted one.
+- `lists` is what the trip was for, so that it can be opened again: a list of your own with its lines and ticks, or a plan with what was `settled`.
 
 ## Markdown, until 0.22
 
