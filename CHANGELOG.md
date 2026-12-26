@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.23.0 · Recipes as JSON (2026-12-26)
+
+**What's new for you**
+
+- Your recipes, cookbooks, cooking log and meal plans are saved on GitHub as JSON, like Fairbairn's books. Nothing looks different in the app.
+- The first device you open moves everything over, all at once. The Markdown files stay in GitHub's history.
+- If you add something to a recipe's file that Rasoi doesn't know, it stays there when Rasoi saves.
+- If a file can't be read, github sync in settings says which one.
+
+**What we're testing**
+
+- Does everything arrive, and do the phone and the iPad stay the same afterwards?
+
+**Known gaps**
+
+- Close and reopen Rasoi on every device. One that is still on the old version shows its recipes as missing until you do.
+- If you change a file by hand, a missing comma stops the saving until it's mended.
+
 ## 0.22.1 · Levels on the home screen (2026-12-25)
 
 **What's new for you**

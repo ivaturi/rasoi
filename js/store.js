@@ -1,30 +1,32 @@
-// Recipes: this browser always, plus one text file each in a private GitHub repository when a token is set.
+// Recipes: this browser always, plus one JSON file each in a private GitHub repository when a token is set.
 //
 // "rasoi.data.v1" is { recipes, gone, photos, cooked, books, plans, changedAt }:
-//   recipes: by id, which is the file's name. Each is what Format.fromFile gives, plus sha (the version on GitHub it matches),
+//   recipes: by id, which is the file's name. Each is what Files.readRecipe gives, plus sha (the version on GitHub it matches),
 //     dirty (changed here since) and pushedAt.
 //   gone: id → sha of recipes deleted here. Kept, so that an old answer from GitHub can't bring one back.
 //   photos: { up, del }, the names still to be sent or deleted. The pictures themselves are in photos.js.
-//   cooked: the cooking log. items is what Format.fromLog gives, todo the entries added or removed here since the last sync,
+//   cooked: the cooking log. items is what Files.readCooked gives, todo the entries added or removed here since the last sync,
 //     sha the version on GitHub it matches, was the one before that, pushedAt, and sent: what is on its way, until GitHub answers.
-//   books: the cookbooks, kept the same way. items is what Format.fromBooks gives.
-//   plans: the meal planner with its shopping lists, the same way again. items is what Format.fromPlans gives.
+//   books: the cookbooks, kept the same way. items is what Files.readBooks gives.
+//   plans: the meal planner with its shopping lists, the same way again. items is what Files.readPlans gives.
+//   format: the version of format.json on GitHub that was checked.
 // Nothing is lost when two devices change the same recipe: both versions are kept, the one from here under a new name.
-// The log is one file, cooked.md, and so are the cookbooks, cookbooks.md, and the plans, plans.md: what was added or removed here is done again on top of what GitHub has.
+// The log is one file, cooked.json, and so are the cookbooks, cookbooks.json, and the plans, plans.json: what was added or removed here is done again on top of what GitHub has.
+// Until 0.22 the files were Markdown. The first device to sync turns them into JSON, in one go (move, below). One that an older Rasoi still saves is taken in the same way.
 const Store = (() => {
   const REPO = "ivaturi/rasoi-recipes";
   const NS = "rasoi.", KEY = NS + "data.v1", DRAFTS = NS + "drafts.v1", TOKEN = NS + "repo.token", SYNCED = NS + "synced", TROUBLE = NS + "trouble";
   const LAG = 60000;   // GitHub's list can be a little behind what was just saved
 
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
-  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, plans: { items: {}, todo: {}, ...d.plans }, changedAt: d.changedAt || "" }; };
+  const load = () => { const d = read(KEY, {}); return { recipes: Object.fromEntries(Object.entries(d.recipes || {}).map(([id, r]) => [id, Format.upgrade(r)])), gone: d.gone || {}, photos: { up: [], del: [], ...d.photos }, cooked: { items: {}, todo: {}, ...d.cooked }, books: { items: {}, todo: {}, ...d.books }, plans: { items: {}, todo: {}, ...d.plans }, format: d.format || "", changedAt: d.changedAt || "" }; };
   // Throws when the browser is out of room, so that nothing seems saved when it isn't.
   const write = d => localStorage.setItem(KEY, JSON.stringify(d));
   const change = fn => { const d = load(), result = fn(d); write(d); return result; };
   const now = () => new Date().toISOString();
   const free = (d, id) => { let n = 2, next = id; while (d.recipes[next] || d.gone[next]) next = `${id}-${n++}`; return next; };
   const usesPhoto = (d, name) => Object.values(d.recipes).some(r => r.photos.includes(name));
-  const same = (a, b) => Format.toFile({ ...a, updatedAt: "" }) === Format.toFile({ ...b, updatedAt: "" });
+  const same = (a, b) => Files.writeRecipe({ ...a, updatedAt: "" }) === Files.writeRecipe({ ...b, updatedAt: "" });
 
   function save(id, fields, newPhotos = []) {
     return change(d => {
@@ -146,15 +148,66 @@ const Store = (() => {
   }
   const base64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
   const file = (folder, name) => `/contents/${folder}/${encodeURIComponent(name)}`;
-  const recipeAt = id => file("recipes", id + ".md");
+  const pathOf = id => `recipes/${id}.json`, recipeAt = id => file("recipes", id + ".json");
+
+  const blob = async sha => (await gh(`/git/blobs/${sha}`, { raw: true })).text();
+  // Texts from before and after the move to JSON.
+  const isJson = text => /^\uFEFF?\s*[{[]/.test(text);
+  const recipeIn = (text, id) => isJson(text) ? Files.readRecipe(text, id) : Markdown.recipe(text, id);
+
+  const LISTS = {
+    cooked: { path: "cooked.json", old: "cooked.md", write: Files.writeCooked, read: text => isJson(text) ? Files.readCooked(text) : Markdown.cooked(text), message: "log what was cooked" },
+    books: { path: "cookbooks.json", old: "cookbooks.md", write: Files.writeBooks, read: text => isJson(text) ? Files.readBooks(text) : Markdown.books(text), message: "change cookbooks" },
+    plans: { path: "plans.json", old: "plans.md", write: Files.writePlans, read: text => isJson(text) ? Files.readPlans(text) : Markdown.plans(text), message: "change plans" }
+  };
+  const OLD = /^recipes\/([^/]+)\.md$/, isOld = path => OLD.test(path) || Object.values(LISTS).some(l => l.old === path);
+
+  // Turns the Markdown files on GitHub into JSON, all in one commit: either all of it arrives or nothing changes.
+  // Refused with status 422 when something else was saved meanwhile. Gives the new list of files.
+  async function move() {
+    const branch = (await gh("")).default_branch, head = (await gh(`/git/ref/heads/${branch}`)).object.sha, list = async commit => (await gh(`/git/trees/${commit}?recursive=1`)).tree;
+    const tree = await list(head), at = Object.fromEntries(tree.map(f => [f.path, f.sha])), files = {};
+    if (!at[Files.ABOUT]) files[Files.ABOUT] = Files.about;
+    for (const path of Object.keys(at).filter(isOld)) {
+      const text = await blob(at[path]), [, id] = path.match(OLD) || [];
+      files[path] = null;
+      if (id) {
+        const mine = Markdown.recipe(text, id), there = at[pathOf(id)];
+        if (!there) files[pathOf(id)] = Files.writeRecipe(mine);
+        // Saved by an older Rasoi after the move: both versions are kept.
+        else if (!same(mine, Files.readRecipe(await blob(there), id))) {
+          let n = 2;
+          while (at[pathOf(`${id}-${n}`)] || files[pathOf(`${id}-${n}`)]) n++;
+          files[pathOf(`${id}-${n}`)] = Files.writeRecipe({ ...mine, name: mine.name + " (2)" });
+        }
+      } else {
+        const { path: next, read, write } = Object.values(LISTS).find(l => l.old === path);
+        files[next] = write({ ...(at[next] && read(await blob(at[next]))), ...read(text) });
+      }
+    }
+    if (!Object.keys(files).length) return tree;
+    const post = (path, body, method = "POST") => gh(path, { method, body }), base = (await gh(`/git/commits/${head}`)).tree.sha;
+    const next = await post("/git/trees", { base_tree: base, tree: Object.entries(files).map(([path, text]) => ({ path, mode: "100644", type: "blob", ...(text === null ? { sha: null } : { content: text }) })) });
+    const { sha } = await post("/git/commits", { message: Object.keys(files).some(isOld) ? "save as JSON instead of Markdown" : "add the version of the format", tree: next.sha, parents: [head] });
+    await post(`/git/refs/heads/${branch}`, { sha, force: false }, "PATCH");
+    return list(sha);
+  }
+
+  // Whether GitHub's version of a recipe says the same as the one that this device last had, which was perhaps still Markdown.
+  async function onlyMoved(sha, theirs, id) {
+    try { return same(recipeIn(await blob(sha), id), theirs); }
+    catch (e) { if (e.status === 404 || e.status === 422 || e.broken) return false; throw e; }
+  }
 
   async function pull(remote) {
     for (const [id, sha] of Object.entries(remote)) {
       const d = load(), mine = d.recipes[id];
       if (mine ? mine.sha === sha : d.gone[id] === sha) continue;
-      const text = await (await gh(`/git/blobs/${sha}`, { raw: true })).text(), theirs = { ...Format.fromFile(text, id), sha };
+      const theirs = { ...recipeIn(await blob(sha), id), sha }, was = mine ? mine.dirty && mine.sha : d.gone[id], moved = !!was && await onlyMoved(was, theirs, id);
       change(d => {
         const mine = d.recipes[id];   // read again: it may have changed while waiting
+        if (moved && !mine && d.gone[id] === was) { d.gone[id] = sha; return; }
+        if (moved && mine?.dirty && mine.sha === was) { mine.sha = sha; return; }
         if (!mine) { delete d.gone[id]; d.recipes[id] = theirs; return; }
         if (same(mine, theirs)) { d.recipes[id] = { ...mine, sha, dirty: false }; return; }
         if (!mine.dirty) { if (!(theirs.updatedAt < mine.updatedAt && Date.now() - mine.pushedAt < LAG)) d.recipes[id] = theirs; return; }
@@ -180,7 +233,7 @@ const Store = (() => {
     }
     for (const [id, r] of Object.entries(load().recipes)) {
       if (!r.dirty) continue;
-      const res = await gh(recipeAt(id), { method: "PUT", body: { message: `${r.sha ? "change" : "add"} ${r.name}`, content: base64(new TextEncoder().encode(Format.toFile(r))), ...(r.sha && { sha: r.sha }) } });
+      const res = await gh(recipeAt(id), { method: "PUT", body: { message: `${r.sha ? "change" : "add"} ${r.name}`, content: base64(new TextEncoder().encode(Files.writeRecipe(r))), ...(r.sha && { sha: r.sha }) } });
       change(d => {
         const mine = d.recipes[id];
         if (mine) Object.assign(mine, { sha: res.content.sha, pushedAt: Date.now(), dirty: mine.updatedAt !== r.updatedAt });
@@ -195,11 +248,6 @@ const Store = (() => {
     }
   }
 
-  const LISTS = {
-    cooked: { path: "cooked.md", write: Format.toLog, read: Format.fromLog, message: "log what was cooked" },
-    books: { path: "cookbooks.md", write: Format.toBooks, read: Format.fromBooks, message: "change cookbooks" },
-    plans: { path: "plans.md", write: Format.toPlans, read: Format.fromPlans, message: "change plans" }
-  };
   async function syncList(list, tree, again) {
     const { path, write, read, message } = LISTS[list];
     let remote = tree.find(f => f.path === path)?.sha;
@@ -207,10 +255,10 @@ const Store = (() => {
     // GitHub may still show the version from before what was just sent. If it then refuses, another device really did put that version back.
     if (again && sha && remote === was && Date.now() - pushedAt < LAG) remote = sha;
     if (remote && remote !== sha) {
-      const text = await (await gh(`/git/blobs/${remote}`, { raw: true })).text(), items = read(text);
+      const items = read(await blob(remote)), all = x => Object.keys(x).sort().join("\n");
       change(({ [list]: c }) => {
         // What was sent before the connection broke may have arrived after all.
-        const arrived = c.sent && c.sent.text === text ? c.sent.todo : {}, todo = {};
+        const arrived = c.sent && all(read(c.sent.text)) === all(items) ? c.sent.todo : {}, todo = {};
         for (const [key, t] of Object.entries(c.todo)) {
           if (arrived[key]?.at === t.at) continue;
           // The same dish logged on another device too is one more time, not the same one.
@@ -234,14 +282,18 @@ const Store = (() => {
   }
 
   async function run(again = true) {
-    const { tree } = await gh("/git/trees/HEAD?recursive=1"), remote = {}, shots = {};
-    for (const { path, sha } of tree) {
-      const [, id] = path.match(/^recipes\/([^/]+)\.md$/) || [], [, shot] = path.match(/^photos\/([^/]+)$/) || [];
-      if (id) remote[id] = sha;
-      if (shot) shots[shot] = sha;
-    }
-    try { await pull(remote); typesToBooks(); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree, again); }
-    catch (e) { if (again && (e.status === 409 || e.status === 422)) return run(false); throw e; }   // it changed on GitHub meanwhile
+    let { tree } = await gh("/git/trees/HEAD?recursive=1");
+    const remote = {}, shots = {}, about = tree.find(f => f.path === Files.ABOUT)?.sha;
+    if (about && about !== load().format) { Files.check(await blob(about)); change(d => { d.format = about; }); }
+    try {
+      if (!about || tree.some(f => isOld(f.path))) tree = await move();
+      for (const { path, sha } of tree) {
+        const [, id] = path.match(/^recipes\/([^/]+)\.json$/) || [], [, shot] = path.match(/^photos\/([^/]+)$/) || [];
+        if (id) remote[id] = sha;
+        if (shot) shots[shot] = sha;
+      }
+      await pull(remote); typesToBooks(); await push(remote, shots); for (const list of Object.keys(LISTS)) await syncList(list, tree, again);
+    } catch (e) { if (again && (e.status === 409 || e.status === 422)) return run(false); throw e; }   // it changed on GitHub meanwhile
     localStorage.setItem(SYNCED, now());
   }
 

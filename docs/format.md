@@ -1,52 +1,66 @@
-# The recipe format
+# The files
 
-One recipe is one Markdown file, `recipes/<name>.md`. Its photos are in `photos/`. You can read and change the files on GitHub; Rasoi picks up the change when it next syncs.
+Rasoi saves to the private repository `rasoi-recipes`. This is version 1 of the format. The files are JSON, with the names the app itself uses.
 
 ```
----
-kind: baking
-ratio: percent
-flour_used: 500 g
-makes: 1 loaf
-from: https://youtu.be/…
-photos: mjk3x2a1b2.jpg
-updated: 2026-12-24T07:00:00.000Z
----
-
-# everyday loaf
-
-## ingredients
-
-- 80% bread flour
-- 20% wholemeal flour
-- 70% water, lukewarm
-- 2% salt
-
-## steps
-
-1. Mix until no dry flour is left
-2. Bake at 220°C for 35 min
+format.json          the version of the format, and a link to this page
+recipes/<id>.json    one file per recipe
+cookbooks.json       your cookbooks, and the recipes in them
+cooked.json          the cooking log
+plans.json           the meal plans and shopping lists
+photos/              the pictures that the recipes name
 ```
 
-## At the top
+A file can be changed on GitHub, and Rasoi picks it up when it next syncs. A detail in a recipe that it doesn't know, it keeps. A file that isn't valid JSON stops the syncing until it is mended, so that it can't look like something was deleted; github sync in settings says which one it is.
 
-| Line | What it says |
+A recipe's id is the name of its file. It never changes, also when the recipe is renamed, because the cookbooks, the log and the plans go by it. So don't rename the file.
+
+## A recipe
+
+```json
+{
+  "name": "everyday loaf",
+  "kind": "baking",
+  "ratio": "percent",
+  "flourUsed": 500,
+  "makes": "1 loaf",
+  "time": 90,
+  "from": "https://youtu.be/…",
+  "photos": [
+    "mjk3x2a1b2.jpg"
+  ],
+  "ingredients": [
+    { "name": "bread flour", "amount": 80, "unit": "%" },
+    { "name": "wholemeal flour", "amount": 20, "unit": "%" },
+    { "name": "water", "amount": 70, "unit": "%", "note": "lukewarm" },
+    { "name": "salt", "amount": 2, "unit": "%" }
+  ],
+  "steps": [
+    "Mix until no dry flour is left",
+    "Bake at 220°C for 35 min"
+  ],
+  "updatedAt": "2026-12-24T07:00:00.000Z"
+}
+```
+
+Only `name` is always there; a detail without a value is left out.
+
+| Name | What it says |
 | --- | --- |
-| kind | `baking` if the recipe uses baker's math, otherwise `cooking`. |
-| ratio | With baker's math, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
-| flour_used | With baker's math, the flour that `makes` goes with. Optional. |
-| makes | A number and a word, such as `4 servings`. Scaling counts from it. |
-| meal | The type a recipe had before 0.8.0. Rasoi turns each into a cookbook of that name, and takes the line out. |
-| time | Minutes from start to table, such as `90 min`. Optional. Hours, as in `1 h 30 min`, are read too. |
-| style | What a recipe had before 0.8.2, such as `french`. It becomes a cookbook too. |
-| from | A web address, or the name of a book or magazine. Optional. |
-| flour | Ingredients to count as flour when their name doesn't say so, such as `rye, spelt`. Optional. |
-| photos | File names in `photos/`. Optional. |
-| updated | When it was last changed in the app. |
+| `kind` | `baking` if the recipe uses baker's math, otherwise `cooking`. |
+| `ratio` | With baker's math, what the amounts are in: `percent` (of the flour), `parts` or `weight`. |
+| `flourUsed` | With baker's math, the flour that `makes` goes with, in grams. |
+| `makes` | A number and a word, such as `4 servings`. Scaling counts from it. |
+| `time` | Minutes from start to table. |
+| `from` | A web address, or the name of a book or magazine. |
+| `flours` | Ingredients to count as flour when their name doesn't say so, such as `rye`. |
+| `photos` | File names in `photos/`. |
+| `meals` | Types and styles from before 0.8.2. Rasoi turns each into a cookbook of that name, and takes them out. |
+| `updatedAt` | When it was last changed in the app. |
 
 ## Ingredients
 
-`amount unit name, note`, one per line. The note, after the comma, is how it is prepared, so that "onions, sliced" and "onions, diced" are the same thing to buy.
+Each has a `name`, and an `amount`, `unit` and `note` if there is one. In the app you type them as a line, `2 cloves garlic, sliced`, and by hand a line like that in quotes is fine in the file too. The note, after the comma, is how it is prepared, so that "onions, sliced" and "onions, diced" are the same thing to buy.
 
 - Weight and volume are kept in `g` and `ml`. Spoons, cups, cloves, tins, bunches, slices, pinches and handfuls stay as they are. English and Swedish units are read.
 - An amount can be left out: `salt`.
@@ -58,69 +72,72 @@ A recipe can have no ingredients yet. The app then lists it under "to fill in" u
 
 All the flour together is the baseline, 100%. Everything else is a share of it: `200% milk`, or `2 parts milk` to `1 part flour`.
 
-- With `ratio: percent` or `parts`, a number on its own is a percentage or a part. The app writes the sign out when it saves. Things you count are written `3 pcs eggs`.
-- With `ratio: weight`, a number on its own is a count, and the percentages are worked out from the grams.
+- With the ratio in `percent` or `parts`, a number on its own is a percentage or a part. The app writes the unit out when it saves, `%` or `part`. Things you count are written `3 pcs eggs`.
+- With the ratio in `weight`, a number on its own is a count, and the percentages are worked out from the grams.
 - A single flour without an amount is the rest of the 100%, or one part.
-- The ratios have no size of their own. `flour_used` gives it, or some flour in grams: `400 g bread flour` with `20% wholemeal flour` means 500 g of flour. Without either, the app shows no grams until you say how much flour you're using.
+- The ratios have no size of their own. `flourUsed` gives it, or some flour in grams: `400 g bread flour` with `20% wholemeal flour` means 500 g of flour. Without either, the app shows no grams until you say how much flour you're using.
 - Eggs, spoons and milk in ml have no known weight, so they scale but have no share. A sourdough starter counts as one ingredient; the flour and water inside it aren't split out.
 
 Recipes from before 0.1.1 have no `ratio`. They are read as `percent` if any amount has a `%`, otherwise as `weight`, and there a number on its own is a count.
 
 ## The cooking log
 
-What was cooked is in one file, `cooked.md`, with a line for each time a dish was cooked, newest first:
+Each time a dish was cooked, newest first. `recipe` is the id. If a recipe is deleted, its lines stay, with the name.
 
+```json
+{
+  "cooked": [
+    { "day": "2026-12-24", "recipe": "risotto", "name": "risotto" }
+  ]
+}
 ```
-# cooked
-
-- 2026-12-24 [risotto](recipes/risotto.md)
-```
-
-A line you write by hand can do without the link: `- 2026-12-24 risotto`. If a recipe is deleted, its lines stay.
 
 ## Cookbooks
 
-They are in one file, `cookbooks.md`, with a heading for each and a line for each recipe in it. A cookbook goes by its name.
+A cookbook goes by its name, and has the ids of its recipes.
 
+```json
+{
+  "cookbooks": [
+    { "name": "weeknights", "recipes": ["dal", "risotto"] }
+  ]
+}
 ```
-# cookbooks
-
-## weeknights
-
-- [dal](recipes/dal.md)
-```
-
-Here too, a line you write by hand can do without the link.
 
 ## Plans
 
-The meal planner is in one file, `plans.md`, with a heading for each plan and a line for each dish. `[x]` is a dish that was made, with the day after it. `2 ×` before a dish is twice its recipe, and `0.5 ×` half of it. What was bought is listed under it, with the amount, so that a dish added later can ask for more.
-
-```
-# plans
-
-## week of 2026-12-28
-
-- [x] monday dinner: [dal](recipes/dal.md) 2026-12-28
-- [ ] tuesday lunch: 2 × [risotto](recipes/risotto.md)
-
-### to buy
-
-- coffee
-
-### bought
-
-- rice: 300 g
-
-## 2026-12-31: new year's eve
-
-- [ ] 2026-12-31 dinner: [dal](recipes/dal.md)
-
-## 2027-02-01 to 2027-02-04
-
-- [ ] 2027-02-01 lunch: [risotto](recipes/risotto.md)
+```json
+{
+  "plans": [
+    {
+      "name": "week of 2026-12-28",
+      "dishes": [
+        { "day": "monday", "meal": "dinner", "recipe": "dal", "name": "dal", "made": ["2026-12-28"] },
+        { "day": "tuesday", "meal": "lunch", "recipe": "risotto", "name": "risotto", "times": 2 }
+      ],
+      "toBuy": [
+        { "name": "coffee" }
+      ],
+      "bought": [
+        { "name": "rice", "amounts": ["300 g"] }
+      ]
+    }
+  ]
+}
 ```
 
-"To buy" is what you added to the shopping list yourself. A list without dishes has a heading such as `## list: party`, and only those lines.
+- `made` has the days a dish was made, and `times` is how many times its recipe, such as `2` or `0.5`.
+- `toBuy` is what you added to the shopping list yourself, written like the ingredients of a recipe. `bought` has the amount too, so that a dish added later can ask for more.
+- A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Any other plan goes by its day, `2026-12-31`, or its first and last, `2027-02-01 to 2027-02-04`, and its dishes by their date. The name you give a plan comes after a colon: `2026-12-31: new year's eve`.
+- A list without dishes has a name such as `list: party`.
+- Any other name, such as `diwali`, is an occasion from before 0.19: the app keeps its dishes and asks for its days.
 
-A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Any other plan goes by its day, or its first and last, and its dishes by their date. The name you give a plan comes after a colon. A heading that is neither, such as `## diwali`, is an occasion from before 0.19: the app keeps its dishes and asks for its days. Here too, a line you write by hand can do without the link and the box.
+## Markdown, until 0.22
+
+The files used to be Markdown. The first device that syncs with 0.23 or later turns them all into JSON in one commit; the earlier versions stay in the repository's history. If a device that hasn't been updated saves Markdown afterwards, that is taken in at the next sync, and if a recipe differs, both versions are kept. `js/markdown.js` reads the old files, and can go once no device has an older Rasoi.
+
+## Changing the format
+
+- A new detail needs no new version: an app that doesn't know it keeps it in a recipe. In the other files it is dropped, so raise the version for those.
+- When something that is there changes meaning, raise `VERSION` in `js/files.js`, and have it read the earlier one too. An app older than the files stops syncing and says so.
+- Say so here.

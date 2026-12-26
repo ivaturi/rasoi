@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-const require = createRequire(import.meta.url), Format = globalThis.Format = require("../js/format.js");
+const require = createRequire(import.meta.url), Format = globalThis.Format = require("../js/format.js"), Files = globalThis.Files = require("../js/files.js"), Markdown = globalThis.Markdown = require("../js/markdown.js");
 
 // ---- Lines ----
 const LINES = {
@@ -52,18 +52,30 @@ assert.deepEqual([Format.upgrade({ kind: "baking", ingredients: "100% flour\n2 e
 
 // ---- The file ----
 const loaf = { name: "everyday loaf", kind: "baking", ratio: "percent", flourUsed: 250, makes: "1 loaf", meals: ["breakfast", "fika"], time: "90 min", from: "https://youtu.be/a?b=1", flours: ["rye"], photos: ["a.jpg", "b.jpg"], ingredients: "100% rye\n70% water, warm\n2 pcs eggs", steps: "mix\nbake at 220°C", updatedAt: "2026-12-24T07:00:00.000Z" };
-assert.deepEqual(Format.fromFile(Format.toFile(loaf)), loaf);
-assert.deepEqual(Format.fromFile(Format.toFile({ ...loaf, meals: ["breakfast", "lunch", "dinner"] })).meals, ["breakfast", "meal"], "lunch and dinner are one");
+assert.deepEqual(Files.readRecipe(Files.writeRecipe(loaf), "x"), loaf);
+assert.deepEqual(Files.readRecipe(Files.writeRecipe({ ...loaf, meals: ["breakfast", "lunch", "dinner"] }), "x").meals, ["breakfast", "meal"], "lunch and dinner are one");
 const bare = { ...loaf, meals: [], time: "", ratio: "parts", flourUsed: 0, ingredients: "1 part flour", from: "", flours: [], photos: [], steps: "" };
-assert.deepEqual(Format.fromFile(Format.toFile(bare)), bare);
+assert.deepEqual(Files.readRecipe(Files.writeRecipe(bare), "x"), bare);
 // Added by title alone: empty until it has ingredients or a photo
 for (const kind of ["cooking", "baking"]) {
-  const stub = { name: "crêpes", kind, ratio: "percent", flourUsed: 0, makes: "", meals: [], time: "", from: "", flours: [], photos: [], ingredients: "", steps: "", updatedAt: "2026-12-24T07:00:00.000Z" }, back = Format.fromFile(Format.toFile(stub));
+  const stub = { name: "crêpes", kind, ratio: "percent", flourUsed: 0, makes: "", meals: [], time: "", from: "", flours: [], photos: [], ingredients: "", steps: "", updatedAt: "2026-12-24T07:00:00.000Z" }, back = Files.readRecipe(Files.writeRecipe(stub), "x");
   assert.deepEqual(back, stub, "a title alone survives the file");
   assert.deepEqual([stub, { ...stub, from: "https://youtu.be/a", steps: "mix" }, { ...stub, ingredients: "2 eggs" }, { ...stub, photos: ["a.jpg"] }].map(Format.empty), [true, true, false, false]);
 }
+// Every way to write an ingredient comes back the same, in parts too
+for (const kept of Object.values(LINES)) assert.equal(Files.readRecipe(Files.writeRecipe({ ...bare, ingredients: kept }), "x").ingredients, kept);
+assert.deepEqual(JSON.parse(Files.writeRecipe({ ...loaf, kind: "cooking", ingredients: "2 cloves garlic, sliced\n⅓ cup oil\nsalt" })).ingredients, [{ name: "garlic", amount: 2, unit: "clove", note: "sliced" }, { name: "oil", amount: .333, unit: "cup" }, { name: "salt" }]);
+assert.ok(Files.writeRecipe(loaf).includes('\n    { "name": "water", "amount": 70, "unit": "%", "note": "warm" },\n'), "a line for each ingredient");
+// By hand: only a name is needed, amounts can be in other units, and what the app doesn't know is kept
+const byHand = Files.readRecipe('{ "name": "Dal", "ingredients": ["2 dl lentils", { "name": "stock", "amount": 1, "unit": "l" }], "rating": 5, "tried": false }', "dal");
+assert.deepEqual([byHand.ingredients, byHand.steps, byHand.more], ["200 ml lentils\n1000 ml stock", "", { rating: 5, tried: false }]);
+assert.deepEqual(Files.readRecipe(Files.writeRecipe(byHand), "dal"), byHand);
+for (const bad of ["{ \"name\": \"dal\" ", "[]", '{ "ingredients": "2 eggs" }', '{ "steps": [1] }']) assert.throws(() => Files.readRecipe(bad, "dal"), { broken: "recipes/dal.json" });
+assert.throws(() => Files.check('{ "version": 2 }'), { newer: true }); Files.check(Files.about);
+// From before 0.23
+assert.deepEqual(Markdown.recipe("---\nkind: baking\nratio: percent\nflour_used: 250 g\nmakes: 1 loaf\nmeal: breakfast, fika\ntime: 90 min\nfrom: https://youtu.be/a?b=1\nflour: rye\nphotos: a.jpg, b.jpg\nupdated: 2026-12-24T07:00:00.000Z\n---\n\n# everyday loaf\n\n## ingredients\n\n- 100% rye\n- 70% water, warm\n- 2 pcs eggs\n\n## steps\n\n1. mix\n2. bake at 220°C\n"), loaf);
 assert.equal(Format.title("  Mormors   Kanelbullar "), "mormors kanelbullar");
-assert.equal(Format.fromFile("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\n## Steps\r\nfry", "x").ingredients, "2 eggs");
+assert.equal(Markdown.recipe("# By hand\r\n\r\n## Ingredients\r\n* 2 eggs\r\n\r\n## Steps\r\nfry", "x").ingredients, "2 eggs");
 assert.deepEqual(["Mormors kanelbullar", "Crème brûlée!", "दाल", "???"].map(Format.slug), ["mormors-kanelbullar", "creme-brulee", "दाल", "recipe"]);
 assert.deepEqual([Format.link("https://youtu.be/abc").video, Format.link("www.ica.se/recept/x").site, Format.link("javascript:alert(1)"), Format.link("Mat & Vin, p. 12")], [true, "ica.se", null, null]);
 
@@ -78,7 +90,7 @@ assert.equal(Format.read({ kind: "baking", ratio: "percent", ingredients: "flour
 // ---- Time, search and filters ----
 assert.deepEqual(["45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15", "1h30", "2 timmar", "20 minuter", "a while", ""].map(Format.minutes), [45, 45, 90, 90, 75, 90, 120, 20, 0, 0]);
 assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "60 min", "90 min", ""]);
-assert.equal(Format.fromFile("---\ntime: 1 h 30 min\n---\n\n# rye\n").time, "90 min", "hours from before 0.8.2");
+assert.equal(Markdown.recipe("---\ntime: 1 h 30 min\n---\n\n# rye\n").time, "90 min", "hours from before 0.8.2");
 globalThis.Find = require("../js/find.js");
 const box = [
   { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert", "french"], time: "20 min" },
@@ -95,15 +107,28 @@ assert.deepEqual([find({ chosen: ["egg"] }), find({ chosen: ["egg", "breakfast"]
 assert.deepEqual([Find.nameOf(box, "tomato"), Find.nameOf(box, "leek")], ["tomatoes", undefined]);
 
 // ---- Sync: devices that share one pretend repository ----
-const files = {}, shaOf = bytes => createHash("sha1").update(bytes).digest("hex");
+const shaOf = bytes => createHash("sha1").update(bytes).digest("hex"), ever = {}, drafts = [];   // ever: git keeps every version of a file
+const files = new Proxy({}, { set(all, path, bytes) { all[path] = ever[shaOf(bytes)] = bytes; return true; } });
+const head = () => shaOf(Object.entries(files).map(([path, bytes]) => path + shaOf(bytes)).sort().join());
 let broken = 0, calls = [];
 globalThis.fetch = async (url, { method, body, headers }) => {
   const path = decodeURIComponent(url.split("rasoi-recipes")[1]), data = body && JSON.parse(body), answer = (status, value) => ({ ok: status < 300, status, json: async () => value, blob: async () => new Blob([value]) });
   calls.push(method + " " + path);
   if (broken) return answer(broken);
   assert.equal(headers.Authorization, "Bearer t");
+  if (path === "") return answer(200, { default_branch: "main" });
+  if (path === "/git/ref/heads/main") return answer(200, { object: { sha: head() } });
+  if (path.startsWith("/git/commits/")) return answer(200, { tree: { sha: path.slice(13) } });
+  if (method === "POST" && path === "/git/trees") { drafts.push({ base: data.base_tree, tree: data.tree }); return answer(201, { sha: "tree" + (drafts.length - 1) }); }
+  if (method === "POST" && path === "/git/commits") return answer(201, { sha: data.tree });
+  if (method === "PATCH") {
+    const { base, tree } = drafts[data.sha.slice(4)];
+    if (base !== head()) return answer(422);
+    for (const { path, sha, content } of tree) if (sha === null) delete files[path]; else files[path] = Buffer.from(content);
+    return answer(200, {});
+  }
   if (path.startsWith("/git/trees")) return answer(200, { tree: Object.entries(files).map(([path, bytes]) => ({ path, sha: shaOf(bytes) })) });
-  if (path.startsWith("/git/blobs/")) return answer(200, Object.values(files).find(b => shaOf(b) === path.slice(11)));
+  if (path.startsWith("/git/blobs/")) return answer(200, ever[path.slice(11)]);
   const name = path.replace("/contents/", ""), old = files[name] && shaOf(files[name]);
   if (method === "PUT") { if (old !== data.sha) return answer(old && !data.sha ? 422 : 409); files[name] = Buffer.from(data.content, "base64"); return answer(200, { content: { sha: shaOf(files[name]) } }); }
   if (method === "DELETE") { if (old !== data.sha) return answer(409); delete files[name]; return answer(200, {}); }
@@ -121,7 +146,7 @@ const phone = device("phone"), pad = device("pad"), namesOn = s => s.all().map(r
 
 phone.save("new", fields("crêpes", { photos: ["p.jpg"] }), ["p.jpg"]);
 await phone.connect("t"); await pad.connect("t");
-assert.deepEqual(Object.keys(files).sort(), ["photos/p.jpg", "recipes/crepes.md"]);
+assert.deepEqual(Object.keys(files).sort(), ["format.json", "photos/p.jpg", "recipes/crepes.json"]);
 assert.equal(namesOn(pad), "crêpes", "a recipe reaches the other device");
 calls = []; await pad.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
 
@@ -139,11 +164,11 @@ later("phone"); await phone.sync();
 assert.equal(namesOn(phone), "crêpes", "a deletion reaches the other device");
 
 const undo = phone.remove("crepes"); undo(); await phone.sync();
-assert.ok(files["recipes/crepes.md"] && files["photos/p.jpg"], "undone in time");
+assert.ok(files["recipes/crepes.json"] && files["photos/p.jpg"], "undone in time");
 const late = phone.remove("crepes"); await phone.sync();
-assert.deepEqual(Object.keys(files), [], "the photo goes with its recipe");
+assert.deepEqual(Object.keys(files), ["format.json"], "the photo goes with its recipe");
 late(); await phone.sync();
-assert.deepEqual(Object.keys(files).sort(), ["photos/p.jpg", "recipes/crepes.md"], "undone too late: saved again");
+assert.deepEqual(Object.keys(files).sort(), ["format.json", "photos/p.jpg", "recipes/crepes.json"], "undone too late: saved again");
 
 broken = 401; await assert.rejects(phone.sync(), { status: 401 }); assert.ok(phone.trouble());
 broken = 0; await phone.sync(); assert.ok(!phone.trouble());
@@ -155,8 +180,8 @@ phone.disconnect(); assert.equal(namesOn(phone), "crêpes", "disconnecting keeps
 
 // ---- The cooking log ----
 const kept = { "2026-12-24 risotto": "risotto", "2026-12-23 दाल": "दाल [tadka] (hot)", "2026-12-23 risotto": "risotto" };
-assert.deepEqual(Format.fromLog(Format.toLog(kept)), kept);
-assert.deepEqual(Format.fromLog("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
+assert.deepEqual(Files.readCooked(Files.writeCooked(kept)), kept);
+assert.deepEqual(Markdown.cooked("# cooked\r\n* 2026-12-01 Crème brûlée\r\nsomething else\n"), { "2026-12-01 creme-brulee": "Crème brûlée" }, "a line by hand");
 const dishes = s => s.cooked().map(c => c.day.slice(8) + " " + c.id).join(), agedLog = name => { const d = JSON.parse(disks[name]["rasoi.data.v1"]); d.cooked.pushedAt -= 120000; if (d.plans) d.plans.pushedAt -= 120000; disks[name]["rasoi.data.v1"] = JSON.stringify(d); };
 await phone.connect("t"); await pad.sync(); await phone.sync();
 assert.ok(phone.cook("2026-12-24", "crepes", "crêpes"));
@@ -167,16 +192,16 @@ phone.cook("2026-12-23", "dal", "dal", false); pad.cook("2026-12-24", "soup", "s
 assert.deepEqual([dishes(phone), dishes(pad)], ["24 soup,24 crepes,22 rice", "24 soup,24 crepes,22 rice"], "taken off on both");
 calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
 // GitHub's list a little behind: what was just sent isn't undone
-const before = files["cooked.md"]; phone.cook("2026-12-25", "crepes", "crêpes"); await phone.sync();
-const after = files["cooked.md"]; files["cooked.md"] = before; await phone.sync(); assert.equal(dishes(phone).slice(0, 9), "25 crepes"); files["cooked.md"] = after;
+const before = files["cooked.json"]; phone.cook("2026-12-25", "crepes", "crêpes"); await phone.sync();
+const after = files["cooked.json"]; files["cooked.json"] = before; await phone.sync(); assert.equal(dishes(phone).slice(0, 9), "25 crepes"); files["cooked.json"] = after;
 phone.cook("2026-12-26", "rice", "rice"); broken = 500; await assert.rejects(phone.sync()); broken = 0; await phone.sync(); await pad.sync();
 assert.equal(dishes(pad).slice(0, 7), "26 rice", "sent once GitHub answers again");
-delete files["cooked.md"]; agedLog("phone"); await phone.sync(); assert.equal(Object.keys(Format.fromLog(files["cooked.md"])).length, 5, "written again if it is gone");
+delete files["cooked.json"]; agedLog("phone"); await phone.sync(); assert.equal(Object.keys(Files.readCooked(String(files["cooked.json"]))).length, 5, "written again if it is gone");
 
 // ---- Cookbooks ----
 const shelf = { "weeknights": "weeknights", "weeknights\tdal": "dal", "empty one": "empty one", "diwali": "diwali", "diwali\tदाल": "दाल [hot] (x)" };
-assert.deepEqual(Format.fromBooks(Format.toBooks(shelf)), shelf);
-assert.deepEqual(Format.fromBooks("# cookbooks\r\n- stray\r\n## Mormor's  Best\r\n* Crème brûlée\r\n"), { "mormor's best": "mormor's best", "mormor's best\tcreme-brulee": "Crème brûlée" }, "by hand");
+assert.deepEqual(Object.keys(Files.readBooks(Files.writeBooks(shelf))), Object.keys(shelf));
+assert.deepEqual(Markdown.books("# cookbooks\r\n- stray\r\n## Mormor's  Best\r\n* Crème brûlée\r\n"), { "mormor's best": "mormor's best", "mormor's best\tcreme-brulee": "Crème brûlée" }, "by hand");
 const books = s => s.books().map(b => b.name + ":" + b.ids).join(" ");
 const both = async () => { await phone.sync(); await pad.sync(); await phone.sync(); };
 await both();
@@ -187,26 +212,26 @@ assert.deepEqual([books(phone), books(pad)], Array(2).fill("sweet:crepes,by-hand
 const putBack = pad.removeNamed("books", "sweet"); assert.equal(books(pad), "week:crepes"); putBack(); assert.equal(books(pad), "sweet:crepes,by-hand week:crepes");
 pad.removeNamed("books", "sweet"); await both(); assert.equal(books(phone), "week:crepes"); assert.ok(phone.get("crepes"), "its recipes stay");
 const gone = phone.remove("crepes"); assert.equal(books(phone), "week:"); gone(); assert.equal(books(phone), "week:crepes");
-assert.ok(files["cookbooks.md"] && files["cooked.md"], "each has its own file");
+assert.ok(files["cookbooks.json"] && files["cooked.json"], "each has its own file");
 await both(); calls = []; await phone.sync(); assert.equal(calls.length, 1, "nothing to do: one question to GitHub");
 
 // Types from before 0.8.0 become cookbooks, also when they arrive from an older version
 files["recipes/porridge.md"] = Buffer.from("---\nkind: cooking\nmeal: breakfast, lunch\n---\n\n# porridge\n\n## ingredients\n- 1 dl oats\n"); await both();
 assert.deepEqual([phone, pad].map(s => [s.get("porridge").books.join(), s.get("porridge").meals.length]), Array(2).fill(["breakfast,meal", 0]));
-assert.ok(!String(files["recipes/porridge.md"]).includes("meal:") && String(files["cookbooks.md"]).includes("## breakfast"));
+assert.ok(!String(files["recipes/porridge.json"]).includes("meals") && String(files["cookbooks.json"]).includes('"breakfast"'));
 phone.shelve("breakfast", "porridge", "porridge", false); await both(); assert.equal(pad.get("porridge").books.join(), "meal", "and stay out once taken out");
 disks.old = { "rasoi.data.v1": JSON.stringify({ recipes: { soup: fields("soup", { meals: ["dinner"] }) } }) };
 assert.deepEqual(device("old").get("soup").books, ["meal"], "without GitHub too");
 // Styles from before 0.8.2 too
 files["recipes/ragu.md"] = Buffer.from("---\nkind: cooking\nstyle: Italian, slow\n---\n\n# ragu\n\n## ingredients\n- 1 onion\n"); await both();
 assert.deepEqual([phone, pad].map(d => d.get("ragu").books.join()), Array(2).fill("italian,slow"));
-assert.ok(!String(files["recipes/ragu.md"]).includes("style:") && !("style" in phone.get("ragu")));
+assert.ok(!String(files["recipes/ragu.json"]).includes("style") && !("style" in phone.get("ragu")));
 
 // Twice a day, also from two devices that didn't know of each other
 const jan = s => s.cooked().filter(c => c.day.startsWith("2027")).map(c => c.day.slice(8) + c.id).join();
 phone.cook("2027-01-01", "dal", "dal"); phone.cook("2027-01-01", "dal", "dal"); pad.cook("2027-01-01", "dal", "dal"); await both();
 assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("01dal,01dal,01dal"));
-assert.equal(String(files["cooked.md"]).match(/2027-01-01 \[dal\]/g).length, 3);
+assert.equal(String(files["cooked.json"]).match(/"2027-01-01", "recipe": "dal"/g).length, 3);
 phone.cook("2027-01-01", "dal", "dal", false); await phone.sync(); agedLog("pad"); await pad.sync(); pad.cook("2027-01-01", "dal", "dal", false); await both(); agedLog("phone"); await both();
 assert.deepEqual([jan(phone), jan(pad)], ["01dal", "01dal"], "taken off one at a time");
 assert.equal(phone.cook("2027-01-02", "dal", "dal", false), false, "nothing to take off");
@@ -234,15 +259,15 @@ assert.deepEqual([Plan.days(trip).map(d => d.day).join(), Plan.dayOf(nye, "2026-
 assert.deepEqual([["diwali", nye, ""], [trip, "2026-12-31 to 2027-01-05", "2027-01-01 lunch"], [trip, "2026-12-31 to 2027-01-05", "2026-12-30 lunch"], [trip, "2027-02-01 to 2027-02-02", "2026-12-31 lunch"], [trip, "2027-02-01", "2027-01-02 lunch"], [wk, wk + ": skiing", "friday lunch"], [trip, wk, "2027-01-01 lunch"]].map(([a, b, slot]) => Plan.moved(a, b)(slot)),
   ["2026-12-31 dinner", "2027-01-01 lunch", "2026-12-31 lunch", "2027-02-02 lunch", "2027-02-01 lunch", "friday lunch", "friday lunch"], "a dish keeps its date, or its place");
 const dated = { [nye]: nye, [`${nye}\tdish\t2026-12-31 dinner\tdal`]: "dal", [`${nye}\tdone\t2026-12-31 dinner\tdal\t2026-12-31`]: "dal", [trip]: trip, [`${trip}\tdish\t2026-12-31 lunch\tdal`]: "dal", [`${trip}\tdish\t2027-01-01 breakfast\tdal`]: "dal" };
-assert.deepEqual(Format.fromPlans(Format.toPlans(dated)), dated);
+assert.deepEqual(Files.readPlans(Files.writePlans(dated)), dated);
 assert.deepEqual(Format.plans(Object.fromEntries(Object.entries(dated).reverse())).find(p => p.name === trip).dishes.map(d => d.slot), ["2026-12-31 lunch", "2027-01-01 breakfast"], "in the order of the days");
 const planned = { [wk]: wk, [`${wk}\tdish\tmonday dinner\tdal`]: "dal", [`${wk}\tdish\tmonday dinner\tदाल`]: "दाल [hot] (x)", [`${wk}\tdone\tmonday dinner\tdal\t2026-12-28`]: "dal", [`${wk}\tbought\trice\t300 g + 2 clove`]: "rice", [`${wk}\tbought\tsalt\t`]: "salt", "diwali": "diwali", "diwali\tdish\t\trisotto": "risotto" };
-assert.deepEqual(Format.fromPlans(Format.toPlans(planned)), planned);
-const many = Format.fromPlans(`# plans\n## ${wk}\n- [ ] monday lunch: 2 × [dal](recipes/dal.md)\n- [x] monday dinner: ½ x [7 × rice](recipes/rice.md) 2026-12-28\n- [ ] tuesday lunch: 1 × [dal](recipes/dal.md)\n`);
+assert.deepEqual(Files.readPlans(Files.writePlans(planned)), planned);
+const many = Markdown.plans(`# plans\n## ${wk}\n- [ ] monday lunch: 2 × [dal](recipes/dal.md)\n- [x] monday dinner: ½ x [7 × rice](recipes/rice.md) 2026-12-28\n- [ ] tuesday lunch: 1 × [dal](recipes/dal.md)\n`);
 assert.deepEqual(Format.plans(many)[0].dishes.map(d => [d.id, d.name, d.times, d.done.length]), [["dal", "dal", 2, 0], ["rice", "7 × rice", .5, 1], ["dal", "dal", 1, 0]], "how many of a dish");
-assert.deepEqual(Format.fromPlans(Format.toPlans(many)), many);
+assert.deepEqual(Files.readPlans(Files.writePlans(many)), many);
 assert.deepEqual(Plan.shopping([{ id: "a", times: 2 }, { id: "a", times: .5 }, { id: "a" }], () => ({ kind: "cooking", ratio: "percent", ingredients: "2 eggs\n10 g butter\nsalt" })).items.map(i => i.amount), ["35 g", "7", ""], "the list counts them");
-assert.deepEqual(Format.fromPlans("# plans\r\n## Week of 2026-12-28\r\n* Monday lunch: Tomato soup\r\n"), { [wk]: wk, [`${wk}\tdish\tmonday lunch\ttomato-soup`]: "Tomato soup" }, "by hand");
+assert.deepEqual(Markdown.plans("# plans\r\n## Week of 2026-12-28\r\n* Monday lunch: Tomato soup\r\n"), { [wk]: wk, [`${wk}\tdish\tmonday lunch\ttomato-soup`]: "Tomato soup" }, "by hand");
 // The same thing from several dishes is added up, water isn't bought, and half an onion is one
 const cook = { a: { kind: "cooking", ingredients: "300 g rice\n1 onion, sliced\n2 cloves garlic\n500 ml water\nsalt\n1 tbsp oil" }, b: { kind: "cooking", ingredients: "200 g rice\n½ onions\n2 tsp oil\n5 g salt\n1 tin tomatoes" }, c: { kind: "baking", ratio: "percent", flourUsed: 250, ingredients: "100% flour\n200% milk\n3 pcs eggs" }, d: { kind: "baking", ratio: "percent", flourUsed: 0, ingredients: "100% flour\n200% milk" }, e: { kind: "cooking", ingredients: "" } };
 const toBuy = ids => { const { items, unknown } = Plan.shopping([...ids].map(id => ({ id, name: id })), id => cook[id]); return [items.map(i => `${i.name} ${i.amount}`.trim()).join(", "), unknown.map(d => d.id).join("")]; };
@@ -250,7 +275,7 @@ assert.deepEqual([toBuy("ab"), toBuy("aa"), toBuy("ceex"), toBuy("d")], [["garli
 assert.deepEqual([[["300 g"], "200 g"], [["300 g"], "500 g"], [["300 g", "500 g"], "500 g"], [["45 ml"], "3 tbsp"], [[""], ""], [[""], "5 g"], [undefined, ""], [["2 clove"], "2 g"]].map(a => Plan.enough(...a)), [true, false, true, true, true, false, false, false]);
 // Lines you add yourself, and lists without dishes
 const mine = { "list: my list": "list: my list", "list: my list\titem\t2000 ml milk": "milk", "list: my list\titem\tcoffee": "coffee", "list: my list\tbought\tcoffee\t": "coffee" };
-assert.deepEqual(Format.fromPlans(Format.toPlans(mine)), mine);
+assert.deepEqual(Files.readPlans(Files.writePlans(mine)), mine);
 assert.deepEqual(Plan.shopping([], () => null, ["2 l milk", "coffee", "1 l milk", "sparkling water"]).items.map(i => [i.name, i.amount, i.own.length]), [["milk", "3 l", 2], ["coffee", "", 1], ["sparkling water", "", 1]]);
 assert.deepEqual(Plan.shopping([{ id: "a" }], id => cook[id], ["200 g rice", "coffee"]).items.filter(i => i.own.length).map(i => `${i.name} ${i.amount}`), ["coffee ", "rice 500 g"], "added to what the dishes need");
 phone.want("list: x", [{ key: "milk", text: "milk" }]); phone.buy("milk", [{ name: "list: x", need: "" }]); await both();
@@ -276,6 +301,38 @@ phone.plan(nye, soup.slot, "soup", "soup"); phone.times(nye, soup, 2); await bot
 phone.replan(nye, "2027-01-01", Plan.moved(nye, "2027-01-01")); assert.equal(howMany(phone), "2027-01-01 lunch3"); phone.replan("2027-01-01", nye, Plan.moved("2027-01-01", nye));
 const soupBack = phone.plan(nye, soup.slot, "soup", "soup", false); assert.equal(howMany(phone), ""); soupBack(); assert.equal(howMany(phone), "2026-12-31 lunch3", "put back"); phone.times(nye, soup, 1); await both(); assert.equal(howMany(pad), "2026-12-31 lunch1");
 phone.removeNamed("plans", nye); await both(); assert.equal(pad.plans().length, 0);
+
+// ---- The move from Markdown, and files that can't be read ----
+const old = { "README.md": "# Rasoi recipes\n", "photos/a.jpg": "picture", "recipes/dal.md": "---\nkind: cooking\nmakes: 4 servings\ntime: 30 min\n---\n\n# dal\n\n## ingredients\n\n- 200 g lentils\n\n## steps\n\n1. Boil\n", "recipes/rice.md": "# rice\n\n## ingredients\n\n- 300 g rice\n", "recipes/soup.md": "# soup\n",
+  "cooked.md": "# cooked\n\n- 2026-12-24 [dal](recipes/dal.md)\n", "cookbooks.md": "# cookbooks\n\n## weeknights\n\n- [dal](recipes/dal.md)\n", "plans.md": `# plans\n\n## ${wk}\n\n- [ ] monday lunch: 2 × [dal](recipes/dal.md)\n` };
+const start = () => { for (const f of Object.keys(files)) delete files[f]; for (const [f, t] of Object.entries(old)) files[f] = Buffer.from(t); };
+start();
+// Two devices as 0.22 left them: in step with the Markdown files, each with changes that it hadn't sent yet
+const from22 = (name, change) => {
+  const sha = f => shaOf(old[f]), recipes = Object.fromEntries(["dal", "rice", "soup"].map(id => [id, { ...Markdown.recipe(old[`recipes/${id}.md`], id), sha: sha(`recipes/${id}.md`) }]));
+  const d = { recipes, gone: {}, cooked: { items: Markdown.cooked(old["cooked.md"]), todo: {}, sha: sha("cooked.md") }, books: { items: Markdown.books(old["cookbooks.md"]), todo: {}, sha: sha("cookbooks.md") }, plans: { items: Markdown.plans(old["plans.md"]), todo: {}, sha: sha("plans.md") } };
+  change(d);
+  disks[name] = { "rasoi.data.v1": JSON.stringify(d), "rasoi.repo.token": "t" };
+  return device(name);
+};
+const one = from22("one", d => { Object.assign(d.recipes.rice, { ingredients: "400 g rice", updatedAt: "2026-12-26T07:00:00.000Z", dirty: true }); });
+const two = from22("two", d => { Object.assign(d.recipes.dal, { steps: "Boil\nServe", updatedAt: "2026-12-26T07:00:00.000Z", dirty: true }); d.gone.soup = d.recipes.soup.sha; delete d.recipes.soup; d.cooked.items["2026-12-25 rice"] = "rice"; d.cooked.todo["2026-12-25 rice"] = { on: true, at: "2026-12-25T18:00:00.000Z" }; });
+const everything = s => JSON.stringify([s.all().map(({ sha, pushedAt, dirty, ...r }) => r), s.cooked(), s.books(), s.plans()]);
+broken = 500; await assert.rejects(one.sync()); broken = 0; assert.ok(files["plans.md"] && !files["plans.json"], "nothing half done");
+calls = []; await one.sync(); assert.equal(calls.filter(c => c.startsWith("PATCH")).length, 1, "moved in one commit");
+assert.deepEqual(Object.keys(files).sort(), ["README.md", "cookbooks.json", "cooked.json", "format.json", "photos/a.jpg", "plans.json", "recipes/dal.json", "recipes/rice.json", "recipes/soup.json"]);
+await two.sync(); await one.sync(); later("one"); later("two"); await one.sync(); await two.sync();
+assert.equal(everything(one), everything(two));
+assert.deepEqual(one.all().map(r => `${r.name}: ${r.ingredients}; ${r.steps.replace("\n", ", ")}`), ["dal: 200 g lentils; Boil, Serve", "rice: 400 g rice; "], "changes that were waiting are sent, a deletion too, and nothing is doubled");
+assert.deepEqual([one.cooked().length, one.books()[0].ids.join(), one.plans()[0].dishes[0].times, one.get("dal").time], [2, "dal", 2, "30 min"]);
+calls = []; await one.sync(); await two.sync(); assert.equal(calls.length, 2, "nothing to do: one question to GitHub each");
+// A device still on 0.22 saves Markdown again
+files["recipes/dal.md"] = Buffer.from(old["recipes/dal.md"]); files["recipes/tea.md"] = Buffer.from("# tea\n\n## ingredients\n- 1 tsp tea\n"); files["cooked.md"] = Buffer.from("# cooked\n\n- 2026-12-24 [dal](recipes/dal.md)\n- 2026-12-26 [tea](recipes/tea.md)\n");
+await one.sync(); assert.deepEqual([one.all().map(r => r.name).join(), one.cooked().map(c => c.id).join(), Object.keys(files).some(f => f.endsWith(".md") && f !== "README.md")], ["dal,dal (2),rice,tea", "tea,rice,dal", false], "taken in, and both versions kept");
+// A file that can't be read stops the sync, and loses nothing
+const fine = files["recipes/dal.json"]; files["recipes/dal.json"] = Buffer.from('{ "name": "dal", '); await assert.rejects(two.sync(), { broken: "recipes/dal.json" }); assert.ok(two.get("dal") && two.trouble());
+files["recipes/dal.json"] = fine; await two.sync(); assert.ok(!two.trouble());
+const about = files["format.json"]; files["format.json"] = Buffer.from('{ "version": 2 }'); calls = []; await assert.rejects(two.sync(), { newer: true }); assert.ok(calls.every(c => c.startsWith("GET")), "a newer Rasoi's files are left alone"); files["format.json"] = about; await two.sync();
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

@@ -1,0 +1,134 @@
+// What is saved on GitHub, as JSON, and back. docs/format.md describes the files. Tested by tools/test.mjs.
+//
+// A recipe's id is the name of its file, which never changes, also when the recipe gets another name.
+// The app holds ingredients as the lines that were typed, and a file has them in parts: name, amount, unit, note.
+const Files = (() => {
+  const VERSION = 1;   // of the files. Raise it when something that is there changes meaning, not when something is added.
+  const ABOUT = "format.json";
+
+  // A file that can't be read stops the sync, so that it can't look as if something was deleted.
+  const broken = path => Object.assign(new Error("can't read " + path), { status: 500, broken: path });
+  const isObject = x => !!x && typeof x === "object" && !Array.isArray(x);
+  function open(path, text) {
+    let x;
+    try { x = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { throw broken(path); }
+    if (!isObject(x)) throw broken(path);
+    return x;
+  }
+  function list(path, x, ok) {
+    if (x === undefined || x === null) return [];
+    if (!Array.isArray(x) || !x.every(ok)) throw broken(path);
+    return x;
+  }
+  const isText = x => typeof x === "string", named = x => isObject(x) && isText(x.name) && !!x.name.trim(), listed = x => isText(x) || named(x);
+
+  // One line for each small thing, such as an ingredient or a step, so that a file is easy to read and a change is a line.
+  const plain = x => !x || typeof x !== "object", short = x => plain(x) || Array.isArray(x) && x.every(plain);
+  function print(x, pad = "") {
+    if (plain(x)) return JSON.stringify(x);
+    const all = Object.entries(x), small = pad.length > 2 && Object.values(x).every(Array.isArray(x) ? plain : short);
+    if (!all.length) return Array.isArray(x) ? "[]" : "{}";
+    const [open, close] = Array.isArray(x) ? "[]" : "{}", parts = all.map(([k, v]) => (Array.isArray(x) ? "" : JSON.stringify(k) + ": ") + print(v, pad + "  "));
+    return small ? (Array.isArray(x) ? `[${parts.join(", ")}]` : `{ ${parts.join(", ")} }`) : `${open}\n${parts.map(p => pad + "  " + p).join(",\n")}\n${pad}${close}`;
+  }
+  // Without what is empty.
+  const full = x => Object.fromEntries(Object.entries(x).filter(([, v]) => Array.isArray(v) ? v.length : v !== "" && v !== null && v !== undefined && v !== 0));
+  const file = x => print(x) + "\n";
+
+  // ---- An ingredient ----
+  // "2 cloves garlic, sliced" ↔ { name: "garlic", amount: 2, unit: "clove", note: "sliced" }
+  function parts(text) {
+    const l = Format.line(text);
+    return { name: l.name, ...(l.q != null && { amount: Number(l.q.toFixed(3)) }), ...(l.unit && { unit: l.unit }), ...(l.note && { note: l.note }) };
+  }
+  // By hand, a line as you would type it in the app is fine too.
+  function typed(x) {
+    if (isText(x)) return Format.lines(x).map(Format.tidy).join("\n");
+    return Format.tidy(Format.line([x.amount, x.unit, x.name].filter(v => v !== undefined && v !== null && v !== "").join(" ") + (x.note ? ", " + x.note : "")));
+  }
+
+  // ---- A recipe ----
+  const KNOWN = ["name", "kind", "ratio", "flourUsed", "makes", "time", "from", "flours", "photos", "meals", "ingredients", "steps", "updatedAt"];
+  // `more` is what a file has that this version of the app doesn't know. It is kept.
+  function writeRecipe(r) {
+    const { one } = Format, baking = r.kind === "baking";
+    return file({ ...full({
+      name: one(r.name), kind: r.kind, ratio: baking && r.ratio || "", flourUsed: baking && r.flourUsed || 0, makes: one(r.makes), time: Format.minutes(r.time), from: one(r.from), flours: r.flours, photos: r.photos, meals: r.meals,
+      ingredients: Format.lines(r.ingredients).map(l => parts(Format.tidy(l))), steps: Format.steps(r.steps)
+    }), ...r.more, ...(r.updatedAt && { updatedAt: r.updatedAt }) });
+  }
+  function readRecipe(text, id) {
+    const path = `recipes/${id}.json`, x = open(path, text), texts = key => list(path, x[key], isText).map(Format.one).filter(Boolean), more = Object.fromEntries(Object.entries(x).filter(([key]) => !KNOWN.includes(key)));
+    return Format.upgrade({
+      name: Format.one(x.name) || id.replace(/-/g, " "), kind: x.kind === "baking" ? "baking" : "cooking", ratio: x.ratio, flourUsed: Number(x.flourUsed) || 0, makes: Format.one(x.makes), meals: texts("meals"), time: Format.duration(Format.minutes(x.time)), from: Format.one(x.from),
+      flours: texts("flours"), photos: texts("photos").filter(p => /^[^/\\]+$/.test(p)), ingredients: list(path, x.ingredients, listed).map(typed).filter(Boolean).join("\n"), steps: Format.steps(texts("steps").join("\n")).join("\n"), updatedAt: x.updatedAt || "",
+      ...(Object.keys(more).length && { more })
+    });
+  }
+
+  // ---- The cooking log ----
+  const COOKED = "cooked.json", BOOKS = "cookbooks.json", PLANS = "plans.json";
+  const idOf = x => isText(x.recipe) && x.recipe || Format.slug(x.name);
+  const isDay = d => /^\d{4}-\d\d-\d\d$/.test(d);
+  const writeCooked = items => file({ cooked: Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), recipe: key.slice(11).split("\t")[0], name: Format.one(name) })).sort((a, b) => b.day.localeCompare(a.day)) });
+  function readCooked(text) {
+    const items = {};
+    for (const c of list(COOKED, open(COOKED, text).cooked, c => named(c) && isDay(c.day))) items[Format.nth(items, `${c.day} ${idOf(c)}`)] = Format.one(c.name);
+    return items;
+  }
+
+  // ---- Cookbooks ----
+  // In the app they are { "weeknights": "weeknights", "weeknights\tdal": "dal" }: the book, and the book with the recipe's id.
+  function writeBooks(items) {
+    const books = new Map();
+    for (const key of Object.keys(items)) {
+      const [name, id] = key.split("\t");
+      if (!books.has(name)) books.set(name, { name, recipes: [] });
+      if (id) books.get(name).recipes.push(id);
+    }
+    return file({ cookbooks: [...books.values()] });
+  }
+  function readBooks(text) {
+    const items = {};
+    for (const b of list(BOOKS, open(BOOKS, text).cookbooks, named)) {
+      const name = Format.title(b.name);
+      items[name] = name;
+      for (const id of list(BOOKS, b.recipes, isText)) items[`${name}\t${id}`] = id;
+    }
+    return items;
+  }
+
+  // ---- Plans ----
+  const writePlans = items => file({ plans: Format.plans(items).map(({ name, dishes, own, bought }) => ({ name, ...full({
+    dishes: dishes.map(d => { const [day = "", meal = ""] = d.slot.split(" "); return full({ day, meal, recipe: d.id, name: Format.one(d.name), times: d.times === 1 ? "" : d.times, made: d.done }); }),
+    toBuy: own.map(parts), bought: Object.entries(bought).map(([name, amounts]) => ({ name, ...full({ amounts: amounts.filter(Boolean) }) }))
+  }) })) });
+  function readPlans(text) {
+    const items = {}, days = d => list(PLANS, d, isDay);
+    for (const p of list(PLANS, open(PLANS, text).plans, named)) {
+      const plan = Format.title(p.name);
+      items[plan] = plan;
+      for (const d of list(PLANS, p.dishes, named)) {
+        const slot = [d.day, d.meal].filter(Boolean).join(" ").toLowerCase(), key = `${slot}\t${idOf(d)}`, name = Format.one(d.name), times = Number(d.times) || 1;
+        if (slot && !(Format.MEALS.includes(slot.split(" ")[1]) && (Format.DAYS.includes(slot.split(" ")[0]) || isDay(slot.split(" ")[0])))) throw broken(PLANS);
+        items[`${plan}\tdish\t${key}`] = name;
+        if (times !== 1) items[`${plan}\ttimes\t${key}\t${times}`] = name;
+        for (const day of days(d.made)) items[`${plan}\tdone\t${key}\t${day}`] = name;
+      }
+      for (const text of list(PLANS, p.toBuy, listed).map(typed).filter(Boolean)) items[`${plan}\titem\t${text}`] = Format.line(text).name;
+      for (const b of list(PLANS, p.bought, named)) { const amounts = list(PLANS, b.amounts, isText); for (const a of amounts.length ? amounts : [""]) items[`${plan}\tbought\t${b.name}\t${a}`] = b.name; }
+    }
+    return items;
+  }
+
+  const about = file({ version: VERSION, app: "https://ivaturi.github.io/rasoi/", description: "https://github.com/ivaturi/rasoi/blob/main/docs/format.md" });
+  // Files from a newer Rasoi than this one: stop, rather than save over what this one can't read.
+  function check(text) {
+    const version = Number(open(ABOUT, text).version);
+    if (!version) throw broken(ABOUT);
+    if (version > VERSION) throw Object.assign(new Error("newer files"), { status: 500, newer: true });
+  }
+
+  return { ABOUT, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans };
+})();
+if (typeof module !== "undefined") module.exports = Files;

@@ -2,10 +2,10 @@
 
 What's cooking at home? Recipes are kept in one simple format, with baker's math for baking. *Rasoi* (रसोई) is Hindi for kitchen.
 
-Static site: plain JS, no build step. Recipes are kept in the browser and, if you connect a token, as text files in a private GitHub repository.
+Static site: plain JS, no build step. Recipes are kept in the browser and, if you connect a token, as JSON files in a private GitHub repository.
 
 - [Vision, principles and persona](docs/vision.md)
-- [The recipe format](docs/format.md)
+- [The files it saves](docs/format.md)
 - [Learning log](docs/learning-log.md)
 - [Ideas parking lot](docs/ideas.md)
 - [Changelog](CHANGELOG.md)
@@ -14,7 +14,8 @@ Run locally: `python3 -m http.server` and open it in a browser. The themes and t
 
 ## How it's put together
 
-- `js/format.js`: reads what is typed, does the baker's math, and turns a recipe into its file and back.
+- `js/format.js`: reads what is typed, and does the baker's math.
+- `js/files.js`: turns recipes, the log, cookbooks and plans into the JSON files that are saved, and back. `js/markdown.js` reads the files from before 0.23.
 - `js/find.js`: the search, and the tags that match.
 - `js/plan.js`: the days of a meal plan, and what a plan comes to on the shopping list.
 - `js/store.js`: recipes in this browser and the sync with the private repository. The top of the file explains the record.

@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.22.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.23.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -1115,6 +1115,8 @@
     if (e.status === 401) return "GitHub didn't accept that token. Check that you copied all of it, and that it hasn't expired.";
     if (e.status === 403 || e.status === 404) return e.method === "GET" ? "The token works, but it can't open rasoi-recipes. Under “Repository access”, pick “Only select repositories” and then rasoi-recipes."
       : "The token can read your recipes but not save them. Under “Permissions”, set Contents to “Read and write”.";
+    if (e.newer) return "Your recipes were saved by a newer Rasoi. Close Rasoi and open it again to get it.";
+    if (e.broken) return `Rasoi can't read ${e.broken} on GitHub. Mend it there, or ask Claude to.`;
     if (e.status === 0) return "Couldn't reach GitHub. Check that you're online and try again.";
     return e.status ? `GitHub had a problem (${e.status}). Try again in a while.` : "That didn't work. This browser may be out of room.";
   }
@@ -1123,7 +1125,7 @@
     app.innerHTML = `${top("settings", "#settings")}
       <form id="connect" class="page" action="#" method="post" autocomplete="on">
         <h1 class="title">${on ? "Saved in your private repository" : "Save in your private repository"}</h1>
-        ${on ? `<p>Each recipe is a text file in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">rasoi-recipes</a> on GitHub, with its photos beside it. Rasoi syncs when you open it and when you save.</p>
+        ${on ? `<p>Each recipe is a file in <a href="https://github.com/${Store.REPO}" target="_blank" rel="noopener">rasoi-recipes</a> on GitHub, with its photos beside it. Rasoi syncs when you open it and when you save.</p>
             <p>${last ? `Last synced ${new Date(last).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Not synced yet."}</p>`
           : `<p>Your recipes are only on this device. To keep them safe and see them on your other devices, connect a GitHub token, once on each device.</p>
             <ol class="steps"><li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create a token on GitHub</a></li><li>Under “Repository access”, pick “Only select repositories”, then rasoi-recipes.</li><li>Create it, copy it and paste it here.</li></ol>

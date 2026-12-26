@@ -1,8 +1,8 @@
-// The standard recipe format: reading what was typed, baker's math, and the text file each recipe is saved as.
+// The standard recipe format: reading what was typed, and baker's math.
 //
 // Ingredients are one per line: "amount unit name, note", such as "2 cloves garlic, sliced".
 // In baking an amount can also be a share of the flour, "70% water", or a part, "2 parts milk". All the flour together is 100%.
-// Steps are one per line. docs/format.md describes the file.
+// Steps are one per line. js/files.js turns it all into the files that are saved.
 const Format = (() => {
   // What may be typed, and the unit it is kept as: one spelling each, and metric for weight and volume.
   const UNITS = {
@@ -161,23 +161,8 @@ const Format = (() => {
   // Flour given by volume, at 60 g per dl, the usual Swedish figure for wheat flour. A US cup is 2.4 dl.
   const weigh = recipe => read(recipe).map(l => tidy(isFlour(l, recipe.flours) && ["ml", "cup"].includes(l.unit) ? { ...l, q: Math.round(l.q * (l.unit === "cup" ? 240 : 1) * .6), unit: "g" } : l)).join("\n");
 
-  // ---- The file ----
+  // ---- Names ----
   const one = text => String(text || "").replace(/\s+/g, " ").trim();
-  function toFile(r) {
-    const head = [["kind", r.kind], ["ratio", r.kind === "baking" && r.ratio], ["flour_used", r.kind === "baking" && r.flourUsed && r.flourUsed + " g"], ["makes", one(r.makes)], ["meal", (r.meals || []).join(", ")], ["time", one(r.time)], ["from", one(r.from)], ["flour", (r.flours || []).join(", ")], ["photos", (r.photos || []).join(", ")], ["updated", r.updatedAt]];
-    return `---\n${head.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n# ${one(r.name)}\n\n## ingredients\n\n${lines(r.ingredients).map(l => "- " + tidy(l)).join("\n")}\n\n## steps\n\n${steps(r.steps).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`;
-  }
-  // Forgiving, since a file may have been edited by hand on GitHub.
-  function fromFile(text, id = "") {
-    const t = String(text).replace(/\r/g, ""), [, head = "", body = t] = t.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/) || [];
-    const at = Object.fromEntries(head.split("\n").map(l => l.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map(m => [m[1].toLowerCase(), m[2].trim()]));
-    const part = name => (body.match(new RegExp(`^##\\s*${name}\\s*\\n([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "im")) || [])[1] || "";
-    const list = v => (v || "").split(",").map(x => x.trim()).filter(Boolean);
-    return upgrade({
-      name: one((body.match(/^#\s+(.+)$/m) || [])[1]) || id.replace(/-/g, " "), kind: at.kind === "baking" ? "baking" : "cooking", ratio: at.ratio, flourUsed: parseFloat(at.flour_used) || 0, makes: at.makes || "", meals: list(at.meal).map(m => m.toLowerCase()), time: duration(minutes(at.time)), style: at.style, from: at.from || "",
-      flours: list(at.flour), photos: list(at.photos).filter(p => /^[^/\\]+$/.test(p)), ingredients: lines(part("ingredients")).map(tidy).join("\n"), steps: steps(part("steps")).join("\n"), updatedAt: at.updated || ""
-    });
-  }
   // A recipe's name as it is kept.
   const title = name => one(name).toLowerCase();
   // Still to be filled in: nothing to cook from yet, neither ingredients nor a photo of them.
@@ -185,55 +170,14 @@ const Format = (() => {
   // The file's name: "Mormors kanelbullar" → "mormors-kanelbullar"
   const slug = name => one(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "recipe";
 
-  // ---- The cooking log ----
-  // One file, a line for each dish and day: "- 2026-12-24 [risotto](recipes/risotto.md)". In the app it is { "2026-12-24 risotto": "risotto" }, by day and the recipe's id. The second time that day is "2026-12-24 risotto\t2", and so on.
+  // The cooking log is { "2026-12-24 risotto": "risotto" }, by day and the recipe's id. The second time that day is "2026-12-24 risotto\t2", and so on.
   const nth = (items, key) => { let n = 1; while ((n > 1 ? `${key}\t${n}` : key) in items) n++; return n > 1 ? `${key}\t${n}` : key; };   // the first one that is free
-  const linkTo = (id, name) => `[${one(name)}](recipes/${encodeURIComponent(id)}.md)`;
-  // A line written by hand can do without the link.
-  function linked(text) {
-    const [, name = text, file] = text.match(/^\[(.+)\]\(recipes\/(.+)\.md\)$/) || [];
-    let id = file || slug(name);
-    try { id = decodeURIComponent(id); } catch (e) {}
-    return { id, name: one(name) };
-  }
-  const toLog = items => `# cooked\n\n${Object.entries(items).map(([key, name]) => ({ day: key.slice(0, 10), id: key.slice(11).split("\t")[0], name })).sort((a, b) => b.day.localeCompare(a.day)).map(c => `- ${c.day} ${linkTo(c.id, c.name)}\n`).join("")}`;
-  function fromLog(text) {
-    const items = {};
-    for (const l of String(text).split(/\r?\n/)) {
-      const [, day, rest] = l.match(/^\s*[-*]\s+(\d{4}-\d\d-\d\d)[\s:,]+(.+?)\s*$/) || [];
-      if (day) { const { id, name } = linked(rest); items[nth(items, `${day} ${id}`)] = name; }
-    }
-    return items;
-  }
-
-  // ---- Cookbooks ----
-  // One file, a heading for each cookbook and a line for each recipe in it. In the app it is { "weeknights": "weeknights", "weeknights\tdal": "dal" }: the book, and the book with the recipe's id.
-  function toBooks(items) {
-    const books = new Map();
-    for (const [key, name] of Object.entries(items)) {
-      const [book, id] = key.split("\t");
-      if (!books.has(book)) books.set(book, []);
-      if (id) books.get(book).push(`- ${linkTo(id, name)}\n`);
-    }
-    return `# cookbooks\n${[...books].map(([book, lines]) => `\n## ${book}\n\n${lines.join("")}`).join("")}`;
-  }
-  function fromBooks(text) {
-    const items = {};
-    let book = "";
-    for (const l of String(text).split(/\r?\n/)) {
-      const [, head] = l.match(/^##\s+(.+?)\s*$/) || [], [, rest] = l.match(/^\s*[-*]\s+(.+?)\s*$/) || [];
-      if (head) { book = title(head); items[book] = book; }
-      else if (rest && book) { const { id, name } = linked(rest); items[`${book}\t${id}`] = name; }
-    }
-    return items;
-  }
 
   // ---- Plans ----
-  // One file, a heading for each week, occasion or list of your own ("list: party"), a line for each dish in it, what you added to its shopping list, and what was bought for it.
-  // In the app every line is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
+  // Weeks, other days, and lists of your own ("list: party"): the dishes in each, what you added to its shopping list, and what was bought for it.
+  // In the app every one of those is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
   // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner"];
-  const SLOT = `(?:${DAYS.join("|")}|\\d{4}-\\d\\d-\\d\\d) (?:${MEALS.join("|")})`;
   const inOrder = slot => { const [day, meal] = slot.split(" "), n = DAYS.indexOf(day); return (n < 0 ? day : n) + " " + MEALS.indexOf(meal); };
   // [{ name, dishes: [{ slot, id, name, times, done }], own, bought }], where times is how many times the recipe, done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
   function plans(items) {
@@ -252,29 +196,6 @@ const Format = (() => {
     for (const p of all.values()) p.dishes.sort((a, b) => inOrder(a.slot) < inOrder(b.slot) ? -1 : inOrder(a.slot) > inOrder(b.slot) ? 1 : 0);
     return [...all.values()];
   }
-  const toPlans = items => `# plans\n${plans(items).map(({ name, dishes, own, bought }) => {
-    const got = Object.entries(bought).flatMap(([key, amounts]) => amounts.map(a => `- ${key}${a && ": " + a}\n`)).join("");
-    return `\n## ${name}\n\n${dishes.map(d => `- [${d.done.length ? "x" : " "}] ${d.slot && d.slot + ": "}${d.times === 1 ? "" : d.times + " × "}${linkTo(d.id, d.name)}${d.done.map(day => " " + day).join("")}\n`).join("")}${own.length ? `\n### to buy\n\n${own.map(l => `- ${l}\n`).join("")}` : ""}${got && `\n### bought\n\n${got}`}`;
-  }).join("")}`;
-  function fromPlans(text) {
-    const items = {};
-    let plan = "", part = "";
-    for (const l of String(text).split(/\r?\n/)) {
-      const [, head] = l.match(/^##\s+(.+?)\s*$/) || [], [, rest] = l.match(/^\s*[-*]\s+(?:\[[ x]\]\s+)?(.+?)\s*$/i) || [];
-      if (head) { plan = title(head); part = ""; items[plan] = plan; }
-      else if (/^###\s/.test(l)) part = title(l.slice(3));
-      else if (rest && plan && part === "to buy") { const own = line(rest); items[`${plan}\titem\t${tidy(own)}`] = own.name; }
-      else if (rest && plan && part === "bought") { const [, key, amount = ""] = rest.match(/^(.+?)(?:: (\d.*))?$/); items[`${plan}\tbought\t${key}\t${amount}`] = key; }
-      else if (rest && plan) {
-        const [, slot = "", times, dish, days] = rest.match(new RegExp(`^(?:(${SLOT}):\\s*)?(?:(\\d+(?:\\.5)?|½)\\s*[×x]\\s+)?(.+?)((?:\\s+\\d{4}-\\d\\d-\\d\\d)*)$`, "i")), { id, name } = linked(dish), key = `${slot.toLowerCase()}\t${id}`;
-        items[`${plan}\tdish\t${key}`] = name;
-        const many = times === "½" ? .5 : Number(times);
-        if (many && many !== 1) items[`${plan}\ttimes\t${key}\t${many}`] = name;
-        for (const day of days.trim().split(/\s+/).filter(Boolean)) items[`${plan}\tdone\t${key}\t${day}`] = name;
-      }
-    }
-    return items;
-  }
 
   // Where a recipe is from: { url, site } for a web address, otherwise null.
   function link(from) {
@@ -286,6 +207,6 @@ const Format = (() => {
     } catch (e) { return null; }
   }
 
-  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, nameFirst, work, weigh, toFile, fromFile, nth, toLog, fromLog, toBooks, fromBooks, DAYS, MEALS, plans, toPlans, fromPlans, title, empty, slug, link };
+  return { line, lines, read, reratio, upgrade, steps, makes, minutes, duration, count, percent, amount, tidy, nameFirst, work, weigh, nth, DAYS, MEALS, plans, one, title, empty, slug, link };
 })();
 if (typeof module !== "undefined") module.exports = Format;
