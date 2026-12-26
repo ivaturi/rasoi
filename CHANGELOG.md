@@ -14,7 +14,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 
 **Known gaps**
 
-- On a phone, about three matches fit beside "done". Swipe them for the rest.
+- On a phone, two or three matches fit beside "done". Swipe them for the rest.
 
 ## 0.28.0 · Matching ingredients (2026-12-26)
 
