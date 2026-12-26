@@ -175,21 +175,23 @@ const Format = (() => {
 
   // ---- Plans ----
   // Weeks, other days, and lists of your own ("list: party"): the dishes in each, what you added to its shopping list, and what was bought for it.
-  // In the app every one of those is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
-  // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
+  // In the app every one of those is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\tpeople\t8", "plan\tprep\ton", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
+  // The slot is "monday dinner", or empty for an occasion from before plans had days. The day is when the dish was cooked.
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner", "snacks"];
   const inOrder = slot => { const [day, meal] = slot.split(" "), n = DAYS.indexOf(day); return (n < 0 ? day : n) + " " + MEALS.indexOf(meal); };
-  // [{ name, dishes: [{ slot, id, name, times, done }], own, bought }], where times is how many times the recipe, done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
+  // [{ name, people, prep, dishes: [{ slot, id, name, times, set, done }], own, bought }], where people is 0 unless it is an occasion, prep says that its dishes are also made on the days before, times is how many times the recipe, set says that you chose that yourself, done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
   function plans(items) {
     const all = new Map(), rows = Object.entries(items).map(([key, name]) => ({ key: key.split("\t"), name }));
     for (const { key: [plan, what, slot, id], name } of rows) {
-      if (!all.has(plan)) all.set(plan, { name: plan, dishes: [], own: [], bought: {} });
-      if (what === "dish") all.get(plan).dishes.push({ slot, id, name, times: 1, done: [] });
+      if (!all.has(plan)) all.set(plan, { name: plan, people: 0, prep: false, dishes: [], own: [], bought: {} });
+      if (what === "dish") all.get(plan).dishes.push({ slot, id, name, times: 1, set: false, done: [] });
       if (what === "item") all.get(plan).own.push(slot);
     }
     for (const { key: [plan, what, a, b, day] } of rows) {
       const dish = what === "times" && all.get(plan).dishes.find(d => d.slot === a && d.id === b);
-      if (dish) dish.times = Number(day);
+      if (dish) { dish.times = Number(day); dish.set = true; }
+      if (what === "prep") all.get(plan).prep = true;
+      if (what === "people") all.get(plan).people = Math.max(all.get(plan).people, Number(a));   // changed on two devices at once: enough for either
       if (what === "done") all.get(plan).dishes.find(d => d.slot === a && d.id === b)?.done.push(day);
       if (what === "bought") (all.get(plan).bought[a] ||= []).push(b);
     }

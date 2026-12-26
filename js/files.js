@@ -3,7 +3,7 @@
 // A recipe's id is the name of its file, which never changes, also when the recipe gets another name.
 // The app holds ingredients as the lines that were typed, and a file has them in parts: name, amount, unit, note.
 const Files = (() => {
-  const VERSION = 1;   // of the files. Raise it when something that is there changes meaning, not when something is added.
+  const VERSION = 2;   // of the files. Raise it when something that is there changes meaning, or when an older app would drop something new.
   const ABOUT = "format.json";
 
   // A file that can't be read stops the sync, so that it can't look as if something was deleted.
@@ -99,8 +99,8 @@ const Files = (() => {
   }
 
   // ---- Plans ----
-  const writePlans = items => file({ plans: Format.plans(items).map(({ name, dishes, own, bought }) => ({ name, ...full({
-    dishes: dishes.map(d => { const [day = "", meal = ""] = d.slot.split(" "); return full({ day, meal, recipe: d.id, name: Format.one(d.name), times: d.times === 1 ? "" : d.times, made: d.done }); }),
+  const writePlans = items => file({ plans: Format.plans(items).map(({ name, people, prep, dishes, own, bought }) => ({ name, ...full({ people, prep: prep || "",
+    dishes: dishes.map(d => { const [day = "", meal = ""] = d.slot.split(" "); return full({ day, meal, recipe: d.id, name: Format.one(d.name), times: d.times === 1 && !(people && d.set) ? "" : d.times, made: d.done }); }),
     toBuy: own.map(parts), bought: Object.entries(bought).map(([name, amounts]) => ({ name, ...full({ amounts: amounts.filter(Boolean) }) }))
   }) })) });
   function readPlans(text) {
@@ -108,11 +108,13 @@ const Files = (() => {
     for (const p of list(PLANS, open(PLANS, text).plans, named)) {
       const plan = Format.title(p.name);
       items[plan] = plan;
+      if (Number(p.people) >= 1) items[`${plan}\tpeople\t${Math.round(p.people)}`] = plan;
+      if (p.prep === true) items[`${plan}\tprep\ton`] = plan;
       for (const d of list(PLANS, p.dishes, named)) {
         const slot = [d.day, d.meal].filter(Boolean).join(" ").toLowerCase(), key = `${slot}\t${idOf(d)}`, name = Format.one(d.name), times = Number(d.times) || 1;
         if (slot && !(Format.MEALS.includes(slot.split(" ")[1]) && (Format.DAYS.includes(slot.split(" ")[0]) || isDay(slot.split(" ")[0])))) throw broken(PLANS);
         items[`${plan}\tdish\t${key}`] = name;
-        if (times !== 1) items[`${plan}\ttimes\t${key}\t${times}`] = name;
+        if (times !== 1 || p.people && d.times) items[`${plan}\ttimes\t${key}\t${times}`] = name;
         for (const day of days(d.made)) items[`${plan}\tdone\t${key}\t${day}`] = name;
       }
       for (const text of list(PLANS, p.toBuy, listed).map(typed).filter(Boolean)) items[`${plan}\titem\t${text}`] = Format.line(text).name;
@@ -122,13 +124,14 @@ const Files = (() => {
   }
 
   const about = file({ version: VERSION, app: "https://ivaturi.github.io/rasoi/", description: "https://github.com/ivaturi/rasoi/blob/main/docs/format.md" });
-  // Files from a newer Rasoi than this one: stop, rather than save over what this one can't read.
+  // Files from a newer Rasoi than this one: stop, rather than save over what this one can't read. Says whether they are from an older one, which then has to stop.
   function check(text) {
     const version = Number(open(ABOUT, text).version);
     if (!version) throw broken(ABOUT);
     if (version > VERSION) throw Object.assign(new Error("newer files"), { status: 500, newer: true });
+    return version < VERSION;
   }
 
-  return { ABOUT, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans };
+  return { ABOUT, VERSION, about, check, writeRecipe, readRecipe, writeCooked, readCooked, writeBooks, readBooks, writePlans, readPlans };
 })();
 if (typeof module !== "undefined") module.exports = Files;

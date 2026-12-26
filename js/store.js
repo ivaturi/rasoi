@@ -9,7 +9,7 @@
 //     sha the version on GitHub it matches, was the one before that, pushedAt, and sent: what is on its way, until GitHub answers.
 //   books: the cookbooks, kept the same way. items is what Files.readBooks gives.
 //   plans: the meal planner with its shopping lists, the same way again. items is what Files.readPlans gives.
-//   format: the version of format.json on GitHub that was checked.
+//   format: what this device last checked, as the version of the files it knows and the version of format.json on GitHub.
 // Nothing is lost when two devices change the same recipe: both versions are kept, the one from here under a new name.
 // The log is one file, cooked.json, and so are the cookbooks, cookbooks.json, and the plans, plans.json: what was added or removed here is done again on top of what GitHub has.
 // Until 0.22 the files were Markdown. The first device to sync turns them into JSON, in one go (move, below). One that an older Rasoi still saves is taken in the same way.
@@ -101,10 +101,14 @@ const Store = (() => {
     if (!on) return drop("plans", [[key, dish], ...["times", "done"].flatMap(what => under("plans", `${name}\t${what}\t${slot}\t${id}`))]);
     return mark("plans", [{ key: name, name, on }, ...(id ? [{ key, name: dish, on }] : [])]);
   }
-  // How many times the recipe a dish in a plan is.
+  // An occasion: a plan that says how many people come. Also changes how many.
+  const host = (name, people) => mark("plans", [{ key: name, name, on: true }, ...under("plans", `${name}\tpeople`).filter(([k]) => k !== `${name}\tpeople\t${people}`).map(([key]) => ({ key, name, on: false })), { key: `${name}\tpeople\t${people}`, name, on: true }]);
+  // Whether the dishes of an occasion are also made on the days before. Each keeps its day when this is off.
+  const prepare = (name, on) => mark("plans", [{ key: `${name}\tprep\ton`, name, on }]);
+  // How many times the recipe a dish in a plan is. In an occasion that follows the people until you set it, and again with 0.
   function times(name, { slot, id, name: dish }, n) {
     const key = `${name}\ttimes\t${slot}\t${id}`, next = `${key}\t${n}`;
-    mark("plans", [...under("plans", key).filter(([k]) => k !== next).map(([k]) => ({ key: k, name: dish, on: false })), ...(n === 1 ? [] : [{ key: next, name: dish, on: true }])]);
+    mark("plans", [...under("plans", key).filter(([k]) => k !== next).map(([k]) => ({ key: k, name: dish, on: false })), ...(!n || n === 1 && !under("plans", `${name}\tpeople`).length ? [] : [{ key: next, name: dish, on: true }])]);
   }
   // Ticking a dish logs it as cooked that day, unless it is already logged from the recipe or the log. Says whether it was logged. Taking the tick away takes it off the log.
   function made(name, { slot, id, name: dish, done }, day, on = true) {
@@ -166,10 +170,11 @@ const Store = (() => {
 
   // Turns the Markdown files on GitHub into JSON, all in one commit: either all of it arrives or nothing changes.
   // Refused with status 422 when something else was saved meanwhile. Gives the new list of files.
-  async function move() {
+  // outdated: format.json is there, and older than this Rasoi.
+  async function move(outdated) {
     const branch = (await gh("")).default_branch, head = (await gh(`/git/ref/heads/${branch}`)).object.sha, list = async commit => (await gh(`/git/trees/${commit}?recursive=1`)).tree;
     const tree = await list(head), at = Object.fromEntries(tree.map(f => [f.path, f.sha])), files = {};
-    if (!at[Files.ABOUT]) files[Files.ABOUT] = Files.about;
+    if (!at[Files.ABOUT] || outdated) files[Files.ABOUT] = Files.about;
     for (const path of Object.keys(at).filter(isOld)) {
       const text = await blob(at[path]), [, id] = path.match(OLD) || [];
       files[path] = null;
@@ -190,7 +195,7 @@ const Store = (() => {
     if (!Object.keys(files).length) return tree;
     const post = (path, body, method = "POST") => gh(path, { method, body }), base = (await gh(`/git/commits/${head}`)).tree.sha;
     const next = await post("/git/trees", { base_tree: base, tree: Object.entries(files).map(([path, text]) => ({ path, mode: "100644", type: "blob", ...(text === null ? { sha: null } : { content: text }) })) });
-    const { sha } = await post("/git/commits", { message: Object.keys(files).some(isOld) ? "save as JSON instead of Markdown" : "add the version of the format", tree: next.sha, parents: [head] });
+    const { sha } = await post("/git/commits", { message: Object.keys(files).some(isOld) ? "save as JSON instead of Markdown" : "set the version of the format", tree: next.sha, parents: [head] });
     await post(`/git/refs/heads/${branch}`, { sha, force: false }, "PATCH");
     return list(sha);
   }
@@ -286,9 +291,11 @@ const Store = (() => {
   async function run(again = true) {
     let { tree } = await gh("/git/trees/HEAD?recursive=1");
     const remote = {}, shots = {}, about = tree.find(f => f.path === Files.ABOUT)?.sha;
-    if (about && about !== load().format) { Files.check(await blob(about)); change(d => { d.format = about; }); }
+    const checked = `${Files.VERSION} ${about}`;
+    let outdated = false;
+    if (about && checked !== load().format) { outdated = Files.check(await blob(about)); if (!outdated) change(d => { d.format = checked; }); }
     try {
-      if (!about || tree.some(f => isOld(f.path))) tree = await move();
+      if (!about || outdated || tree.some(f => isOld(f.path))) tree = await move(outdated);
       for (const { path, sha } of tree) {
         const [, id] = path.match(/^recipes\/([^/]+)\.json$/) || [], [, shot] = path.match(/^photos\/([^/]+)$/) || [];
         if (id) remote[id] = sha;
@@ -312,7 +319,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, times, made, want, unwant, buy, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, host, prepare, times, made, want, unwant, buy, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.
@@ -323,7 +330,8 @@ const Store = (() => {
       for (const key of Object.keys(d.books.items)) { const [book, id] = key.split("\t"); books[book] ||= []; if (id && d.recipes[id]) books[book].push(id); }
       return Object.entries(books).map(([name, ids]) => ({ name, ids })).sort((a, b) => a.name.localeCompare(b.name));
     },
-    plans: () => Format.plans(load().plans.items),
+    // In an occasion, a dish that you didn't set is as much as the people need.
+    plans() { const d = load(); return Format.plans(d.plans.items).map(p => p.people ? { ...p, dishes: p.dishes.map(x => x.set ? x : { ...x, times: Plan.timesFor(d.recipes[x.id], p.people) }) } : p); },
     draft: id => read(DRAFTS, {})[id] || null,
     keepDraft(id, draft) { const all = read(DRAFTS, {}); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS, JSON.stringify(all)); },
     photo: name => gh(file("photos", name), { raw: true }),

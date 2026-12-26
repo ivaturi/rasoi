@@ -1,6 +1,6 @@
 # The files
 
-Rasoi saves to the private repository `rasoi-recipes`. This is version 1 of the format. The files are JSON, with the names the app itself uses.
+Rasoi saves to the private repository `rasoi-recipes`. This is version 2 of the format. The files are JSON, with the names the app itself uses.
 
 ```
 format.json          the version of the format, and a link to this page
@@ -130,9 +130,10 @@ A cookbook goes by its name, and has the ids of its recipes.
 - `made` has the days a dish was made, and `times` is how many times its recipe, such as `2` or `0.5`.
 - `toBuy` is what you added to the shopping list yourself, written like the ingredients of a recipe. `bought` has the amount too, so that a dish added later can ask for more.
 - A week goes by its Monday, and has breakfast, lunch, dinner and snacks from Monday to Saturday. Any other plan goes by its day, `2026-12-31`, or its first and last, `2027-02-01 to 2027-02-04`, and its dishes by their date. The name you give a plan comes after a colon: `2026-12-31: new year's eve`.
+- An occasion is a plan for one day with `people`, how many come. Its dishes go by the day they are made, on the day itself or up to two days before, always as `dinner`. `prep` is `true` when those days show. A dish without `times` is as much as the people need, so there `"times": 1` is written too.
 - What isn't a recipe, such as apples for a snack, has `item:` before its id. It goes on the shopping list under its name, one for each time, or with the amount in its name, such as `yogurt 200 ml`.
 - A list without dishes has a name such as `list: party`.
-- Any other name, such as `diwali`, is an occasion from before 0.19: the app keeps its dishes and asks for its days.
+- Any other name, such as `diwali`, is an occasion from before 0.19, when plans had no days: the app keeps its dishes and asks for its days.
 
 ## Markdown, until 0.22
 

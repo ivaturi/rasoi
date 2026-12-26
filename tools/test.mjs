@@ -71,7 +71,7 @@ const byHand = Files.readRecipe('{ "name": "Dal", "ingredients": ["2 dl lentils"
 assert.deepEqual([byHand.ingredients, byHand.steps, byHand.more], ["200 ml lentils\n1000 ml stock", "", { rating: 5, tried: false }]);
 assert.deepEqual(Files.readRecipe(Files.writeRecipe(byHand), "dal"), byHand);
 for (const bad of ["{ \"name\": \"dal\" ", "[]", '{ "ingredients": "2 eggs" }', '{ "steps": [1] }']) assert.throws(() => Files.readRecipe(bad, "dal"), { broken: "recipes/dal.json" });
-assert.throws(() => Files.check('{ "version": 2 }'), { newer: true }); Files.check(Files.about);
+assert.throws(() => Files.check('{ "version": 99 }'), { newer: true }); assert.equal(Files.check(Files.about), false); assert.equal(Files.check('{ "version": 1 }'), true);
 // From before 0.23
 assert.deepEqual(Markdown.recipe("---\nkind: baking\nratio: percent\nflour_used: 250 g\nmakes: 1 loaf\nmeal: breakfast, fika\ntime: 90 min\nfrom: https://youtu.be/a?b=1\nflour: rye\nphotos: a.jpg, b.jpg\nupdated: 2026-12-24T07:00:00.000Z\n---\n\n# everyday loaf\n\n## ingredients\n\n- 100% rye\n- 70% water, warm\n- 2 pcs eggs\n\n## steps\n\n1. mix\n2. bake at 220°C\n"), loaf);
 assert.equal(Format.title("  Mormors   Kanelbullar "), "mormors kanelbullar");
@@ -311,6 +311,20 @@ phone.plan(wk, "monday snacks", apples.id, "apples"); await both(); const eaten 
 assert.equal(pad.made(wk, eaten, "2026-12-28"), false); await both(); assert.deepEqual([phone.plans()[0].dishes[0].done, phone.cooked().length], [["2026-12-28"], logs], "ticked, and not in the cooking log");
 phone.made(wk, phone.plans()[0].dishes[0], "", false); assert.deepEqual([phone.plans()[0].dishes[0].done.length, phone.cooked().length], [0, logs]); phone.removeNamed("plans", wk); await both();
 
+// An occasion: how many people, with or without prep, and how much of each dish
+const eve = "2027-03-05: anniversary", sup = { slot: "2027-03-04 dinner", id: "eve-dal", name: "dal" }, eveOn = s => s.plans().find(p => p.name === eve), much = s => eveOn(s).dishes.map(d => d.slot.slice(8, 10) + " " + d.times).join();
+phone.save("eve-dal", { name: "eve dal", kind: "cooking", ratio: "percent", flourUsed: 0, makes: "4 servings", ingredients: "300 g lentils", steps: "", meals: [], time: "", from: "", flours: [], photos: [] });
+phone.host(eve, 4); phone.plan(eve, sup.slot, sup.id, sup.name); await both(); assert.deepEqual([eveOn(pad).people, eveOn(pad).prep, much(pad)], [4, false, "04 1"]);
+phone.host(eve, 9); phone.prepare(eve, true); await both(); assert.deepEqual([eveOn(pad).people, eveOn(pad).prep, much(pad)], [9, true, "04 2.5"], "follows the people");
+pad.times(eve, sup, 1); await both(); assert.deepEqual([much(phone), eveOn(phone).dishes[0].set], ["04 1", true], "once, because you said so");
+pad.times(eve, sup, 0); pad.prepare(eve, false); await both(); assert.deepEqual([much(phone), eveOn(phone).prep], ["04 2.5", false]);
+phone.host(eve, 5); pad.host(eve, 6); await both(); await both(); assert.equal(eveOn(phone).people, eveOn(pad).people, "changed on both");
+const later5 = "2027-03-10: anniversary"; phone.replan(eve, later5, Plan.moved(eve, later5, true)); assert.equal(phone.plans().find(p => p.name === later5).dishes[0].slot, "2027-03-09 dinner", "as long before it as it was"); assert.ok(phone.plans().find(p => p.name === later5).people);
+phone.removeNamed("plans", later5); await both(); assert.ok(![phone, pad].some(s => s.plans().some(p => /anniversary/.test(p.name))));
+assert.deepEqual([["4 servings", 9], ["serves 4", 2], ["8", 8], ["24 cookies", 8], ["", 8]].map(([makes, n]) => Plan.timesFor({ makes }, n)), [2.5, .5, 1, 1, 1]);
+files["format.json"] = Buffer.from('{ "version": 1 }'); await phone.sync(); assert.equal(JSON.parse(files["format.json"]).version, Files.VERSION, "files from an older Rasoi are marked as newer"); await pad.sync(); await phone.sync(); calls = []; await phone.sync(); assert.equal(calls.length, 1);
+phone.remove(phone.all().find(r => r.name === "eve dal").id); await both();
+
 // ---- The move from Markdown, and files that can't be read ----
 const old = { "README.md": "# Rasoi recipes\n", "photos/a.jpg": "picture", "recipes/dal.md": "---\nkind: cooking\nmakes: 4 servings\ntime: 30 min\n---\n\n# dal\n\n## ingredients\n\n- 200 g lentils\n\n## steps\n\n1. Boil\n", "recipes/rice.md": "# rice\n\n## ingredients\n\n- 300 g rice\n", "recipes/soup.md": "# soup\n",
   "cooked.md": "# cooked\n\n- 2026-12-24 [dal](recipes/dal.md)\n", "cookbooks.md": "# cookbooks\n\n## weeknights\n\n- [dal](recipes/dal.md)\n", "plans.md": `# plans\n\n## ${wk}\n\n- [ ] monday lunch: 2 × [dal](recipes/dal.md)\n` };
@@ -341,7 +355,7 @@ await one.sync(); assert.deepEqual([one.all().map(r => r.name).join(), one.cooke
 // A file that can't be read stops the sync, and loses nothing
 const fine = files["recipes/dal.json"]; files["recipes/dal.json"] = Buffer.from('{ "name": "dal", '); await assert.rejects(two.sync(), { broken: "recipes/dal.json" }); assert.ok(two.get("dal") && two.trouble());
 files["recipes/dal.json"] = fine; await two.sync(); assert.ok(!two.trouble());
-const about = files["format.json"]; files["format.json"] = Buffer.from('{ "version": 2 }'); calls = []; await assert.rejects(two.sync(), { newer: true }); assert.ok(calls.every(c => c.startsWith("GET")), "a newer Rasoi's files are left alone"); files["format.json"] = about; await two.sync();
+const about = files["format.json"]; files["format.json"] = Buffer.from('{ "version": 99 }'); calls = []; await assert.rejects(two.sync(), { newer: true }); assert.ok(calls.every(c => c.startsWith("GET")), "a newer Rasoi's files are left alone"); files["format.json"] = about; await two.sync();
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

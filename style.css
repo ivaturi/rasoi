@@ -111,8 +111,8 @@ p.under { margin-bottom: .8rem; }
 #newbook input:focus-visible { outline: 0; }
 /* The name of a cookbook, an occasion or a list, while you change it: the same words in the same place, with a line to type on. The rest fades. */
 #managing { margin: 0; }
-#managing input { margin: .2rem 0 0; padding: 0 0 .1rem; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; font: 600 var(--size-title)/1.2 var(--title); letter-spacing: -.03em; }
-#managing input:focus-visible { outline: 0; }
+:is(#managing, #starting) input { margin: .2rem 0 0; padding: 0 0 .1rem; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; font: 600 var(--size-title)/1.2 var(--title); letter-spacing: -.03em; }
+:is(#managing, #starting) input:focus-visible { outline: 0; }
 #managing .message { margin: .4rem 0 0; }
 #unbook { min-height: 44px; margin-bottom: .4rem; color: var(--soft); }
 #manage { font-size: var(--size-note); color: var(--soft); }
@@ -164,6 +164,25 @@ p.under { margin-bottom: .8rem; }
 .buy { margin-top: 1rem; text-align: right; color: var(--soft); }
 .buy a { display: inline-block; padding: .6rem 0; }
 .buy b { font-weight: 500; color: var(--ink); }
+
+/* An occasion: how many people, and which of its two kinds it is. */
+.guests, .kinds { display: flex; align-items: center; color: var(--soft); }
+.guests { margin-top: -.5rem; }
+.guests .size { margin-left: 1.2rem; }
+.guests .size span { min-width: 5.4rem; text-align: center; }
+.guests :disabled { opacity: .35; }
+.kinds { gap: 1.4rem; margin-bottom: .6rem; font-size: var(--size-note); }
+.kinds button { min-height: 44px; }
+.kinds [aria-pressed=true] { font-weight: 600; color: var(--ink); }
+.few { --w: 44px; }
+.few .col b span { display: inline; }
+.simple { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 44px; }
+.simple .dot { width: 44px; margin-right: -12px; }
+.much { padding-left: .6rem; font-size: var(--size-note); color: var(--soft); text-align: right; }
+a.plus { display: block; }
+#starting #rename { margin-bottom: .8rem; }
+#starting #planit { display: block; margin: 1rem 0 0 auto; font-weight: 600; }
+#starting :disabled#planit { font-weight: 400; color: var(--soft); }
 
 /* The meal planner: a line for each day with its dishes. The day that is open has its three meals under it. */
 .week { margin-top: .6rem; }

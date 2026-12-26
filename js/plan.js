@@ -20,10 +20,15 @@ const Plan = (() => {
     if (r) for (let date = r.from; date <= r.to; date = plus(date, 1)) all.push({ date, day: r.week ? Format.DAYS[all.length] : date });
     return all;
   }
-  const dayOf = (plan, slot) => days(plan).find(d => d.day === slot.split(" ")[0])?.date || range(plan).from;
+  // An occasion is a plan for one day that says how many people come. Its board also has the two days before, to cook ahead.
+  const cookingDays = plan => { const { from } = range(plan); return [-2, -1, 0].map(n => plus(from, n)).map(date => ({ date, day: date })); };
+  const dayOf = (plan, slot) => { const [day] = slot.split(" "); return days(plan).find(d => d.day === day)?.date || (/^\d{4}-/.test(day) ? day : range(plan).from); };
   // Where a meal goes when its plan gets other days: it keeps its date if it can, and otherwise its place in the plan, or the last day.
-  function moved(old, next) {
-    const was = range(old), now = range(next), to = days(next), apart = !was || was.to < now.from || was.from > now.to;
+  // The dishes of an occasion stay as many days before it as they were.
+  function moved(old, next, occasion) {
+    const was = range(old), now = range(next), to = days(next);
+    if (occasion) { const far = Math.round((at(now.from) - at(was.from)) / 864e5); return slot => { const [day, meal] = slot.split(" "); return `${plus(day, far)} ${meal}`; }; }
+    const apart = !was || was.to < now.from || was.from > now.to;
     return slot => {
       const date = was ? dayOf(old, slot) : now.from, far = Math.round((at(date) - at(was ? was.from : date)) / 864e5);
       const { day } = (apart ? to[far] : to.find(d => d.date === date)) || (!apart && date < now.from ? to[0] : to.at(-1));
@@ -34,6 +39,12 @@ const Plan = (() => {
   // ---- What isn't a recipe ----
   // A plain item on a day, such as apples, is kept like a dish with an id that no recipe can have: "item:apples". Its name can have an amount, "yogurt 200 ml".
   const item = name => ({ id: "item:" + Format.slug(name), name }), isItem = id => id.startsWith("item:");
+
+  // ---- How much for how many ----
+  // Whether a recipe says how many people it feeds, "4 servings". "24 cookies" doesn't.
+  const feeds = recipe => { const { n, what } = Format.makes(recipe?.makes); return /^(servings?|portions?|people|persons?|portion(er)?|personer)\b/i.test(what) ? n : 0; };
+  // How many times the recipe that is for this many people, up to the next half. Once, when it doesn't say.
+  const timesFor = (recipe, people) => { const n = feeds(recipe); return n ? Math.max(.5, Math.ceil(people / n * 2 - .01) / 2) : 1; };
 
   // ---- Shopping ----
   const WHOLE = ["", "clove", "tin", "bunch", "slice"];   // half an onion is still one to buy
@@ -72,6 +83,6 @@ const Plan = (() => {
   };
   // Whether one of the amounts bought is enough. A dish added later can need more than was bought.
   const enough = (bought, need) => (bought || []).some(b => { const got = read(b); return Object.entries(read(need)).every(([unit, q]) => got[unit] >= q - .01); });
-  return { week, item, isItem, range, heading, days, dayOf, moved, plus, shopping, enough };
+  return { week, item, isItem, feeds, timesFor, range, heading, days, cookingDays, dayOf, moved, plus, shopping, enough };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

@@ -2,6 +2,23 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.25.0 · Occasions (2026-12-26)
+
+**What's new for you**
+
+- Plan an occasion, from the meal planner: its name, its day and how many people come.
+- How much of each dish follows the number of people, and so does the shopping list. You can still set a dish yourself.
+- A toggle for each occasion. "Just the day" is only its dishes, to check off on the day. "With prep" is a board with the two days before, to say when each dish is made.
+
+**What we're testing**
+
+- If the days before are on the plan, is there less to cook on the day itself?
+
+**Known gaps**
+
+- Only recipes that say how many they serve follow the people. The others, such as 24 cookies, stay at 1× until you change them.
+- Close and reopen Rasoi on every device. One that is still on the old version stops syncing until you do. Nothing is lost.
+
 ## 0.24.0 · The week as a board (2026-12-26)
 
 **What's new for you**
