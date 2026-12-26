@@ -362,7 +362,7 @@ button.row { width: 100%; text-align: left; }
   .two-sided > :last-child > section:first-child > :is(h2, label) { margin-top: 1.4rem; }
 }
 
-/* The switcher, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, a little dimmer in the dark, and its colors are the page's as long as it shows. */
+/* The switcher, and the recipe as a handwritten index card that fills the screen. It is cream paper and dark ink in every theme, and in the dark a dark brown card and cream ink. Its colors are the page's as long as it shows. */
 .corner { max-width: none; padding-right: calc(1.1rem + env(safe-area-inset-right)); }
 /* What scrolls behind the two fades out, so that no words are cut in half. */
 .corner:has(.scale) { align-items: flex-end; padding-top: 2rem; background: linear-gradient(transparent, var(--paper) 3rem); }
@@ -382,8 +382,9 @@ button.row { width: 100%; text-align: left; }
 .switch svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .hand .switch rect { fill: color-mix(in srgb, currentColor 25%, transparent); }
 :root:root:has(.index) { --paper: #f4ead3; --ink: #26283a; --soft: #675e4e; --red: #a03c29; --hand: "Hand", var(--text); color-scheme: light; }
-:root:root[data-mode=dark]:has(.index) { --paper: #ecdfc3; --soft: #5f5646; }
+:root:root[data-mode=dark]:has(.index) { --paper: #231c15; --ink: #ecdfc3; --soft: #b0a187; --red: #e58d74; color-scheme: dark; }
 :root.turning { background: color-mix(in srgb, #3a2c1c 45%, var(--paper)); overflow-x: clip; }
+:root.turning[data-mode=dark] { background: #100c08; }
 .turning body::before { display: none; }
 #app:has(> .hand) { max-width: none; padding: 0; }
 .index { background: var(--paper); color: var(--ink); cursor: pointer; }

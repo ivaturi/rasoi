@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.29.2 · The handwritten card in the dark (2026-12-26)
+
+**What's new for you**
+
+- In dark mode the handwritten card is dark too: cream ink on a dark brown card. In light mode it stays cream paper.
+
+**What we're testing**
+
+- If the card doesn't glare in a dim kitchen, does it stay open while you cook?
+
+**Known gaps**
+
+- There is no sun on the card itself. It goes by the light or dark you chose for Rasoi.
+
 ## 0.29.1 · From the one list to its lists (2026-12-26)
 
 **What's new for you**
