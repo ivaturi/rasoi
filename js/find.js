@@ -14,7 +14,7 @@ const Find = (() => {
   // What a recipe says about itself: key → the word to show.
   function tagsOf(r) {
     const minutes = Format.minutes(r.time), source = Format.link(r.from);
-    const words = [...(r.books || []), ...Format.read(r).map(l => l.name).filter(n => !isWater(n)), ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
+    const words = [...(r.books || []), ...Format.read(r).filter(l => !isWater(l.name)).map(l => Languages.english(r, l.name)), ...TIMES.filter(t => minutes && minutes <= t).map(t => Format.duration(t) + LESS), source ? source.site : r.from.trim().toLowerCase()];
     const tags = new Map();
     for (const w of words) if (w && !tags.has(same(w))) tags.set(same(w), w);
     return tags;
@@ -25,7 +25,7 @@ const Find = (() => {
   function search(recipes, { text = "", chosen = [] }) {
     const typed = plain(text).trim().replace(/\s+/g, " "), words = typed.split(" ").filter(Boolean);
     const fits = recipes.map(r => ({ r, tags: tagsOf(r) })).filter(x => chosen.every(k => x.tags.has(k)));
-    const found = fits.filter(({ r, tags }) => { const all = plain([r.name, r.ingredients, r.from].join("\n")).replace(/\n/g, " "); return words.every(w => has(all, w) || [...tags.values()].some(t => shows(t, w))); });
+    const found = fits.filter(({ r, tags }) => { const all = plain([r.name, r.ingredients, r.from, Languages.searched(r)].join("\n")).replace(/\n/g, " "); return words.every(w => has(all, w) || [...tags.values()].some(t => shows(t, w))); });
     // Those with the words in their name come first.
     const named = ({ r }) => words.every(w => has(plain(r.name), w)) ? 0 : 1;
     found.sort((a, b) => named(a) - named(b));

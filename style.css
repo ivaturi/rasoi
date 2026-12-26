@@ -317,6 +317,7 @@ button.row { width: 100%; text-align: left; }
 .meta { font-size: var(--size-note); line-height: 1.5; color: var(--soft); }
 .meta :is(p, section) { padding: .15rem 0; overflow-wrap: anywhere; }
 .meta p > a { display: inline-block; margin: -.4rem 0; padding: .4rem 0; }
+#language { min-height: 44px; margin: -.4rem 0; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 .size { display: inline-flex; align-items: center; margin-right: .6rem; vertical-align: middle; }
 .size button { width: 44px; height: 44px; font-size: 1.3rem; }
 .size button:first-child { margin-left: -1rem; }

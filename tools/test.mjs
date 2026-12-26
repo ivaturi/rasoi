@@ -91,6 +91,7 @@ assert.equal(Format.read({ kind: "baking", ratio: "percent", ingredients: "flour
 assert.deepEqual(["45", "45 min", "1 h 30 min", "1,5 h", "1 tim 15", "1h30", "2 timmar", "20 minuter", "a while", ""].map(Format.minutes), [45, 45, 90, 90, 75, 90, 120, 20, 0, 0]);
 assert.deepEqual([45, 60, 90, 0].map(Format.duration), ["45 min", "60 min", "90 min", ""]);
 assert.equal(Markdown.recipe("---\ntime: 1 h 30 min\n---\n\n# rye\n").time, "90 min", "hours from before 0.8.2");
+globalThis.Languages = require("../js/languages.js");
 globalThis.Find = require("../js/find.js");
 const box = [
   { name: "crêpes", kind: "baking", ratio: "percent", ingredients: "100% flour\n200% milk\n100% eggs", books: ["breakfast", "dessert", "french"], time: "20 min" },
@@ -399,6 +400,18 @@ await one.sync(); assert.deepEqual([one.all().map(r => r.name).join(), one.cooke
 const fine = files["recipes/dal.json"]; files["recipes/dal.json"] = Buffer.from('{ "name": "dal", '); await assert.rejects(two.sync(), { broken: "recipes/dal.json" }); assert.ok(two.get("dal") && two.trouble());
 files["recipes/dal.json"] = fine; await two.sync(); assert.ok(!two.trouble());
 const about = files["format.json"]; files["format.json"] = Buffer.from('{ "version": 99 }'); calls = []; await assert.rejects(two.sync(), { newer: true }); assert.ok(calls.every(c => c.startsWith("GET")), "a newer Rasoi's files are left alone"); files["format.json"] = about; await two.sync();
+
+// ---- English and Swedish ----
+const swede = Files.readRecipe('{ "name": "löksoppa", "makes": "4 servings", "ingredients": [{ "name": "lök", "amount": 2, "note": "skivad" }, { "name": "vitlök", "amount": 2, "unit": "clove" }, { "name": "salt" }], "steps": ["Fräs löken."], "inEnglish": { "löksoppa": "onion soup", "lök": "onions", "skivad": "sliced", "vitlök": "garlic" } }', "soup");
+assert.deepEqual([Languages.shown(swede, null), Languages.shown(swede, "english"), Languages.shown({ ...swede, more: {} }, "english"), Languages.shown({ ...swede, more: { inSwedish: { a: "b" } } }, null)], ["swedish", "english", "", "english"]);
+const both2 = lang => Languages.lines(swede, Format.work(swede).list, lang).map(l => `${l.name} ${Languages.amount(Format.amount(l.q, l.unit), lang)} ${l.note}`.trim());
+assert.deepEqual([both2("english"), both2("swedish")], [["onions 2 sliced", "garlic 2 cloves", "salt"], ["lök 2 skivad", "vitlök 2 klyftor", "salt"]]);
+assert.deepEqual([Languages.say(swede, "Fräs löken.", "english"), Languages.say(swede, "constructor", "english"), Languages.amount("1.25 kg", "swedish")], ["Fräs löken.", "constructor", "1,25 kg"], "what isn't translated shows as typed");
+assert.ok(Files.writeRecipe({ ...swede, steps: "Koka" }).includes('"lök": "onions"'), "kept when the recipe is changed");
+const dal2 = Files.readRecipe('{ "name": "dal", "ingredients": [{ "name": "onion", "amount": 1 }] }', "dal"), pot = { soup: swede, dal: dal2 };
+assert.equal(Plan.shopping([{ id: "soup" }, { id: "dal" }], id => pot[id]).items.map(i => `${i.name} ${i.amount}`.trim()).join(), "garlic 2 cloves,onions 3,salt", "one thing to buy, under its English name");
+const finds = text => Find.search([{ ...swede, books: [] }, { ...dal2, books: [] }], { text }).found.map(r => r.name).join();
+assert.deepEqual([finds("onion soup"), finds("lök"), finds("onion")], ["löksoppa", "löksoppa", "löksoppa,dal"]);
 
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];

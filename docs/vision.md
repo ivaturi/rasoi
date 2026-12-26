@@ -63,5 +63,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 | 0.27 | Categories and usual units for ingredients *(Abhi, 2026-12-26)*: lists sorted like the shop, recipes in the order they were typed | If the list follows the shop, there is less walking back and forth. |
 | 0.28 | Matching ingredients while a shopping list is typed *(Abhi, 2026-12-26)* | If a few letters and a tap are enough, a list is put together faster. |
 | 0.29 | Matching ingredients while a recipe is typed *(Abhi, 2026-12-26)* | If names are tapped, recipes are filled in faster, and the same thing has the same name. |
+| 0.30 | A recipe in English or Swedish *(Abhi, 2026-12-26)* | If a Swedish recipe also reads in English, where it came from doesn't matter. |
 
 What comes next is agreed with Abhi, one release at a time.

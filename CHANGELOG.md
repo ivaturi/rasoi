@@ -2,6 +2,24 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.30.0 · English or Swedish (2026-12-26)
+
+**What's new for you**
+
+- A recipe can show in English or in Swedish: its name, ingredients, steps and units. Tap "show in swedish" or "show in english" under its name. Your choice goes for every recipe that has both, and for the handwritten card.
+- Shopping lists use the English name when a recipe has one, so the same thing isn't on the list twice.
+- The search finds a recipe by its name and ingredients in either language.
+
+**What we're testing**
+
+- If a recipe from a Swedish magazine is a tap away from English, does it get cooked like the others?
+
+**Known gaps**
+
+- Rasoi can't translate by itself. A new recipe has only the language it was typed in, until Claude adds the other one.
+- A line that you change shows as you typed it in both languages, until it is translated.
+- Lists of recipes, the planner and the log keep the name that was typed.
+
 ## 0.29.1 · From the one list to its lists (2026-12-26)
 
 **What's new for you**

@@ -58,7 +58,26 @@ Only `name` is always there; a detail without a value is left out.
 | `flours` | Ingredients to count as flour when their name doesn't say so, such as `rye`. |
 | `photos` | File names in `photos/`. |
 | `meals` | Types and styles from before 0.8.2. Rasoi turns each into a cookbook of that name, and takes them out. |
+| `inEnglish` or `inSwedish` | The recipe in its other language, see below. |
 | `updatedAt` | When it was last changed in the app. |
+
+## English and Swedish
+
+A recipe is typed in one language. If its file has `inEnglish`, it was typed in Swedish, and with `inSwedish` in English. Each has what was typed, with its translation:
+
+```json
+"inEnglish": {
+  "löksoppa": "onion soup",
+  "lök": "onion",
+  "skivad": "sliced",
+  "Fräs löken.": "Fry the onion."
+}
+```
+
+- The texts are the recipe's name, the names and notes of its ingredients, its steps, and the word in `makes` if it isn't servings. Names of ingredients are in lower case.
+- Amounts aren't repeated, except those written in a step. Units, "servings" and the headings Rasoi knows itself.
+- A text without a translation shows as it was typed. So a step that is changed needs a new translation.
+- Shopping lists and categories go by the English name.
 
 ## Ingredients
 

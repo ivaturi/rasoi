@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.29.1";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.30.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -159,7 +159,7 @@
   // ---- The ingredients: everything in your recipes and on your lists, under its category. ----
   function everything() {
     const all = new Map(), put = (name, recipe) => { const key = Find.same(name), i = all.get(key) || { key, name, recipes: [] }; if (recipe && !i.recipes.includes(recipe)) i.recipes.push(recipe); all.set(key, i); };
-    for (const r of Store.all()) for (const l of Format.read(r)) if (!Find.isWater(l.name)) put(l.name, r);
+    for (const r of Store.all()) for (const l of Format.read(r)) if (!Find.isWater(l.name)) put(Languages.english(r, l.name), r);
     for (const p of plansAhead()) for (const i of needs(p).items) put(i.name);
     return [...all.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -1082,8 +1082,10 @@
   // ---- A recipe: one page to read and to change it. ----
   const makes = (r, k) => { const m = Format.makes(r.makes); return `${Format.count(m.n * k)} ${m.what}`; };
   // Each ingredient's name, then with baker's math its share of the flour, then the amount.
-  const share = l => l.part !== undefined ? Format.amount(l.part, "part") : l.pct !== undefined ? Format.percent(l.pct) : "";
-  const amounts = (kind, list) => `<ul class="amounts${kind === "baking" ? " shares" : ""}">${list.map(l => `<li><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span>${kind === "baking" ? `<b>${share(l)}</b>` : ""}<b>${esc(Format.amount(l.q, l.unit))}</b></li>`).join("")}</ul>`;
+  const share = (l, language) => Languages.amount(l.part !== undefined ? Format.amount(l.part, "part") : l.pct !== undefined ? Format.percent(l.pct) : "", language);
+  const amounts = (kind, list, language) => `<ul class="amounts${kind === "baking" ? " shares" : ""}">${list.map(l => `<li><span>${esc(l.name)}${l.note ? `<small>${esc(l.note)}</small>` : ""}</span>${kind === "baking" ? `<b>${share(l, language)}</b>` : ""}<b>${esc(Languages.amount(Format.amount(l.q, l.unit), language))}</b></li>`).join("")}</ul>`;
+  const LANGUAGE = "rasoi.language";   // the one you chose for the recipes that have two
+  let spoken = localStorage.getItem(LANGUAGE);
   const scales = {}, using = {};   // how many times each recipe, or how much flour, until the app is closed
   function scaled(id, times) {
     const r = Store.get(id), w = r && Format.work(r);
@@ -1171,7 +1173,7 @@
       const field = (name, label, attributes, value) => `<input id="${name}" aria-label="${label}" autocomplete="off" autocapitalize="off" enterkeyhint="next" ${attributes} value="${esc(value)}">`;
       app.innerHTML = `<div class="dish editing"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a></header>
         <div class="sides two-sided"><div>
-          ${field("name", "name", `class="title" placeholder="name"`, d.name)}
+          ${field("name", "name", `class="title" placeholder="name"`, d.name)}${Languages.typedIn(r) ? `<p class="hint">This is the ${Languages.typedIn(r)} text. What you change shows like this in ${Languages.other(Languages.typedIn(r))} too, until it is translated.</p>` : ""}
           <h2>ingredients</h2><textarea id="ingredients" aria-label="ingredients, one per line" rows="1" autocapitalize="off" placeholder="${EXAMPLES[bake ? d.ratio : "cooking"]}">${esc(d.ingredients)}</textarea>
           <div class="tabs" id="math"><button type="button" data-bakers="${bake ? "" : "1"}" aria-pressed="${bake}">baker's math</button></div>${bake ? `<div class="tabs" role="group" aria-label="typed in">${Object.entries(RATIOS).map(([k, text]) => `<button type="button" data-ratio="${k}" aria-pressed="${d.ratio === k}">${text}</button>`).join("")}</div>` : ""}${ratios ? `<p class="hint">${HINTS[d.ratio]}</p>` : ""}
           <div id="reading">${reading(d)}</div>
@@ -1223,20 +1225,20 @@
       const bake = r.kind === "baking", k = scales[id] || 1, w = Format.work(r, { k, flour: using[id] }), counts = bake && w.perFlour > 0;
       const size = counts && w.base ? w.flour / w.base : k, source = Format.link(r.from), steps = Format.steps(r.steps), time = Format.duration(Format.minutes(r.time)), shown = (r.makes || w.list.length) && !(counts && !w.base), scaling = shown && w.list.some(l => l.q);
       const from = source ? `<a href="${esc(source.url)}" target="_blank" rel="noopener">${source.video ? "watch on youtube" : "open " + esc(source.site)} ›</a>` : r.from ? `from ${esc(r.from)}` : "";
-      const part = html => html ? `<section>${html}</section>` : "", title = `<h1 class="title">${esc(r.name)}</h1>`;
-      const list = part(w.list.length && `<h2>ingredients</h2><div id="amounts">${amounts(r.kind, w.list)}</div>`), method = part(steps.length && `<h2>steps</h2><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`);
+      const part = html => html ? `<section>${html}</section>` : "", name = esc(worded(r.name)), title = `<h1 class="title">${name}</h1>`, heading = word => `<h2>${Languages.ours(word, language())}</h2>`;
+      const list = part(w.list.length && `${heading("ingredients")}<div id="amounts">${listed(w)}</div>`), method = part(steps.length && `${heading("steps")}<ol>${steps.map(s => `<li>${esc(worded(s))}</li>`).join("")}</ol>`);
       if (hand) {
-        app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makes(r, size))}</p>` : ""}${list}`, method && `<p class="title">${esc(r.name)}</p>${method}`]);
+        app.innerHTML = indexCard([`${title}${shown ? `<p class="meta">${esc(makesNow(size))}</p>` : ""}${list}`, method && `<p class="title">${name}</p>${method}`]);
         return;
       }
       // What it makes is at the bottom, where it can be changed while you cook. It is only told here when there is nothing to scale.
-      const told = [shown && !scaling && esc(makes(r, 1)), time].filter(Boolean).join(", "), facts = told && `<p>${told}</p>`;
+      const told = [shown && !scaling && esc(makesNow(1)), time].filter(Boolean).join(", "), facts = told && `<p>${told}</p>`;
       const grams = `<label>flour, g<input id="flour" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label><label>everything, g<input id="dough" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>`;
       const flour = counts && !w.base ? `<div class="two">${grams}</div><p class="hint">Type how much flour you're using to see the amounts.</p>` : "";
-      const scale = scaling ? `<div class="scale" role="group" aria-label="how much to make">${counts ? `<div class="two" id="grams" hidden>${grams}</div>` : ""}<button type="button" data-more="" aria-label="make less">−</button><label><span><input id="many" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="how many ${esc(Format.makes(r.makes).what)}"><span>${esc(Format.makes(r.makes).what)}</span></span><small id="usual" role="status"></small></label><button type="button" data-more="1" aria-label="make more">+</button></div>` : "";
+      const scale = scaling ? `<div class="scale" role="group" aria-label="how much to make">${counts ? `<div class="two" id="grams" hidden>${grams}</div>` : ""}<button type="button" data-more="" aria-label="make less">−</button><label><span><input id="many" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="how many ${esc(whatOf())}"><span>${esc(whatOf())}</span></span><small id="usual" role="status"></small></label><button type="button" data-more="1" aria-label="make more">+</button></div>` : "";
       app.innerHTML = `<div class="dish"><header class="top"><a href="${cameFrom}">‹ ${esc(listName())}</a><button type="button" id="edit">edit</button></header>
         <div class="sides${steps.length ? " two-sided" : ""}"><div>${part(title)}
-          <div class="meta">${facts}${part(esc(r.books.join(", ")))}${past(id) ? `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}${part(from)}</div>${flour}${list}</div><div>${method}${made()}</div></div>
+          <div class="meta">${facts}${part(esc(r.books.join(", ")))}${past(id) ? `<p><a href="${to("log", id)}">${past(id)} ›</a></p>` : ""}${part(from)}${language() ? `<p><button type="button" id="language">show in ${Languages.other(language())}</button></p>` : ""}</div>${flour}${list}</div><div>${method}${made()}</div></div>
         ${r.photos.length ? `<section><h2>${r.photos.length > 1 ? "photos" : "photo"}</h2>${shots(r.photos)}</section>` : ""}<p class="message" id="message" role="alert"></p>${switcher(false, scale)}</div>`;
       fillShots();
       if ($("#flour")) sizes(w);
@@ -1270,7 +1272,7 @@
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back, each under the name.
     // It fills the screen, and all there is to tap is the switcher, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the switcher. The amounts are for the servings chosen in plain type.
-    const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}>${side}${length > 1 ? `<button type="button" class="turn">${n ? "ingredients" : "steps"} ↻</button>` : ""}</div>`).join("")}</div>${switcher(true)}</div>`;
+    const indexCard = sides => `<div class="dish hand"><div class="index">${sides.filter(Boolean).map((side, n, { length }) => `<div${back === !!n ? "" : " hidden"}>${side}${length > 1 ? `<button type="button" class="turn">${Languages.ours(n ? "ingredients" : "steps", language())} ↻</button>` : ""}</div>`).join("")}</div>${switcher(true)}</div>`;
     async function turn() {
       const card = $(".index"), sides = [...card.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (sides.every(s => s.offsetWidth) || card.getAnimations().length) return;   // all of it shows, on a bigger screen or without steps
@@ -1290,6 +1292,11 @@
       card.querySelector(":scope > :not([hidden]) > .turn").focus({ preventScroll: true });
     }
     const again = () => { const y = scrollY; draw(); scrollTo(0, y); };
+    // The language it shows in, and its texts and amounts in that language. "" when it has only the one it was typed in.
+    const language = () => Languages.shown(r, spoken), worded = text => Languages.say(r, text, language());
+    const listed = w => amounts(r.kind, Languages.lines(r, w.list, language()), language());
+    const whatOf = () => { const { what } = Format.makes(r.makes), ours = Languages.ours(what, language()); return ours === what ? worded(what) : ours; };
+    const makesNow = k => Languages.amount(Format.count(Format.makes(r.makes).n * k), language()) + " " + whatOf();
 
     // ---- Reading: how much to make ----
     function sizes(w, typing) { for (const key of ["flour", "dough"]) { const f = $("#" + key); if (f && f !== typing) f.value = w[key] ? Math.round(w[key]) : ""; } }
@@ -1307,7 +1314,7 @@
     function resize(typing) {
       const w = working();
       tell(factor(w), typing);
-      $("#amounts").innerHTML = amounts(r.kind, w.list);
+      $("#amounts").innerHTML = listed(w);
       sizes(w, typing);
     }
 
@@ -1378,6 +1385,12 @@
       const { bakers, ratio, more } = b.dataset;
       if (b.classList.contains("switch")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".switch").focus({ preventScroll: true }); }
       if ("made" in b.dataset) return madeIt(b.dataset.made);
+      if (b.id === "language") {
+        spoken = Languages.other(language());
+        try { localStorage.setItem(LANGUAGE, spoken); } catch (err) {}   // out of room: until the app is closed
+        again();
+        return $("#language").focus({ preventScroll: true });
+      }
       if (b.id === "edit") { editing = true; start(); draw(); return scrollTo(0, 0); }
       if (b.id === "done") return done();
       if (more !== undefined) {
