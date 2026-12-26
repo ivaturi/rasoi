@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.28.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.29.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -198,6 +198,17 @@
   function unitsFor(text) {
     const l = Format.line(text), units = l && l.q != null && !l.unit ? Aisles.units(l.name) : [];
     return units.length > 1 || units.length && units[0] !== "pcs" ? `<span class="units" role="group" aria-label="unit for ${esc(l.name)}">${units.map(u => `<button type="button" data-unit="${u}" aria-pressed="${u === "pcs"}">${u}</button>`).join("")}</span>` : "";
+  }
+  // The ingredients that match the name being typed, without those that are there already, by their keys. None once it is a whole name with its amount.
+  function fitting(text, have) {
+    const l = Format.line(text), typed = l && Find.same(l.name);
+    const fits = l ? Aisles.matches(l.name, everything().map(i => i.name).filter(n => !/\d/.test(n)), 12).filter(n => !have.includes(Find.same(n))).slice(0, 6) : [];
+    return l && l.q != null && fits.some(n => Find.same(n) === typed) ? "" : fits.map(n => `<button type="button" data-add="${esc(n)}">${esc(n)}</button>`).join("");
+  }
+  // The same line with this name instead of what was typed of it. After the name comes its amount, if there isn't one yet.
+  function withName(text, name) {
+    const l = Format.line(text), at = text.toLowerCase().lastIndexOf(l.name), next = at < 0 ? Format.tidy({ ...l, name }) : text.slice(0, at) + name + text.slice(at + l.name.length);
+    return next.trimEnd() + (l.q == null && !l.note ? " " : "");
   }
   // The same line with the unit after its number.
   const withUnit = (text, one) => { const { q } = Format.line(text), unit = ["g", "ml"].includes(one) ? one : Format.amount(q, one).split(" ").at(-1), [, what, note] = text.match(/^(.*?)(\s*(?:,(?!\d).*)?)$/s), back = /[\d½¼¾⅓⅔⅛]$/.test(what); return (back ? `${what} ${unit}` : what.replace(/^([\d.,\/½¼¾⅓⅔⅛ –-]*[\d½¼¾⅓⅔⅛])/, `$1 ${unit}`)) + note; };
@@ -830,10 +841,9 @@
     const thing = $("#thing"), cut = () => { const n = thing.value.search(/[^,]*$/); return /,\d*$/.test(thing.value) ? 0 : n; };
     // The units, or while the name is still being typed, the ingredients that match it. Those already on the list are left out.
     thing.oninput = () => {
-      const text = thing.value.slice(cut()), l = Format.line(text), have = needs(planOf(name)).items.filter(i => !i.got).map(i => i.key), typed = l ? Find.same(l.name) : "";
-      const fits = l ? Aisles.matches(l.name, everything().map(i => i.name), 12).filter(n => !have.includes(Find.same(n))).slice(0, 6) : [], named = l && l.q != null && fits.some(n => Find.same(n) === typed);
+      const text = thing.value.slice(cut());
       $("#unit").innerHTML = unitsFor(text);
-      $("#tags").innerHTML = named ? "" : fits.map(n => `<button type="button" data-add="${esc(n)}">${esc(n)}</button>`).join("");
+      $("#tags").innerHTML = fitting(text, needs(planOf(name)).items.filter(i => !i.got).map(i => i.key));
     };
     $("#unit").onpointerdown = $("#tags").onpointerdown = e => e.preventDefault();   // the keyboard stays
     $("#unit").onclick = e => { const b = e.target.closest("[data-unit]"); if (!b || b.dataset.unit === "pcs") return; const n = cut(); thing.value = thing.value.slice(0, n) + withUnit(thing.value.slice(n), b.dataset.unit); thing.oninput(); };
@@ -1178,10 +1188,17 @@
         </div></div>
         <div class="bar"><p class="message" id="message" role="alert"></p><div id="unit"></div><button type="button" id="done">done</button></div></div>`;
       const box = $("#ingredients"), at = () => { const from = box.value.lastIndexOf("\n", box.selectionStart - 1) + 1, end = box.value.indexOf("\n", from); return [from, end < 0 ? box.value.length : end]; };
-      const offer = () => { const on = document.activeElement === box && !(d.kind === "baking" && d.ratio !== "weight"); $("#unit").innerHTML = on ? unitsFor(box.value.slice(...at())) : ""; };
+      // Beside "done" while an ingredient is typed: its usual units, or the ones that match. With baker's math in % or parts, a number on its own is a share, so there it's only the names.
+      const offer = () => {
+        if (document.activeElement !== box) { $("#unit").innerHTML = ""; return; }
+        const [from, end] = at(), text = box.value.slice(from, end), others = Format.lines(box.value.slice(0, from) + box.value.slice(end)).map(l => Find.same(l.name));
+        const units = d.kind === "baking" && d.ratio !== "weight" ? "" : unitsFor(text), names = units ? "" : fitting(text, others);
+        $("#unit").innerHTML = units || (names && `<span class="units" role="group" aria-label="ingredients that match">${names}</span>`);
+        $("#unit").scrollLeft = 0;
+      };
       box.addEventListener("keyup", offer); box.addEventListener("input", offer); box.addEventListener("click", offer); box.addEventListener("focus", offer); box.addEventListener("blur", offer);
       $("#unit").onpointerdown = e => e.preventDefault();   // the keyboard stays
-      $("#unit").onclick = e => { const b = e.target.closest("[data-unit]"); if (!b || b.dataset.unit === "pcs") return; const [from, end] = at(); box.setRangeText(withUnit(box.value.slice(from, end), b.dataset.unit), from, end, "end"); box.dispatchEvent(new Event("input", { bubbles: true })); };
+      $("#unit").onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.unit === "pcs") return; const [from, end] = at(), text = box.value.slice(from, end); box.setRangeText("add" in b.dataset ? withName(text, b.dataset.add) : withUnit(text, b.dataset.unit), from, end, "end"); box.dispatchEvent(new Event("input", { bubbles: true })); };
       reshelve();
       pictures();
       mathToo();

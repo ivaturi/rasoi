@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.29.0 · Matching ingredients in recipes (2026-12-26)
+
+**What's new for you**
+
+- Type two letters of an ingredient in a recipe, and those that match come up beside "done", your own first. A tap fills in the name, ready for the amount, and then the units show.
+
+**What we're testing**
+
+- If names are tapped instead of typed, are recipes filled in faster, and is the same thing called the same in all of them?
+
+**Known gaps**
+
+- On a phone, about three matches fit beside "done". Swipe them for the rest.
+
 ## 0.28.0 · Matching ingredients (2026-12-26)
 
 **What's new for you**
