@@ -247,7 +247,7 @@ phone.cook("2027-01-03", "rice", "rice"); await assert.rejects(phone.sync()); gl
 assert.deepEqual([jan(phone), jan(pad)], Array(2).fill("04rice,03rice,01dal"));
 
 // ---- The meal planner ----
-const Plan = require("../js/plan.js");
+const Plan = globalThis.Plan = require("../js/plan.js");
 assert.deepEqual([["2026-12-25", 1], ["2026-12-27", 1], ["2026-12-27", 0], ["2026-12-28", 0], ["2026-12-28", 1]].map(a => Plan.range(Plan.week(...a)).from), ["2026-12-28", "2026-12-28", "2026-12-21", "2026-12-28", "2027-01-04"], "Sunday belongs to the week before");
 const wk = "week of 2026-12-28";
 assert.equal(Plan.dayOf(wk, "saturday dinner"), "2027-01-02");
@@ -301,6 +301,15 @@ phone.plan(nye, soup.slot, "soup", "soup"); phone.times(nye, soup, 2); await bot
 phone.replan(nye, "2027-01-01", Plan.moved(nye, "2027-01-01")); assert.equal(howMany(phone), "2027-01-01 lunch3"); phone.replan("2027-01-01", nye, Plan.moved("2027-01-01", nye));
 const soupBack = phone.plan(nye, soup.slot, "soup", "soup", false); assert.equal(howMany(phone), ""); soupBack(); assert.equal(howMany(phone), "2026-12-31 lunch3", "put back"); phone.times(nye, soup, 1); await both(); assert.equal(howMany(pad), "2026-12-31 lunch1");
 phone.removeNamed("plans", nye); await both(); assert.equal(pad.plans().length, 0);
+
+// Snacks, and plain items that aren't recipes
+const apples = Plan.item("apples"), snack = { [wk]: wk, [`${wk}\tdish\tmonday snacks\t${apples.id}`]: "apples", [`${wk}\ttimes\tmonday snacks\t${apples.id}\t2`]: "apples", [`${wk}\tdish\tmonday dinner\tdal`]: "dal" };
+assert.deepEqual(Files.readPlans(Files.writePlans(snack)), snack);
+assert.deepEqual(Format.plans(snack)[0].dishes.map(d => d.slot), ["monday dinner", "monday snacks"]);
+assert.deepEqual(Plan.shopping([{ ...apples, times: 2 }, apples, Plan.item("yogurt 2 dl"), Plan.item("yogurt 2 dl")], () => null, ["2 apples", "milk"]), { items: Plan.shopping([], () => null, ["5 apples", "milk", "400 ml yogurt"]).items.map(i => ({ ...i, own: { apples: ["2 apples"], milk: ["milk"], yogurt: [] }[i.name] })), unknown: [] }, "one for each day, added to what you typed yourself");
+phone.plan(wk, "monday snacks", apples.id, "apples"); await both(); const eaten = pad.plans()[0].dishes[0], logs = pad.cooked().length;
+assert.equal(pad.made(wk, eaten, "2026-12-28"), false); await both(); assert.deepEqual([phone.plans()[0].dishes[0].done, phone.cooked().length], [["2026-12-28"], logs], "ticked, and not in the cooking log");
+phone.made(wk, phone.plans()[0].dishes[0], "", false); assert.deepEqual([phone.plans()[0].dishes[0].done.length, phone.cooked().length], [0, logs]); phone.removeNamed("plans", wk); await both();
 
 // ---- The move from Markdown, and files that can't be read ----
 const old = { "README.md": "# Rasoi recipes\n", "photos/a.jpg": "picture", "recipes/dal.md": "---\nkind: cooking\nmakes: 4 servings\ntime: 30 min\n---\n\n# dal\n\n## ingredients\n\n- 200 g lentils\n\n## steps\n\n1. Boil\n", "recipes/rice.md": "# rice\n\n## ingredients\n\n- 300 g rice\n", "recipes/soup.md": "# soup\n",

@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.24.0 · The week as a board (2026-12-26)
+
+**What's new for you**
+
+- A week is one board: dishes down, days across. Tap a dot to put a dish on a day, or swipe along the row for several.
+- Snacks, under dinner.
+- Add things that aren't recipes, such as apples, to any meal. They go on the shopping list, and stay out of your recipes and the cooking log.
+- From the day itself, tap a planned dot to say it's made. One more tap takes it off.
+- Tap a day to see only that day. Tap a dish for how many, every day, its recipe, or to remove it.
+
+**What we're testing**
+
+- If a dish takes one tap for each day, is a week planned faster?
+
+**Known gaps**
+
+- Close and reopen Rasoi on every device. One that is still on the old version stops syncing once a plan has snacks, until you do. Nothing is lost.
+- A plan for more than seven days is still a list of days, and a plan for one day is still its meals.
+
 ## 0.23.0 · Recipes as JSON (2026-12-26)
 
 **What's new for you**

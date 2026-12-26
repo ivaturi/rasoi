@@ -128,6 +128,43 @@ p.under { margin-bottom: .8rem; }
 .tick[aria-checked=true] i { background: var(--ink); box-shadow: none; }
 .tick[aria-checked=true] i::after { content: ""; width: .35rem; height: .65rem; margin-top: -.15rem; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
+/* The board of a plan: dishes down, days across. A dot is smaller than what can be tapped. */
+.board { --w: clamp(28px, 8.8vw, 35px); position: relative; isolation: isolate; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), var(--w)); align-items: center; }
+.col { min-height: 44px; text-align: center; font-size: .8125rem; line-height: 1.35; color: var(--soft); }
+.col b { display: block; font: 600 1rem/1.2 var(--title); color: var(--ink); }
+.col b span { display: none; }
+.col.now b { color: var(--name); }
+.band { position: absolute; z-index: -1; inset: -4px calc(var(--w) * var(--at)) -4px auto; width: var(--w); border-radius: 12px; background: var(--card); }
+.add { display: flex; align-items: center; gap: .5rem; min-height: 38px; margin-top: .15rem; padding-right: 1.5rem; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.add span { font-size: 1.3rem; line-height: 1; letter-spacing: 0; }
+.its { min-height: 38px; padding: .2rem .4rem .2rem 0; font-size: 1.0625rem; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+.none .its { color: var(--soft); }
+.dot { display: grid; place-items: center; height: 100%; min-height: 38px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dot i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--soft) 45%, transparent); }
+.dot.on i { background: var(--ink); box-shadow: none; }
+.dot.on.now i { background: var(--name); }
+.dot.on.did i { background: color-mix(in srgb, var(--soft) 40%, transparent); }
+.dot.did i::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dot.gone:not(.on) i { opacity: .4; }
+.dim { opacity: .25; }
+.change { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; margin-bottom: .3rem; font-size: var(--size-note); color: var(--soft); }
+.change > :is(a, button) { min-height: 44px; line-height: 44px; }
+.change .size { margin: 0; }
+.change .size button:first-child { margin-left: -.9rem; }
+#adder { scroll-margin-top: .5rem; }
+.board #adder { min-height: 75vh; }   /* so that the choices fit above the keyboard */
+#adder form { margin: 0; }
+#adder #pick { min-height: 44px; padding: .4rem 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; }
+#adder #pick::-webkit-search-cancel-button { display: none; }
+#adder #pick:focus-visible { outline: 0; }
+#adder #ticks button { display: block; width: 100%; min-height: 44px; margin: 0; padding: .3rem 0; font: 500 var(--size-read)/1.3 var(--title); text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+#adder #ticks small { font-family: var(--text); }
+#adder #ticks .quiet { font: 400 1rem/1.5 var(--text); color: var(--soft); }
+.buy { margin-top: 1rem; text-align: right; color: var(--soft); }
+.buy a { display: inline-block; padding: .6rem 0; }
+.buy b { font-weight: 500; color: var(--ink); }
+
 /* The meal planner: a line for each day with its dishes. The day that is open has its three meals under it. */
 .week { margin-top: .6rem; }
 .day { display: grid; grid-template-columns: 3.4rem 1fr 44px; padding: .5rem 0; }
@@ -172,7 +209,12 @@ p.under { margin-bottom: .8rem; }
 @media (min-width: 60rem) and (orientation: landscape) {
   #app:has(> .beside) { max-width: 74rem; padding-inline: 3.5rem; }
   .beside { display: grid; grid-template-columns: 7fr 5fr; column-gap: 5rem; align-items: start; }
-  .beside :is(.goto, .bag) { display: none; }   /* it's beside it */
+  .board { --w: min(58px, 8vw); }
+  .dot { min-height: 44px; }
+  .dot i { width: 24px; height: 24px; }
+  .its { font-size: 1.25rem; }
+  .col b span { display: inline; }
+  .beside :is(.goto, .bag, .buy) { display: none; }   /* it's beside it */
   .beside .day { grid-template-columns: 5rem 1fr 44px; }
   .beside .opened { grid-template-columns: 1fr auto; }
   .choose[aria-current] { color: var(--ink); font-weight: 600; }

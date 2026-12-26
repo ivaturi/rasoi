@@ -113,7 +113,8 @@ A cookbook goes by its name, and has the ids of its recipes.
       "name": "week of 2026-12-28",
       "dishes": [
         { "day": "monday", "meal": "dinner", "recipe": "dal", "name": "dal", "made": ["2026-12-28"] },
-        { "day": "tuesday", "meal": "lunch", "recipe": "risotto", "name": "risotto", "times": 2 }
+        { "day": "tuesday", "meal": "lunch", "recipe": "risotto", "name": "risotto", "times": 2 },
+        { "day": "tuesday", "meal": "snacks", "recipe": "item:apples", "name": "apples" }
       ],
       "toBuy": [
         { "name": "coffee" }
@@ -128,7 +129,8 @@ A cookbook goes by its name, and has the ids of its recipes.
 
 - `made` has the days a dish was made, and `times` is how many times its recipe, such as `2` or `0.5`.
 - `toBuy` is what you added to the shopping list yourself, written like the ingredients of a recipe. `bought` has the amount too, so that a dish added later can ask for more.
-- A week goes by its Monday, and has breakfast, lunch and dinner from Monday to Saturday. Any other plan goes by its day, `2026-12-31`, or its first and last, `2027-02-01 to 2027-02-04`, and its dishes by their date. The name you give a plan comes after a colon: `2026-12-31: new year's eve`.
+- A week goes by its Monday, and has breakfast, lunch, dinner and snacks from Monday to Saturday. Any other plan goes by its day, `2026-12-31`, or its first and last, `2027-02-01 to 2027-02-04`, and its dishes by their date. The name you give a plan comes after a colon: `2026-12-31: new year's eve`.
+- What isn't a recipe, such as apples for a snack, has `item:` before its id. It goes on the shopping list under its name, one for each time, or with the amount in its name, such as `yogurt 200 ml`.
 - A list without dishes has a name such as `list: party`.
 - Any other name, such as `diwali`, is an occasion from before 0.19: the app keeps its dishes and asks for its days.
 

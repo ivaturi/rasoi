@@ -31,6 +31,10 @@ const Plan = (() => {
     };
   }
 
+  // ---- What isn't a recipe ----
+  // A plain item on a day, such as apples, is kept like a dish with an id that no recipe can have: "item:apples". Its name can have an amount, "yogurt 200 ml".
+  const item = name => ({ id: "item:" + Format.slug(name), name }), isItem = id => id.startsWith("item:");
+
   // ---- Shopping ----
   const WHOLE = ["", "clove", "tin", "bunch", "slice"];   // half an onion is still one to buy
   const SPOONS = { tsp: 5, tbsp: 15 };
@@ -45,6 +49,8 @@ const Plan = (() => {
       return item;
     };
     for (const dish of dishes) {
+      // A plain item is what to buy, one for each time unless its name says how much.
+      if (isItem(dish.id)) { const l = Format.line(dish.name); put({ ...l, q: (l.q ?? 1) * (dish.times || 1) }); continue; }
       const recipe = recipeOf(dish.id), list = recipe ? Format.work(recipe).list : [];
       if (!list.length) { if (!unknown.some(d => d.id === dish.id)) unknown.push(dish); continue; }
       for (const l of list) if (!Find.isWater(l.name)) put({ ...l, q: l.q && l.q * (dish.times || 1) });
@@ -66,6 +72,6 @@ const Plan = (() => {
   };
   // Whether one of the amounts bought is enough. A dish added later can need more than was bought.
   const enough = (bought, need) => (bought || []).some(b => { const got = read(b); return Object.entries(read(need)).every(([unit, q]) => got[unit] >= q - .01); });
-  return { week, range, heading, days, dayOf, moved, plus, shopping, enough };
+  return { week, item, isItem, range, heading, days, dayOf, moved, plus, shopping, enough };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

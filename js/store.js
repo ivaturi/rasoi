@@ -109,6 +109,8 @@ const Store = (() => {
   // Ticking a dish logs it as cooked that day, unless it is already logged from the recipe or the log. Says whether it was logged. Taking the tick away takes it off the log.
   function made(name, { slot, id, name: dish, done }, day, on = true) {
     const key = `${name}\tdone\t${slot}\t${id}\t`, { cooked, plans } = load();
+    // Nothing was cooked for a plain item, so it only gets its tick.
+    if (Plan.isItem(id)) { mark("plans", on ? [{ key: key + day, name: dish, on }] : done.map(d => ({ key: key + d, name: dish, on }))); return false; }
     if (!on) { mark("plans", done.map(d => ({ key: key + d, name: dish, on }))); for (const d of done) cook(d, id, dish, false); return true; }
     const times = Object.keys(cooked.items).filter(k => k.split("\t")[0] === `${day} ${id}`).length, ticks = Object.keys(plans.items).filter(k => { const [, what, , i, d] = k.split("\t"); return what === "done" && i === id && d === day; }).length;
     mark("plans", [{ key: key + day, name: dish, on }]);

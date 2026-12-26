@@ -177,7 +177,7 @@ const Format = (() => {
   // Weeks, other days, and lists of your own ("list: party"): the dishes in each, what you added to its shopping list, and what was bought for it.
   // In the app every one of those is a key, so that two devices can each add theirs: "plan", "plan\tdish\tslot\tid", "plan\ttimes\tslot\tid\t2", "plan\tdone\tslot\tid\tday", "plan\titem\t2 l milk" and "plan\tbought\tingredient\tamount".
   // The slot is "monday dinner", or empty for an occasion. The day is when the dish was cooked.
-  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner"];
+  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MEALS = ["breakfast", "lunch", "dinner", "snacks"];
   const inOrder = slot => { const [day, meal] = slot.split(" "), n = DAYS.indexOf(day); return (n < 0 ? day : n) + " " + MEALS.indexOf(meal); };
   // [{ name, dishes: [{ slot, id, name, times, done }], own, bought }], where times is how many times the recipe, done is the days it was cooked, own the lines you added and bought is { ingredient: [amounts] }.
   function plans(items) {
