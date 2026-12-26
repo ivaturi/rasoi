@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.27.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.28.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -821,26 +821,34 @@
     if (own && !p.own.length) $("#thing").focus();
   }
   function listing(at, name) {
-    at.innerHTML = `<form id="box" autocomplete="off"><input id="thing" placeholder="add milk 2 l, coffee" aria-label="add something to buy" autocapitalize="off" enterkeyhint="done"><div id="unit"></div></form>
+    at.innerHTML = `<form id="box" autocomplete="off"><input id="thing" placeholder="add milk 2 l, coffee" aria-label="add something to buy" autocapitalize="off" enterkeyhint="done"><div id="unit"></div><div id="tags" role="group" aria-label="ingredients that match"></div></form>
       <p class="count" id="left" role="status"></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul>${finishing(to("finish", name))}<div id="unknown"></div>`;
     listOf = name;
     under = null;
     stock(name);
     const again = () => { if ($("#plan")) weekly(); else if ($("#left") && listOf === name) stock(name); soon(); }, full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
     const thing = $("#thing"), cut = () => { const n = thing.value.search(/[^,]*$/); return /,\d*$/.test(thing.value) ? 0 : n; };
-    thing.oninput = () => { $("#unit").innerHTML = unitsFor(thing.value.slice(cut())); };
-    $("#unit").onpointerdown = e => e.preventDefault();
+    // The units, or while the name is still being typed, the ingredients that match it. Those already on the list are left out.
+    thing.oninput = () => {
+      const text = thing.value.slice(cut()), l = Format.line(text), have = needs(planOf(name)).items.filter(i => !i.got).map(i => i.key), typed = l ? Find.same(l.name) : "";
+      const fits = l ? Aisles.matches(l.name, everything().map(i => i.name), 12).filter(n => !have.includes(Find.same(n))).slice(0, 6) : [], named = l && l.q != null && fits.some(n => Find.same(n) === typed);
+      $("#unit").innerHTML = unitsFor(text);
+      $("#tags").innerHTML = named ? "" : fits.map(n => `<button type="button" data-add="${esc(n)}">${esc(n)}</button>`).join("");
+    };
+    $("#unit").onpointerdown = $("#tags").onpointerdown = e => e.preventDefault();   // the keyboard stays
     $("#unit").onclick = e => { const b = e.target.closest("[data-unit]"); if (!b || b.dataset.unit === "pcs") return; const n = cut(); thing.value = thing.value.slice(0, n) + withUnit(thing.value.slice(n), b.dataset.unit); thing.oninput(); };
     // Several at once with commas between them. The box keeps the cursor for the next one.
-    $("#box").onsubmit = e => {
-      e.preventDefault();
-      const field = $("#thing"), lines = field.value.split(/,(?!\d)/).map(Format.line).filter(Boolean);
-      if (!lines.length) return field.blur();
+    const put = lines => {
       try { Store.want(name, lines.map(l => ({ key: Find.same(l.name), text: Format.tidy(l) }))); } catch (err) { return full(); }
-      field.value = "";
+      thing.value = "";
+      thing.oninput();
       for (const l of lines) under.delete(Find.same(l.name));
       again();
     };
+    const typedLines = text => text.split(/,(?!\d)/).map(Format.line).filter(Boolean);
+    $("#box").onsubmit = e => { e.preventDefault(); const lines = typedLines(thing.value); if (lines.length) put(lines); else thing.blur(); };
+    // A tap puts it on the list, with the amount if there is one, and with what was typed before it.
+    $("#tags").onclick = e => { const b = e.target.closest("[data-add]"); if (b) put([...typedLines(thing.value.slice(0, cut())), { ...Format.line(thing.value.slice(cut())), name: b.dataset.add }]); };
     const takeOff = item => {
       let undo;
       try { undo = Store.unwant(name, [item]); } catch (err) { return full(); }

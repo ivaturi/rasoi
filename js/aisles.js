@@ -54,6 +54,20 @@ const Aisles = (() => {
     }
     return { hit: "", aisle: LAST };
   }
+  // ---- What you may be typing ----
+  // Words that only help to recognise something, and aren't a thing to buy.
+  const HIDE = "powder, frozen, fryst, frysta, djupfryst, yeast fresh, squash drink, svamp disk, fil flingor, brussel, brussel sprout, sirracha, clove of garlic, garlic clove, chip shop chips, seed, starch, wrap, roll, yolk, fresh herb".split(", ");
+  const all = [...new Set(Object.values(KNOWN).flatMap(list => list.split(",").map(w => w.trim())))].filter(w => !HIDE.includes(w));
+  // The ingredients with a word that begins like this: yours first, and then those that begin with it themselves, the shortest first.
+  function matches(typed, yours = [], most = 6) {
+    const text = Find.plain(typed).trim().replace(/\s+/g, " "), found = new Map();
+    if (text.length < 2) return [];
+    const put = (name, mine) => { const plain = Find.plain(name), key = split(name).join(" "); if (!found.has(key) && (" " + plain).includes(" " + text)) found.set(key, { name, rank: (plain.startsWith(text) ? 0 : 2) + (mine ? 0 : 1) }); };
+    for (const name of yours) put(name, true);
+    for (const name of all) put(name, false);
+    return [...found.values()].sort((a, b) => a.rank - b.rank || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, most).map(m => m.name);
+  }
+
   // The items under their headings, in the order of the shop: [{ aisle, items }]. chosen: where you said that something belongs, by its key, as Store.aisles gives it.
   function group(items, chosen = {}) {
     const of = i => NAMES.includes(chosen[i.key]) ? chosen[i.key] : guess(i.name);
@@ -77,6 +91,6 @@ const Aisles = (() => {
     const { hit, aisle } = find(name);
     return (aisle !== "frozen" && own.get(hit) || UNITS[aisle]).split(" ");
   }
-  return { NAMES, units, guess, group };
+  return { NAMES, units, guess, group, matches };
 })();
 if (typeof module !== "undefined") module.exports = Aisles;

@@ -2,6 +2,21 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.28.0 · Matching ingredients (2026-12-26)
+
+**What's new for you**
+
+- Type two letters on a shopping list, and the ingredients that match come up under the box, your own first. A tap puts one on the list.
+- An amount goes along: type "2 l mi" and tap milk.
+
+**What we're testing**
+
+- If a few letters and a tap are enough, is a list put together faster?
+
+**Known gaps**
+
+- The matches are only on shopping lists, not while you type a recipe.
+
 ## 0.27.0 · Categories (2026-12-26)
 
 **What's new for you**

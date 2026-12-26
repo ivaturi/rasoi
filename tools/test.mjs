@@ -357,6 +357,8 @@ assert.deepEqual(["onions", "baking powder", "garlic", "eggs", "frozen spinach",
 const bag = ["salt", "paprika", "zebra", "onions"].map(name => ({ key: Find.same(name), name })), sortedBag = chosen => Aisles.group(bag, chosen).map(g => `${g.aisle}: ${g.items.map(i => i.name)}`);
 assert.deepEqual(sortedBag(), ["fruit and vegetables: paprika,onions", "spices: salt", "everything else: zebra"], "in the order of the shop, and then as typed");
 assert.deepEqual(sortedBag({ paprika: "spices", salt: "no such category" }), ["fruit and vegetables: onions", "spices: salt,paprika", "everything else: zebra"], "yours goes first, unless it's gone");
+assert.deepEqual([Aisles.matches("mi", ["mirchi powder"]).slice(0, 3), Aisles.matches("jord", []), Aisles.matches("m"), Aisles.matches("zzz")], [["mirchi powder", "milk", "mint"], ["jordgubbar", "jordnötter", "jordnötssmör"], [], []]);
+assert.deepEqual(Aisles.matches("onio", ["red onions", "onions"]), ["onions", "onion powder", "red onions", "spring onion"], "yours first, once, and then what begins with it");
 // Your own reach the other device, also a second change and one taken back
 phone.aisle("paprika", "spices"); pad.aisle("zebra", "drinks"); await both(); assert.deepEqual([phone.aisles(), pad.aisles()], Array(2).fill({ paprika: "spices", zebra: "drinks" }));
 assert.deepEqual(JSON.parse(files["ingredients.json"]).ingredients[0], { name: "paprika", category: "spices" });
