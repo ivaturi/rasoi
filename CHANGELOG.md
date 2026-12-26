@@ -2,6 +2,20 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.29.1 · From the one list to its lists (2026-12-26)
+
+**What's new for you**
+
+- On "one list", the names of the lists in it are links. Tap one to open that list, and "one list" at the top takes you back.
+
+**What we're testing**
+
+- Is it easier to see and change what each list adds when it's one tap away?
+
+**Known gaps**
+
+- On a sideways iPad, the one list stands beside your lists on the shopping page. There you open them from their own rows, as before.
+
 ## 0.29.0 · Matching ingredients in recipes (2026-12-26)
 
 **What's new for you**

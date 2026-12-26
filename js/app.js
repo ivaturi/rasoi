@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.29.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.29.1";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -793,8 +793,8 @@
   // One list for all the lists with a tick, on a page of its own.
   function buying() {
     if (!picked().length) return location.replace("#shopping");
-    cameFrom = location.hash;
-    app.innerHTML = `${top("shopping list", "#shopping")}<h1 class="title">one list</h1><p class="count">${esc(picked().map(p => planName(p.name)).join(", "))}</p><div id="list"></div>`;
+    cameFrom = shopFrom = "#buying";
+    app.innerHTML = `${top("shopping list", "#shopping")}<h1 class="title">one list</h1><p class="count parts">${picked().map(p => `<a href="${to("shop", p.name)}">${esc(planName(p.name))}</a>`).join("")}</p><div id="list"></div>`;
     buyingList($("#list"));
   }
   // What is bought here is bought for these lists, and not for those without a tick, since they aren't in the amounts.
@@ -826,7 +826,7 @@
     const own = isList(name), p = Store.plans().find(p => p.name === name);
     if (!p || !own && !p.dishes.length && !p.own.length) return location.replace("#shopping");
     cameFrom = location.hash;
-    app.innerHTML = `${own || shopFrom === "#shopping" ? top("shopping list", "#shopping", own ? EDIT : "") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", { note: "" }) : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
+    app.innerHTML = `${shopFrom === "#buying" ? top("one list", shopFrom, own ? EDIT : "") : own || shopFrom === "#shopping" ? top("shopping list", "#shopping", own ? EDIT : "") : top(esc(planName(name)), shopFrom)}${own ? named(planName(name), "list", { note: "" }) : `<h1 class="title">shopping list</h1>`}<div id="list"></div>`;
     if (own) manage(name, { list: "plans", what: "list", screen: "shop", taken: isPlan, home: "#shopping", shown: planName(name), keyOf: typed => LIST + typed });
     listing($("#list"), name);
     if (own && !p.own.length) $("#thing").focus();

@@ -244,6 +244,9 @@ a.plus { display: block; }
 .picks li { display: flex; align-items: center; }
 .picks .tick { flex: none; width: 2.1rem; }
 .picks .row { flex: 1; }
+/* The lists that the one list is made of. Each opens. */
+.parts { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: -.4rem 0 0; }
+.parts a { padding: .65rem 0; color: var(--ink); text-decoration: underline 1px var(--line); text-underline-offset: .3em; overflow-wrap: anywhere; }
 #all { margin: .8rem 0; font-size: var(--size-read); font-weight: 600; }
 #all span:last-child { font-weight: 400; }
 /* What you added yourself can be taken off again, and the amounts stay in line. */
