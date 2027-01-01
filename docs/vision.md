@@ -63,6 +63,6 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 | 0.27 | Categories and usual units for ingredients *(Abhi, 2026-12-26)*: lists sorted like the shop, recipes in the order they were typed | If the list follows the shop, there is less walking back and forth. |
 | 0.28 | Matching ingredients while a shopping list is typed *(Abhi, 2026-12-26)* | If a few letters and a tap are enough, a list is put together faster. |
 | 0.29 | Matching ingredients while a recipe is typed *(Abhi, 2026-12-26)* | If names are tapped, recipes are filled in faster, and the same thing has the same name. |
-| 0.31 | From a recipe's page to a meal plan *(Abhi, 2027-01-01)* | If a recipe can be planned while you look at it, the week fills up as you browse. |
+| 0.32 | From a recipe's page to a meal plan *(Abhi, 2027-01-01)* | If a recipe can be planned while you look at it, the week fills up as you browse. |
 
 What comes next is agreed with Abhi, one release at a time.
