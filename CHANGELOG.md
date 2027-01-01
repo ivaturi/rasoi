@@ -2,6 +2,22 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.31.0 · Smaller and calmer (2027-01-01)
+
+**What's new for you**
+
+- Recipes, cookbooks, plans and shopping lists take one line each, with the small note at the right, in the sizes of the cooking log.
+- On the recipes page, the lists that keep themselves are quieter than your cookbooks.
+- The week has smaller names and dots, and more room between breakfast, lunch, dinner and snacks than inside them.
+
+**What we're testing**
+
+- Is it easier to find a recipe, and to see what's planned, when less of the page is large?
+
+**Known gaps**
+
+- On a narrow phone, a long name or note takes two lines or more.
+
 ## 0.30.0 · The cooking log on a line (2027-01-01)
 
 **What's new for you**
