@@ -1047,8 +1047,8 @@
     };
     logged();
   }
-  // Below the box: one line through time, like the events in Varv, with the latest day at the top. While you type, first the recipes that fit, to log one, and then only the days you cooked one of them.
-  const FEW = 4;   // how many recipes that fit show at first
+  // Below the box: one line through time, like the events in Varv, with the latest day at the top. While you type, first the recipes that fit, a line each to log one, and then only the days you cooked one of them.
+  const FEW = 3;   // how many recipes that fit show at first
   const MONTH = 12;   // show whole months until there are this many dishes
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
@@ -1057,11 +1057,11 @@
     if (name) {
       const fits = cooking.only ? all.filter(r => r.id === cooking.only) : Find.search(all, { text: name }).found, on = cookedOn();
       const line = r => {
-        const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged ${done > 1 ? `${done} times ` : ""}for ${dayName(on)}` : past(r.id, log) || about(r) || (Format.empty(r) ? "to fill in" : makes(r, 1));
-        return `<li class="cooked"><button type="button" class="row" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${esc(text)}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
+        const done = log.filter(c => c.day === on && c.id === r.id).length, text = done ? `logged${done > 1 ? ` ${done} times` : ""}` : "log it";
+        return `<li><button type="button" data-cook="${esc(r.id)}"><b>${esc(r.name)}</b><small>${text}</small></button>${done ? `<button type="button" data-drop="${esc(`${on} ${r.id}`)}" aria-label="take ${esc(r.name)} off ${dayName(on)}">×</button>` : ""}</li>`;
       };
-      html = (fits.length ? `<ul class="rows">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}` : "")
-        + (cooking.only || all.some(r => r.name.toLowerCase() === name) ? "" : offer(name, "add and log it"));
+      const isNew = !cooking.only && !all.some(r => r.name.toLowerCase() === name) && !bookOf(name);
+      html = `<ul class="tolog">${(cooking.all ? fits : fits.slice(0, FEW)).map(line).join("")}${isNew ? `<li><button type="button" data-add><b>“${esc(name)}”</b><small>add and log it</small></button></li>` : ""}</ul>${!cooking.all && fits.length > FEW ? `<button type="button" class="earlier" id="allfits">all ${fits.length} recipes</button>` : ""}`;
       // A dish whose recipe was deleted is found by its name.
       const ids = new Set(fits.map(r => r.id)), known = new Set(all.map(r => r.id));
       shown = log.filter(c => ids.has(c.id) || !cooking.only && !known.has(c.id) && c.name.toLowerCase().includes(name));
@@ -1082,7 +1082,7 @@
       return `${year(day) === year(days[n - 1] || now) ? "" : `<li class="year">${year(day)}</li>`}<li${cooked.length ? "" : ` class="now"`} style="--gap:${gap(day, days[n + 1])}rem"><span>${day === now ? "today" : short(day)}</span><i></i>${cooked.map(dish).join("")}</li>`;
     };
     $("#diary").innerHTML = html + (shown.length ? `<ol class="road">${days.map(row).join("")}</ol>${show < months.length ? `<button type="button" class="earlier" id="earlier">earlier</button>` : ""}`
-      : name ? "" : `<p class="lead">What you cook gathers here. A title is enough.</p>`);
+      : name ? (html.includes("data-cook") ? `<p class="hint">Not cooked yet.</p>` : "") : `<p class="lead">What you cook gathers here. A title is enough.</p>`);
   }
 
   // ---- A recipe: one page to read and to change it. ----

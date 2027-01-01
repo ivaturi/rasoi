@@ -9,6 +9,7 @@ Newest first. Each entry carries the stakeholder summary that also goes in the G
 - The cooking log is one line through time, like the events in Varv, with today at the top.
 - Each day you cooked is a dot, with what you made beside it. Dishes from the same day share one dot.
 - The more days between two dots, the longer the line between them.
+- Type a dish, and the line shows only the days you cooked it. To log it, tap its name right under the box.
 
 **What we're testing**
 
