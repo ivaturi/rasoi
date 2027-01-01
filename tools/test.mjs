@@ -400,6 +400,25 @@ const fine = files["recipes/dal.json"]; files["recipes/dal.json"] = Buffer.from(
 files["recipes/dal.json"] = fine; await two.sync(); assert.ok(!two.trouble());
 const about = files["format.json"]; files["format.json"] = Buffer.from('{ "version": 99 }'); calls = []; await assert.rejects(two.sync(), { newer: true }); assert.ok(calls.every(c => c.startsWith("GET")), "a newer Rasoi's files are left alone"); files["format.json"] = about; await two.sync();
 
+// ---- Starting a list or a plan from an earlier one ----
+{
+  const to = (old, next, slots, occasion) => slots.map(Plan.copied(old, next, slots, occasion)), week = "week of 2026-12-14";
+  assert.deepEqual(to(week + ": me", "week of 2026-12-28", ["monday dinner", "saturday snacks"]), ["monday dinner", "saturday snacks"]);
+  assert.deepEqual(to("2026-12-16 to 2026-12-19", "week of 2026-12-28", ["2026-12-16 lunch", "2026-12-18 dinner"]), ["wednesday lunch", "friday dinner"], "the same weekdays");
+  assert.deepEqual(to(week, "2027-01-02 to 2027-01-03", ["monday dinner", "tuesday lunch", "friday dinner"]), ["2027-01-02 dinner", "2027-01-03 lunch", null], "the same place, and too short for the last");
+  assert.deepEqual(to("2026-12-24: christmas", "2027-12-24: christmas", ["2026-12-22 dinner", "2026-12-24 dinner"], true), ["2027-12-22 dinner", "2027-12-24 dinner"], "cooked ahead");
+  const s = device("copies"), next = "week of 2026-12-28", plans = () => JSON.stringify(s.plans());
+  s.want("list: a", [{ key: "salt", text: "salt" }]);
+  const before = plans(), undo = s.startFrom("list: a", "list: basics", { lines: ["2 l milk"] });
+  assert.deepEqual(s.plans().map(p => [p.name, p.own.join(), Object.keys(p.bought).length]), [["list: basics", "salt,2 l milk", 0]]);
+  undo(); assert.equal(plans(), before);
+  const back = s.startFrom(next, next + ": me", { dishes: [{ slot: "monday dinner", id: "dal", name: "dal", times: 2, set: true, done: ["2026-12-14"] }] });
+  assert.deepEqual(s.plans()[1].dishes, [{ slot: "monday dinner", id: "dal", name: "dal", times: 2, set: true, done: [] }], "with how many, and not made yet");
+  back(); assert.equal(plans(), before);
+  s.host("2027-12-24", 4); s.startFrom("2027-12-24", "2027-12-24: christmas", { people: 9, prep: true });
+  const party = s.plans().find(p => p.people); assert.deepEqual([party.name, party.people, party.prep], ["2027-12-24: christmas", 9, true]);
+}
+
 // ---- The version is the same everywhere ----
 const text = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), version = text("js/app.js").match(/VERSION = "(.+?)"/)[1];
 assert.equal(text("CHANGELOG.md").match(/^## (\S+) ·/m)[1], version);

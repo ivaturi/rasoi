@@ -36,6 +36,15 @@ const Plan = (() => {
     };
   }
 
+  // Where a meal goes in a copy of its plan: the same weekday when the new days have all of those, and otherwise the same place, the first day on the first. Null when the new plan is too short for it.
+  // An occasion keeps what is made on the days before.
+  function copied(old, next, slots, occasion) {
+    if (occasion) return moved(old, next, true);
+    const was = days(old), to = days(next), nth = slot => was.findIndex(d => d.date === dayOf(old, slot)), same = slot => to.find(d => at(d.date).getDay() === at(dayOf(old, slot)).getDay());
+    const weekly = was.length < 8 && to.length < 8 && slots.every(same);
+    return slot => { const day = weekly ? same(slot) : to[nth(slot)]; return day ? `${day.day} ${slot.split(" ")[1]}` : null; };
+  }
+
   // ---- What isn't a recipe ----
   // A plain item on a day, such as apples, is kept like a dish with an id that no recipe can have: "item:apples". Its name can have an amount, "yogurt 200 ml".
   const item = name => ({ id: "item:" + Format.slug(name), name }), isItem = id => id.startsWith("item:");
@@ -83,6 +92,6 @@ const Plan = (() => {
   };
   // Whether one of the amounts bought is enough. A dish added later can need more than was bought.
   const enough = (bought, need) => (bought || []).some(b => { const got = read(b); return Object.entries(read(need)).every(([unit, q]) => got[unit] >= q - .01); });
-  return { week, item, isItem, feeds, timesFor, range, heading, days, cookingDays, dayOf, moved, plus, shopping, enough };
+  return { week, item, isItem, feeds, timesFor, range, heading, days, cookingDays, dayOf, moved, copied, plus, shopping, enough };
 })();
 if (typeof module !== "undefined") module.exports = Plan;

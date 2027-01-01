@@ -112,6 +112,18 @@ const Store = (() => {
     const key = `${name}\ttimes\t${slot}\t${id}`, next = `${key}\t${n}`;
     mark("plans", [...under("plans", key).filter(([k]) => k !== next).map(([k]) => ({ key: k, name: dish, on: false })), ...(!n || n === 1 && !under("plans", `${name}\tpeople`).length ? [] : [{ key: next, name: dish, on: true }])]);
   }
+  // Fills in a new plan or list, all at once: lines for a list, or dishes, people and prep for a plan. next: the name it gets, which can be the same. Gives back a function that undoes it.
+  function startFrom(name, next, { lines = [], dishes = [], people = 0, prep = false }) {
+    const was = under("plans", name);
+    return together(() => {
+      if (next !== name) rename("plans", name, next);
+      mark("plans", [{ key: next, name: next, on: true }, ...lines.map(text => ({ key: `${next}\titem\t${text}`, name: text, on: true })),
+        ...dishes.flatMap(d => [{ key: `${next}\tdish\t${d.slot}\t${d.id}`, name: d.name, on: true }, ...(d.set ? [{ key: `${next}\ttimes\t${d.slot}\t${d.id}\t${d.times}`, name: d.name, on: true }] : [])])]);
+      if (people) host(next, people);
+      if (prep) prepare(next, true);
+      return () => together(() => { removeNamed("plans", next); mark("plans", was.map(([key, name]) => ({ key, name, on: true }))); });
+    });
+  }
   // Ticking a dish logs it as cooked that day, unless it is already logged from the recipe or the log. Says whether it was logged. Taking the tick away takes it off the log.
   function made(name, { slot, id, name: dish, done }, day, on = true) {
     const key = `${name}\tdone\t${slot}\t${id}\t`, { cooked, plans } = load();
@@ -376,7 +388,7 @@ const Store = (() => {
   try { typesToBooks(); } catch (e) {}   // out of room: they keep their type until there is some
 
   return {
-    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, host, prepare, times, made, want, unwant, buy, aisle, listNamed, finish, setCost, reopen, sync,
+    REPO, save, remove, cook, shelve, removeNamed, rename, replan, plan, host, prepare, startFrom, times, made, want, unwant, buy, aisle, listNamed, finish, setCost, reopen, sync,
     all: () => { const d = load(); return Object.keys(d.recipes).map(id => withBooks(d, id)).sort((a, b) => a.name.localeCompare(b.name)); },
     get(id) { const d = load(); return d.recipes[id] ? withBooks(d, id) : null; },
     // Newest first, also within a day.

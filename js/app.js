@@ -459,6 +459,7 @@
       // One day has its dishes first, and then their shopping list.
       $("#plan").innerHTML = single ? `${meals(p, days[0].day, days[0].date)}${shop && `<ul class="rows bag">${line(to("shop", name), "shopping list", left ? left + " to buy" : "all bought")}</ul>`}`
         : `${shop}<div class="week">${days.map(d => dayRow(p, d)).join("")}</div>`;
+      if (!p.dishes.length && (single || !opened.day)) { $("#plan").insertAdjacentHTML("beforeend", `<div id="earlier"></div>`); earlier($("#earlier"), name); }
     };
     // What stands beside the plan, when there is room.
     function aside() {
@@ -571,7 +572,8 @@
       at.innerHTML = `${party ? `<p class="guests">for<span class="size"><button type="button" data-people="-1" aria-label="fewer people" ${p.people > 1 ? "" : "disabled"}>−</button><span role="status">${p.people === 1 ? "1 person" : p.people + " people"}</span><button type="button" data-people="1" aria-label="more people">+</button></span></p><p class="kinds"><button type="button" data-prep="" aria-pressed="${!prep}">just the day</button><button type="button" data-prep="1" aria-pressed="${prep}">with prep</button></p>` : ""}<div class="board${prep ? " few" : ""}" style="--n:${days.length}">${plain || shade < 0 || opened.meal && !roomy.matches ? "" : `<div class="band" style="--at:${days.length - 1 - shade}"></div>`}
         ${plain ? "" : `<div class="line"><span></span>${days.map(({ day, date }) => `<button type="button" class="col${day === day0 ? " now" : ""}${opened.day && opened.day !== day ? " dim" : ""}" data-col="${day}" aria-pressed="${opened.day === day}" aria-label="${weekday(date)} ${short(date)}"><b>${weekday(date)[0]}<span>${weekday(date).slice(1, 3)}</span></b>${Number(date.slice(8))}</button>`).join("")}</div>`}
         ${MEALS.map(m => `<button type="button" class="add" data-to="${m}" aria-label="add to ${label(m)}">${label(m)}<span aria-hidden="true">+</span></button>${rows.filter(r => r.meal === m).map(line).join("")}${opened.meal === m && !roomy.matches ? `<div id="adder"></div>` : ""}`).join("")}</div>
-        ${p.dishes.length || p.own.length ? `<p class="buy"><a href="${to("shop", name)}">shopping list, <b>${left ? left + " to buy" : "all bought"} ›</b></a></p>` : ""}`;
+        ${p.dishes.length || p.own.length ? `<p class="buy"><a href="${to("shop", name)}">shopping list, <b>${left ? left + " to buy" : "all bought"} ›</b></a></p>` : ""}<div id="earlier"></div>`;
+      if (!p.dishes.length && !rows.length && (party || roomy.matches || !opened.meal)) earlier($("#earlier"), name);
       if ($("#adder") && typing?.dataset.meal === opened.meal) $("#adder").replaceWith(typing); else if ($("#adder")) adder($("#adder"));
     }
     // The shopping list stands beside the board when there is room, and gives way to the dishes to choose from.
@@ -713,6 +715,44 @@
     draw();
     aside();
   }
+  // ---- Starting from an earlier one: what an empty list or plan offers, the newest first. ----
+  // A list starts from your other lists, those you are done with, and what a plan needs, also one that is over. A plan starts from other plans, and an occasion from other occasions.
+  let everyEarlier = "";   // the list or plan that shows more than the first five
+  function startsFor(name) {
+    const plans = Store.plans().filter(p => p.name !== name), dated = p => { const r = Plan.range(p.name); return r && { ...r, days: r.called ? daysName(r) : "" }; };
+    const note = (...parts) => parts.filter(Boolean).join(", "), things = n => n === 1 ? "1 thing" : `${n} things`;
+    if (!isList(name)) {
+      const party = planOf(name).people > 0;
+      return plans.filter(p => Plan.range(p.name) && p.people > 0 === party).map(p => {
+        const place = Plan.copied(p.name, name, p.dishes.map(d => d.slot), party), dishes = p.dishes.map(d => ({ ...d, slot: place(d.slot) })).filter(d => d.slot), { from, called, days } = dated(p);
+        return { name: planName(p.name), called, at: from, size: dishes.length, note: note(days, dishCount(dishes.length)), fill: { dishes, people: party ? p.people : 0, prep: party && p.prep } };
+      }).filter(s => s.size).sort((a, b) => b.at.localeCompare(a.at));
+    }
+    const list = (p, at, day = "") => ({ name: planName(p.name), called: planName(p.name), at, size: p.own.length, note: note(day, things(Plan.shopping([], Store.get, p.own).items.length)), fill: { lines: p.own } });
+    const done = Store.trips().flatMap(t => t.lists.filter(l => isList(l.name)).map(l => list(l, t.day, dayName(t.day).toLowerCase())));
+    const needed = plans.filter(p => !isList(p.name)).map(p => { const { items } = Plan.shopping(p.dishes, Store.get, p.own), r = dated(p); return { name: planName(p.name), called: "", at: r ? r.from : "", size: items.length, note: note(r && r.days, things(items.length)), fill: { lines: items.flatMap(linesOf) } }; });
+    const seen = new Set(), twice = s => { const key = [s.name, ...[...s.fill.lines].sort()].join("\n"), had = s.called && seen.has(key); seen.add(key); return had; };   // the same list, done every week, is offered once
+    return [...plans.filter(p => isList(p.name)).map(p => list(p, "")), ...[...done, ...needed].sort((a, b) => b.at.localeCompare(a.at))].filter(s => s.size && !twice(s));
+  }
+  function earlier(at, name) {
+    const all = startsFor(name), some = everyEarlier === name ? all : all.slice(0, 5);
+    at.innerHTML = all.length ? `<h2>or start from an earlier one</h2><ul class="rows shelves">${some.map((s, n) => `<li><button type="button" class="row" data-from="${n}"><b>${esc(s.name)}</b><small>${esc(s.note)}</small></button></li>`).join("")}</ul>${all.length > some.length ? `<button type="button" class="plus" data-all>show more</button>` : ""}` : "";
+    at.onclick = e => {
+      const b = e.target.closest("button"), from = b && all[b.dataset.from];
+      if (!b) return;
+      e.stopPropagation();   // the plan around it listens too
+      if (!from) { everyEarlier = name; earlier(at, name); return $(`[data-from="${some.length}"]`)?.focus({ preventScroll: true }); }
+      // It keeps its name when the new one has none yet and the name is free.
+      const range = Plan.range(name), own = isList(name), unnamed = own ? /^my list( \d+)?$/.test(planName(name)) : !range.called, kept = unnamed && from.called ? own ? LIST + from.called : Plan.heading(range.from, range.to, from.called) : name, next = isPlan(kept) ? name : kept;
+      const open = to => { const there = `#${own ? "shop" : "plan"}-${encodeURIComponent(to)}`; if (location.hash === there) route(); else location.replace(there); };
+      let undo;
+      try { undo = Store.startFrom(name, next, from.fill); } catch (err) { return toast("This browser is out of room, so it couldn't be filled in.", null, () => {}); }
+      open(next);
+      scrollTo(0, 0);
+      soon();
+      toast(`started from ${from.name}`, () => { undo(); open(name); soon(); }, () => {});
+    };
+  }
   const slotName = (name, slot) => `${weekday(Plan.dayOf(name, slot))} ${slot.split(" ")[1]}`;
   // Choosing the dishes of one meal. `then` runs after each change.
   function choosing(name, slot, then) {
@@ -730,7 +770,7 @@
   }
 
   // ---- The shopping list of a plan: what its dishes need together, without those already made and what was on it when you were done shopping. ----
-  let shopFrom = "#shopping", listOf = "", under = null;   // listOf: the plan whose list is open. under: what was already bought when the list was opened, which goes last. Nothing moves while you tick.
+  let shopFrom = "#shopping", listOf = "", under = null; const elsewhere = new Set();   // listOf: the plan whose list is open. under: what was already bought when the list was opened, which goes last. Nothing moves while you tick.
   function needs(p) {
     const { items, unknown } = Plan.shopping(p.dishes.filter(d => !d.done.length), Store.get, p.own);
     const settled = i => Plan.enough(p.settled[i.key], i.need);
@@ -833,9 +873,10 @@
   }
   function listing(at, name) {
     at.innerHTML = `<form id="box" autocomplete="off"><input id="thing" placeholder="add milk 2 l, coffee" aria-label="add something to buy" autocapitalize="off" enterkeyhint="done"><div id="unit"></div><div id="tags" role="group" aria-label="ingredients that match"></div></form>
-      <p class="count" id="left" role="status"></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul>${finishing(to("finish", name))}<div id="unknown"></div>`;
+      <p class="count" id="left" role="status"></p><p class="message" id="said" role="alert"></p><ul id="ticks"></ul>${finishing(to("finish", name))}<div id="unknown"></div>${isList(name) ? `<div id="earlier"></div>` : ""}`;
     listOf = name;
     under = null;
+    elsewhere.clear();
     stock(name);
     const again = () => { if ($("#plan")) weekly(); else if ($("#left") && listOf === name) stock(name); soon(); }, full = () => { $("#said").textContent = "This browser is out of room, so it couldn't be changed."; };
     const thing = $("#thing"), cut = () => { const n = thing.value.search(/[^,]*$/); return /,\d*$/.test(thing.value) ? 0 : n; };
@@ -887,9 +928,11 @@
   function stock(name) {
     const { items, settled, unknown } = needs(planOf(name)), left = items.filter(i => !i.got).length;
     const others = plansAhead().filter(p => p.name !== name).map(p => ({ name: planName(p.name), items: needs(p).items }));
-    // "+ 190 g for new year's eve", so that you know what to buy in all.
+    // "+ 190 g for new year's eve", so that you know what to buy in all. Not what was already bought for the other list, as when this one is a copy of it.
+    const open = new Set(items.filter(i => !i.got).map(i => i.key));
+    for (const o of others) for (const i of o.items) { const both = `${o.name}\t${i.key}`; if (!i.got) elsewhere.delete(both); else if (open.has(i.key)) elsewhere.add(both); }
     const also = key => {
-      const more = others.flatMap(o => o.items.filter(i => i.key === key).map(i => ({ amount: i.amount, name: o.name }))), known = more.filter(m => m.amount), rest = more.filter(m => !m.amount);
+      const more = others.flatMap(o => o.items.filter(i => i.key === key && !elsewhere.has(`${o.name}\t${key}`)).map(i => ({ amount: i.amount, name: o.name }))), known = more.filter(m => m.amount), rest = more.filter(m => !m.amount);
       return [known.length && "+ " + known.map(m => `${m.amount} for ${m.name}`).join(", "), rest.length && "also for " + rest.map(m => m.name).join(", ")].filter(Boolean).join(", ");
     };
     under ||= new Set(items.filter(i => i.got).map(i => i.key));
@@ -897,6 +940,7 @@
     $("#finishing").hidden = left === items.length;
     $("#ticks").innerHTML = sorted(items, under, i => `<li><button type="button" class="tick" role="checkbox" aria-checked="${i.got}" data-key="${esc(i.key)}"><i aria-hidden="true"></i><span>${esc(i.name)}${also(i.key) ? `<small>${esc(also(i.key))}</small>` : ""}</span><b>${esc(i.amount)}</b></button>${i.own.length ? `<button type="button" class="off" data-drop="${esc(i.key)}" aria-label="take ${esc(i.name)} off">×</button>` : ""}</li>`);
     $("#unknown").innerHTML = unfilled(unknown);
+    if (isList(name)) { if (items.length) $("#earlier").innerHTML = ""; else earlier($("#earlier"), name); }
   }
   // Ticks are sent together, a moment after the last one.
   let sending;
