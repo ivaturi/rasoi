@@ -2,6 +2,22 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.30.0 · The cooking log on a line (2027-01-01)
+
+**What's new for you**
+
+- The cooking log is one line through time, like the events in Varv, with today at the top.
+- Each day you cooked is a dot, with what you made beside it. Dishes from the same day share one dot.
+- The more days between two dots, the longer the line between them.
+
+**What we're testing**
+
+- Can you see at a glance when you last cooked something, and how often you cook?
+
+**Known gaps**
+
+- The months have no headings any more. Each dot has its date, and a new year is marked on the line.
+
 ## 0.29.2 · The handwritten card in the dark (2026-12-26)
 
 **What's new for you**

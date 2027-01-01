@@ -283,10 +283,23 @@ form > #unit .units { padding-top: .5rem; }
 .tabs :is([aria-pressed=true], [aria-checked=true]) { color: var(--ink); font-weight: 600; }
 #when { margin-top: .4rem; }
 #day { min-height: 50px; margin-bottom: .7rem; -webkit-appearance: none; appearance: none; }
-.month { margin: 2rem 0 .4rem; }
-.entry { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; font-size: var(--size-read); overflow-wrap: anywhere; }
-.entry .d { flex: none; width: 1.3rem; text-align: right; font-size: var(--size-note); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--soft); }
-.entry small { flex: 1; min-width: 2rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One line through time, as in Varv: the day, its dot on the line, and what you cooked, one under another. */
+.road { --x: 4.2rem; margin-top: 1.2rem; }
+.road li { position: relative; min-height: 44px; padding: 0 0 var(--gap, 0) calc(var(--x) + 1.3rem); }
+.road li::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
+.road li:first-child::before { top: 22px; }
+.road li:last-child::before { bottom: auto; height: 22px; }
+.road .year:first-child + li::before { top: 22px; }
+.road :is(li:only-child, .year:first-child, .year:first-child + li:last-child)::before { display: none; }
+.road span, .road .year { font-size: var(--size-note); line-height: 44px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.road span { position: absolute; left: 0; }
+.road .year { padding: 0; font-weight: 600; color: var(--ink); }
+.road i { position: absolute; top: 22px; left: var(--x); width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--name); box-shadow: 0 0 0 4px var(--paper); }
+.road .now span { font-weight: 600; color: var(--name); }
+.road .now i { width: 16px; height: 2px; margin: -1px -8px; border-radius: 1px; box-shadow: none; }
+.road :is(a, div) { display: flex; align-items: baseline; gap: 1rem; min-height: 44px; padding: .55rem 0; }
+.road b { font: 500 var(--size-read)/1.45 var(--title); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.road small { flex: 1 1 0; min-width: 4rem; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .earlier { min-height: 44px; margin-top: 1rem; color: var(--soft); text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 button.row { width: 100%; text-align: left; }
 .cooked { display: flex; align-items: center; }

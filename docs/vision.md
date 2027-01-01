@@ -37,7 +37,7 @@ Home leads to four parts. *(Abhi, 2026-12-24)*
 1. **Recipes:** log them, keep them, cook from them.
 2. **Meal planner:** next week, Monday to Saturday, or any day or days you pick, with a name if you like. Up to seven days are a board: dishes down, days across, a dot for each day. An occasion says how many people come, and its amounts follow. A dish ticked off goes in the cooking log. *(Abhi, 2026-12-25)*
 3. **Shopping list:** what a plan needs, or a list you type yourself, ticked off in the shop. When you are done, it can keep what the trip cost and put what is left on a new list. *(Abhi, 2026-12-25 and 2026-12-26)*
-4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)*
+4. **Cooking log:** what was cooked, and when. A title is enough. *(Abhi, 2026-12-24)* One line through time, like the events in Varv. *(Abhi, 2027-01-01)*
 
 ## Releases
 

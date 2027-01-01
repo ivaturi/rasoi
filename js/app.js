@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.29.2";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.30.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -1047,10 +1047,9 @@
     };
     logged();
   }
-  // Below the box: a diary by month, laid out like Fairbairn's activity. While you type, first the recipes that fit, to log one, and then only the days you cooked one of them.
+  // Below the box: one line through time, like the events in Varv, with the latest day at the top. While you type, first the recipes that fit, to log one, and then only the days you cooked one of them.
   const FEW = 4;   // how many recipes that fit show at first
   const MONTH = 12;   // show whole months until there are this many dishes
-  const monthName = month => new Date(month + "-01T12:00").toLocaleDateString("en-GB", { month: "long", ...(month.slice(0, 4) !== dayOf().slice(0, 4) && { year: "numeric" }) }).toLowerCase();
   function logged() {
     const all = Store.all(), log = Store.cooked(), name = Format.title(cooking.text);
     let html = "", shown = log;
@@ -1071,11 +1070,18 @@
     let show = 0;
     for (let n = 0; show < months.length && n < MONTH; show++) n += dishes(months[show]).length;
     show += cooking.months;
-    const entry = c => {
-      const r = byId[c.id], note = r ? [Format.empty(r) && "to fill in", ...r.books].filter(Boolean).join(", ") : "", text = `<span class="d">${Number(c.day.slice(8))}</span><span>${esc(r ? r.name : c.name)}</span>${note ? `<small>${esc(note)}</small>` : ""}`;
-      return `<li>${r ? `<a class="entry" href="${to("recipe", c.id)}">${text}</a>` : `<div class="entry">${text}</div>`}</li>`;
+    const dish = c => {
+      const r = byId[c.id], note = r ? [Format.empty(r) && "to fill in", ...r.books].filter(Boolean).join(", ") : "", text = `<b>${esc(r ? r.name : c.name)}</b>${note ? `<small>${esc(note)}</small>` : ""}`;
+      return r ? `<a href="${to("recipe", c.id)}">${text}</a>` : `<div>${text}</div>`;
     };
-    $("#diary").innerHTML = html + (shown.length ? months.slice(0, show).map(m => `<h2 class="month">${monthName(m)}</h2><ul>${dishes(m).map(entry).join("")}</ul>`).join("") + (show < months.length ? `<button type="button" class="earlier" id="earlier">earlier</button>` : "")
+    // A dot for each day you cooked, and a dash for today until you have. The more days between two of them, the longer the line, within reason.
+    const now = dayOf(), seen = shown.filter(c => months.indexOf(c.day.slice(0, 7)) < show), days = [...new Set([...(name ? [] : [now]), ...seen.map(c => c.day)])];
+    const gap = (a, b) => b ? Math.min(2.5, (new Date(a + "T12:00") - new Date(b + "T12:00")) / 864e5 * .25 - .25).toFixed(2) : 0, year = d => d.slice(0, 4);
+    const row = (day, n) => {
+      const cooked = seen.filter(c => c.day === day);
+      return `${year(day) === year(days[n - 1] || now) ? "" : `<li class="year">${year(day)}</li>`}<li${cooked.length ? "" : ` class="now"`} style="--gap:${gap(day, days[n + 1])}rem"><span>${day === now ? "today" : short(day)}</span><i></i>${cooked.map(dish).join("")}</li>`;
+    };
+    $("#diary").innerHTML = html + (shown.length ? `<ol class="road">${days.map(row).join("")}</ol>${show < months.length ? `<button type="button" class="earlier" id="earlier">earlier</button>` : ""}`
       : name ? "" : `<p class="lead">What you cook gathers here. A title is enough.</p>`);
   }
 
