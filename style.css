@@ -155,6 +155,7 @@ p.under { margin-bottom: .8rem; }
 .change .size button:first-child { margin-left: -.9rem; }
 #adder { scroll-margin-top: .5rem; }
 .board #adder { min-height: 75vh; }   /* so that the choices fit above the keyboard */
+.offers #adder:not(:focus-within) { min-height: 0; }   /* the earlier ones are in sight under it until you type */
 #adder form { margin: 0; }
 #adder #pick { min-height: 44px; padding: .4rem 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: none; }
 #adder #pick::-webkit-search-cancel-button { display: none; }

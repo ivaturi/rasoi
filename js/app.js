@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.32.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.33.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -573,7 +573,9 @@
         ${plain ? "" : `<div class="line"><span></span>${days.map(({ day, date }) => `<button type="button" class="col${day === day0 ? " now" : ""}${opened.day && opened.day !== day ? " dim" : ""}" data-col="${day}" aria-pressed="${opened.day === day}" aria-label="${weekday(date)} ${short(date)}"><b>${weekday(date)[0]}<span>${weekday(date).slice(1, 3)}</span></b>${Number(date.slice(8))}</button>`).join("")}</div>`}
         ${MEALS.map(m => `<button type="button" class="add" data-to="${m}" aria-label="add to ${label(m)}">${label(m)}<span aria-hidden="true">+</span></button>${rows.filter(r => r.meal === m).map(line).join("")}${opened.meal === m && !roomy.matches ? `<div id="adder"></div>` : ""}`).join("")}</div>
         ${p.dishes.length || p.own.length ? `<p class="buy"><a href="${to("shop", name)}">shopping list, <b>${left ? left + " to buy" : "all bought"} ›</b></a></p>` : ""}<div id="earlier"></div>`;
-      if (!p.dishes.length && !rows.length && (party || roomy.matches || !opened.meal)) earlier($("#earlier"), name);
+      const offer = !p.dishes.length && !rows.length && (party || roomy.matches || !opened.meal);
+      at.classList.toggle("offers", offer);
+      if (offer) earlier($("#earlier"), name);
       if ($("#adder") && typing?.dataset.meal === opened.meal) $("#adder").replaceWith(typing); else if ($("#adder")) adder($("#adder"));
     }
     // The shopping list stands beside the board when there is room, and gives way to the dishes to choose from.
@@ -716,20 +718,21 @@
     aside();
   }
   // ---- Starting from an earlier one: what an empty list or plan offers, the newest first. ----
-  // A list starts from your other lists, those you are done with, and what a plan needs, also one that is over. A plan starts from other plans, and an occasion from other occasions.
+  // A list starts from your other lists, those you are done with, and what a plan needs, also one that is over. A plan starts from other plans, a plan for one day from others for one day, and an occasion from other occasions.
   let everyEarlier = "";   // the list or plan that shows more than the first five
   function startsFor(name) {
     const plans = Store.plans().filter(p => p.name !== name), dated = p => { const r = Plan.range(p.name); return r && { ...r, days: r.called ? daysName(r) : "" }; };
     const note = (...parts) => parts.filter(Boolean).join(", "), things = n => n === 1 ? "1 thing" : `${n} things`;
     if (!isList(name)) {
       const party = planOf(name).people > 0;
-      return plans.filter(p => Plan.range(p.name) && p.people > 0 === party).map(p => {
+      const one = p => Plan.days(p.name).length === 1;
+      return plans.filter(p => Plan.range(p.name) && p.people > 0 === party && (one(p) || !one({ name }))).map(p => {
         const place = Plan.copied(p.name, name, p.dishes.map(d => d.slot), party), dishes = p.dishes.map(d => ({ ...d, slot: place(d.slot) })).filter(d => d.slot), { from, called, days } = dated(p);
         return { name: planName(p.name), called, at: from, size: dishes.length, note: note(days, dishCount(dishes.length)), fill: { dishes, people: party ? p.people : 0, prep: party && p.prep } };
       }).filter(s => s.size).sort((a, b) => b.at.localeCompare(a.at));
     }
     const list = (p, at, day = "") => ({ name: planName(p.name), called: planName(p.name), at, size: p.own.length, note: note(day, things(Plan.shopping([], Store.get, p.own).items.length)), fill: { lines: p.own } });
-    const done = Store.trips().flatMap(t => t.lists.filter(l => isList(l.name)).map(l => list(l, t.day, dayName(t.day).toLowerCase())));
+    const done = Store.trips().flatMap(t => t.lists.filter(l => isList(l.name)).map(l => list(l, t.day, short(t.day))));
     const needed = plans.filter(p => !isList(p.name)).map(p => { const { items } = Plan.shopping(p.dishes, Store.get, p.own), r = dated(p); return { name: planName(p.name), called: "", at: r ? r.from : "", size: items.length, note: note(r && r.days, things(items.length)), fill: { lines: items.flatMap(linesOf) } }; });
     const seen = new Set(), twice = s => { const key = [s.name, ...[...s.fill.lines].sort()].join("\n"), had = s.called && seen.has(key); seen.add(key); return had; };   // the same list, done every week, is offered once
     return [...plans.filter(p => isList(p.name)).map(p => list(p, "")), ...[...done, ...needed].sort((a, b) => b.at.localeCompare(a.at))].filter(s => s.size && !twice(s));

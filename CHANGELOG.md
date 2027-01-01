@@ -2,6 +2,25 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.33.0 · Start from an earlier one (2027-01-01)
+
+**What's new for you**
+
+- A new, empty shopping list offers your earlier ones. Tap one and everything on it is there, still to buy. You can start from an open list, one you're done with, or a meal plan, even one that's over.
+- A new, empty meal plan offers your earlier plans. The dishes land on the same weekdays, with the same multipliers and nothing marked as made, and the shopping list follows.
+- An occasion starts from an earlier occasion, with the same people and the same days of prep.
+- If the new one has no name yet, it takes the earlier one's name when that is free. "Undo" puts everything back.
+- A list no longer says that another list needs something too when it was already bought for that one.
+
+**What we're testing**
+
+- If a week can start from an earlier one, does planning it get quicker?
+
+**Known gaps**
+
+- What you typed yourself on a plan's shopping list isn't copied with the plan, only its dishes.
+- When the new plan is shorter, the dishes that don't fit are left out. The number beside each plan counts only those that fit.
+
 ## 0.32.0 · From a recipe to a meal plan (2027-01-01)
 
 **What's new for you**
