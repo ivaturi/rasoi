@@ -361,10 +361,20 @@ button.row { width: 100%; text-align: left; }
 #away { min-height: 44px; margin-top: 1.4rem; font-size: var(--size-note); color: var(--soft); }
 
 .made { margin-top: 1.4rem; }
-.made > button, .which button { min-height: 44px; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
+.asks { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+.asks button, .which button { min-height: 44px; text-decoration: underline 1px var(--line); text-underline-offset: .3em; }
 .made .tabs button { color: var(--ink); font-weight: 400; }
 .made .tabs [aria-pressed=true] { font-weight: 600; }
 .which { display: flex; align-items: center; gap: 1rem; margin-top: .3rem; }
+/* The meal plan to put it in: the plans, the meals, and a day with its dot under it, as on the plan's board. */
+.toplan { scroll-margin-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+.toplan .tabs button { color: var(--soft); }
+.toplan .tabs [aria-pressed=true] { color: var(--ink); }
+.toplan small { font-weight: 400; color: var(--soft); }
+.ondays { display: grid; grid-template-columns: repeat(7, 44px); margin: .5rem 0 0 -.7rem; }
+.ondays .dot { height: 38px; }
+.toplan .tabs + .tabs { column-gap: clamp(.7rem, 4vw, 1.15rem); }
+.toplan .hint a { display: inline-block; line-height: 44px; }
 .which input { flex: 0 1 14rem; min-height: 50px; -webkit-appearance: none; appearance: none; }
 .which button { flex: none; }
 /* On an iPad held sideways, or a computer: the ingredients beside the steps, in larger text to read from the counter. */

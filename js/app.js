@@ -1,6 +1,6 @@
 // The screens: home, the cooking log, the recipes, their lists and the cookbooks, the meal planner and its shopping lists, a recipe, settings, customize, sync, versions and sources.
 (() => {
-  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.30.0";
+  const app = document.getElementById("app"), toastAt = document.getElementById("toast"), VERSION = "0.31.0";
   // GitHub's link for a new token named Rasoi: files read and write, never expires. The repository has to be picked by hand.
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Rasoi&description=Keeps+your+recipes+in+your+private+repository&expires_in=none&contents=write";
   const $ = q => app.querySelector(q), $$ = q => app.querySelectorAll(q);
@@ -1255,11 +1255,11 @@
     }
     // "I made this" asks for the day, with the choices of the cooking log, and a tap on one logs it. They stand under it, so that a double tap doesn't log anything.
     let asking = "";   // "days", or "date" for another day
-    const made = () => `<div class="made"><button type="button" data-made="" aria-expanded="${!!asking}">I made this</button>
+    const made = () => `<div class="made"><div class="asks"><button type="button" data-made="" aria-expanded="${!!asking}">I made this</button><button type="button" data-toplan="" aria-expanded="${planning !== null}">add to a meal plan</button></div>
       ${asking ? `<div class="tabs" role="group" aria-label="day"><button type="button" data-made="0">today</button><button type="button" data-made="1">yesterday</button><button type="button" data-made="date" aria-pressed="${asking === "date"}">another day</button></div>` : ""}
-      ${asking === "date" ? `<div class="which"><input id="madeon" type="date" aria-label="day" max="${dayOf()}" value="${dayOf(2)}"><button type="button" data-made="on">log it</button></div>` : ""}</div>`;
+      ${asking === "date" ? `<div class="which"><input id="madeon" type="date" aria-label="day" max="${dayOf()}" value="${dayOf(2)}"><button type="button" data-made="on">log it</button></div>` : ""}${planning === null ? "" : toPlan()}</div>`;
     function madeIt(what) {
-      const field = $("#madeon"), ask = to => { asking = to; again(); $(`[data-made="${what}"]`).focus({ preventScroll: true }); };
+      const field = $("#madeon"), ask = to => { asking = to; planning = null; again(); $(`[data-made="${what}"]`).focus({ preventScroll: true }); };
       if (!what) return ask(asking ? "" : "days");
       if (what === "date") return ask("date");
       if (what === "on" && !(field.value && field.value <= dayOf())) return field.focus();
@@ -1273,6 +1273,48 @@
         if (onLog()) logged(); else if (!$(".editing")) { const y = scrollY; route(); scrollTo(0, y); }
         quietly();
       }, () => {});
+    }
+    // "Add to a meal plan" stands beside it: the plans that aren't over, and for the one you tap its meals and the days still to come, with the dots of its board. A tap on a day puts the recipe there or takes it off, for as much as the page shows now.
+    let planning = null, atMeal = "";   // planning: the name of the plan, "" until one is tapped, or null when it's closed. atMeal: the meal that was tapped
+    const open = () => { const next = weekOf(1); return [...coming().filter(p => p.name !== next.name && Plan.range(p.name).to >= dayOf()), next].sort((a, b) => Plan.range(a.name).from < Plan.range(b.name).from ? -1 : 1); };
+    // What the recipe is in the open plan. In an occasion it's made once, and there are no meals.
+    function inPlan() {
+      const p = planOf(planning), party = p.people > 0, all = p.dishes.filter(x => x.id === id), meal = party ? "dinner" : atMeal || all[0]?.slot.split(" ")[1] || "dinner";
+      const days = (party && p.prep ? Plan.cookingDays(planning) : Plan.days(planning)).filter(x => x.date >= dayOf()), mine = party ? all : all.filter(x => x.slot.endsWith(" " + meal));
+      return { party, meal, days, mine, on: day => mine.find(x => x.slot === `${day} ${meal}`) || (party && !p.prep ? mine[0] : undefined) };
+    }
+    const amount = () => Math.round(factor(working()) * 100) / 100;
+    function toPlan() {
+      const plans = open().map(p => { const at = Plan.range(p.name); return `<button type="button" data-toplan="${esc(p.name)}" aria-pressed="${planning === p.name}">${esc(planName(p.name))}${at.called ? ` <small>${daysName(at)}</small>` : ""}</button>`; }).join("");
+      if (!planning) return `<div class="toplan"><div class="tabs" role="group" aria-label="meal plan">${plans}</div></div>`;
+      const { party, meal, days, on } = inPlan();
+      const day = ({ day, date }) => { const x = on(day), did = !!x?.done.length; return `<button type="button" class="col${date === dayOf() ? " now" : ""}" data-onday="${day}" aria-pressed="${!!x}" aria-label="${weekday(date)} ${short(date)}${did ? ", made" : ""}"><b>${weekday(date)[0]}</b>${Number(date.slice(8))}<span class="dot${x ? " on" : ""}${did ? " did" : ""}${date === dayOf() ? " now" : ""}"><i></i></span></button>`; };
+      return `<div class="toplan"><div class="tabs" role="group" aria-label="meal plan">${plans}</div>
+        ${party ? "" : `<div class="tabs" role="group" aria-label="meal">${Format.MEALS.map(m => `<button type="button" data-atmeal="${m}" aria-pressed="${m === meal}">${m}</button>`).join("")}</div>`}
+        <div class="ondays" role="group" aria-label="day">${days.map(day).join("")}</div><p class="hint"><a href="${to("plan", planning)}">see the plan ›</a></p></div>`;
+    }
+    function plot(key, value) {
+      if (key === "toplan") { planning = value || (planning === null ? "" : null); asking = atMeal = ""; if (planning === "" && open().length === 1) planning = open()[0].name; }
+      if (key === "atmeal") atMeal = value;
+      if (key === "onday") {
+        const { party, meal, mine, on } = inPlan(), x = on(value), slot = `${value} ${meal}`, k = amount(), { name } = r;
+        if (x?.done.length || party && mine.some(m => m.done.length)) return toast(`${name} is already made`, null, () => {});
+        atMeal = meal;
+        try {
+          if (x) Store.plan(planning, x.slot, id, name, false);
+          else {
+            // It stays as much as it is on the other days, unless the page shows something else now.
+            const before = mine.find(m => m.set), times = k !== 1 ? k : before?.times;
+            Store.plan(planning, slot, id, name);
+            if (times) Store.times(planning, { slot, id, name }, times);
+            if (party) for (const m of mine) Store.plan(planning, m.slot, id, name, false);
+          }
+        } catch (e) { return say("This browser is out of room, so it couldn't be planned."); }
+        soon();
+      }
+      again();
+      $(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+      $(".toplan")?.scrollIntoView({ block: "nearest" });
     }
     // By hand it is an index card: the ingredients on the front and the steps on the back, each under the name.
     // It fills the screen, and all there is to tap is the switcher, back to plain type, and the card itself, which turns over. On a bigger screen both sides show, and there is only the switcher. The amounts are for the servings chosen in plain type.
@@ -1384,6 +1426,7 @@
       const { bakers, ratio, more } = b.dataset;
       if (b.classList.contains("switch")) { hand = !hand; back = false; draw(); scrollTo(0, 0); return $(".switch").focus({ preventScroll: true }); }
       if ("made" in b.dataset) return madeIt(b.dataset.made);
+      for (const key of ["toplan", "atmeal", "onday"]) if (key in b.dataset) return plot(key, b.dataset[key]);
       if (b.id === "edit") { editing = true; start(); draw(); return scrollTo(0, 0); }
       if (b.id === "done") return done();
       if (more !== undefined) {

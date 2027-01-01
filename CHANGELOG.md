@@ -2,6 +2,22 @@
 
 Newest first. Each entry carries the stakeholder summary that also goes in the GitHub Release.
 
+## 0.31.0 · From a recipe to a meal plan (2027-01-01)
+
+**What's new for you**
+
+- On a recipe's page, "add to a meal plan" stands beside "I made this". Tap a plan, a meal and the days.
+- A day's dot fills when the recipe is on it, and a second tap takes it off. The shopping list follows.
+- It goes in for as many servings as the page shows at that moment. An occasion goes by how many people come, unless you changed the servings.
+
+**What we're testing**
+
+- If a recipe can be planned while you're looking at it, does the week fill up as you browse?
+
+**Known gaps**
+
+- It offers next week and the plans you already have. A plan for other days is still started in the meal planner.
+
 ## 0.30.0 · The cooking log on a line (2027-01-01)
 
 **What's new for you**
